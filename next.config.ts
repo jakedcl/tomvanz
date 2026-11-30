@@ -13,6 +13,16 @@ const nextConfig: NextConfig = {
   },
   transpilePackages: ['sanity', 'next-sanity', 'mediabunny', '@mediabunny/aac-encoder'],
   serverExternalPackages: ['dji-log-parser-js'],
+  // /john: a private trip page for friends (static file, not listed in robots.txt or linked from the site).
+  async rewrites() {
+    return [{ source: '/john', destination: '/john.html' }]
+  },
+  async headers() {
+    return [
+      { source: '/john', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/john.html', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+    ]
+  },
   async redirects() {
     return [
       { source: '/admin', destination: '/studio', permanent: false },
