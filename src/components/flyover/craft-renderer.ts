@@ -21,6 +21,7 @@ import type {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {
   CRAFT_MODELS,
+  craftHolderYawRad,
   craftScaleMultiplier,
   shadowRadiusMeters,
   type CraftModelDef,
@@ -130,7 +131,7 @@ export class CraftRenderer {
     outline.scale.set(1.14, 1.14, 1)
     const fill = new Mesh(
       new ExtrudeGeometry(shape, extrude),
-      new MeshBasicMaterial({color: 0xffffff, depthWrite: true}),
+      new MeshBasicMaterial({color: 0xf4fff4, depthWrite: true}),
     )
     fill.scale.set(0.86, 0.86, 1)
     const g = new Group()
@@ -200,7 +201,7 @@ export class CraftRenderer {
     const b = (value & 255) / 255
     const fill = this.simple.children[1] as Mesh
     const mat = fill.material as MeshBasicMaterial
-    mat.color.setRGB(r, g, b)
+    mat.color.setRGB(r + (1 - r) * 0.5, g + (1 - g) * 0.5, b + (1 - b) * 0.5)
     mat.opacity = marker.opacity
     mat.transparent = marker.opacity < 0.999
   }
@@ -221,8 +222,7 @@ export class CraftRenderer {
     this.holder.position.set(0, 0, z)
     this.holder.rotation.set(0, 0, 0)
     this.holder.rotation.order = 'ZXY'
-    const yaw = def.yawMode === 'nose-x' ? Math.PI / 2 - bearingRad : Math.PI - bearingRad
-    this.holder.rotation.z = yaw
+    this.holder.rotation.z = craftHolderYawRad(marker.bearing, def.yawMode)
     if (!marker.onGround && marker.visual === 'flight') {
       this.holder.rotation.x = -pitchRad
     } else if (marker.onGround && def.slopePitch) {

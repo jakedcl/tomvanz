@@ -15,6 +15,7 @@ import {
 } from '@/lib/map-bunch'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {trackColor} from '@/lib/track-color'
+import {domMarkerHeadingDeg} from '@/lib/flyover/craft-models'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 import {createFlyover, type FlyoverHandle} from './flyover/flyover-map'
 import {nearestTrack, type TrackCandidate} from '@/lib/nearest-track'
@@ -361,7 +362,9 @@ export function MapCanvas({
           frame.kind === 'route'
             ? trackColor(dataRef.current.tracks.find((t) => t._id === selectedRef.current?.id)?.activity ?? 'other')
             : '#2563eb'
-        const el = frame.kind === 'flight' ? flightScrubMarkerEl(frame.course) : routeScrubMarkerEl(color, frame.course)
+        const heading = domMarkerHeadingDeg(frame.course)
+        const el =
+          frame.kind === 'flight' ? flightScrubMarkerEl(heading) : routeScrubMarkerEl(color, heading)
         if (!fallbackMarkerRef.current) {
           fallbackMarkerRef.current = new Marker({element: el, anchor: 'center'}).setLngLat([frame.lng, frame.lat]).addTo(map)
           return

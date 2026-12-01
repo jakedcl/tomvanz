@@ -1,7 +1,7 @@
 /** Which replay craft to draw (routes split by GPS activity). */
 export type CraftVisual = 'flight' | 'bike' | 'hike' | 'other'
 
-export type CraftYawMode = 'nose-z' | 'nose-x'
+export type CraftYawMode = 'nose-z' | 'nose-x' | 'flat-y'
 
 export type CraftModelDef = {
   url: string | null
@@ -40,11 +40,12 @@ const BIKE: CraftModelDef = {
 
 const SIMPLE: CraftModelDef = {
   url: null,
-  referenceLengthM: 0.5,
-  screenPxMin: 14,
-  screenPxSpread: 6,
+  referenceLengthM: 0.52,
+  screenPxMin: 36,
+  screenPxSpread: 8,
   scaleFloor: 1,
-  yawMode: 'nose-z',
+  /** Arrow mesh is drawn in the XY plane with its tip along +Y (north before yaw). */
+  yawMode: 'flat-y',
 }
 
 /** Drop in `public/flyover/hike.glb` and set `url` here when a hike model is ready. */
@@ -82,4 +83,26 @@ export function craftScaleMultiplier(mpp: number, def: CraftModelDef): number {
 export function shadowRadiusMeters(mpp: number, px = SHADOW_PX.target): number {
   const clamped = Math.min(SHADOW_PX.max, Math.max(SHADOW_PX.min, px))
   return clamped * mpp
+}
+
+/**
+ * Holder rotation about Z (layer space: X east, Y north). GLB models use nose-z / nose-x
+ * after rotation.x; flat markers use +Y as the tip in local space.
+ */
+export function craftHolderYawRad(bearingDeg: number, mode: CraftYawMode): number {
+  const b = (bearingDeg * Math.PI) / 180
+  if (mode === 'flat-y') return -b
+  if (mode === 'nose-x') return Math.PI / 2 - b
+  return Math.PI - b
+}
+
+/** Unit direction of +Y in layer XY after applying craftHolderYawRad (tip axis). */
+export function flatTipDirection(bearingDeg: number): {x: number; y: number} {
+  const yaw = craftHolderYawRad(bearingDeg, 'flat-y')
+  return {x: -Math.sin(yaw), y: Math.cos(yaw)}
+}
+
+/** DOM fallback: tip drawn pointing up; CSS rotate is clockwise from north. */
+export function domMarkerHeadingDeg(course: number): number {
+  return ((course % 360) + 360) % 360
 }

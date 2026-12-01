@@ -19,7 +19,15 @@ import {
   timeAtDistance,
 } from './replay-track'
 import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-windows'
-import {craftScaleMultiplier, CRAFT_MODELS, craftScreenPx, craftVisualForRouteActivity} from './craft-models'
+import {
+  craftScaleMultiplier,
+  CRAFT_MODELS,
+  craftScreenPx,
+  craftVisualForRouteActivity,
+  craftHolderYawRad,
+  flatTipDirection,
+  domMarkerHeadingDeg,
+} from './craft-models'
 import {followView} from './follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
 
@@ -654,7 +662,28 @@ describe('craft models', () => {
     expect(craftVisualForRouteActivity('bike')).toBe('bike')
     expect(craftVisualForRouteActivity('hike')).toBe('hike')
     expect(CRAFT_MODELS.hike.url).toBeNull()
+    expect(CRAFT_MODELS.hike.yawMode).toBe('flat-y')
     expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
+  })
+
+  it('flat-y yaw points the arrow tip along bearing (layer +Y = north)', () => {
+    const north = flatTipDirection(0)
+    expect(north.x).toBeCloseTo(0, 5)
+    expect(north.y).toBeCloseTo(1, 5)
+    const east = flatTipDirection(90)
+    expect(east.x).toBeCloseTo(1, 5)
+    expect(east.y).toBeCloseTo(0, 5)
+    const south = flatTipDirection(180)
+    expect(south.x).toBeCloseTo(0, 5)
+    expect(south.y).toBeCloseTo(-1, 5)
+    expect(craftHolderYawRad(0, 'flat-y')).toBeCloseTo(0, 10)
+    expect(craftHolderYawRad(90, 'flat-y')).toBeCloseTo(-Math.PI / 2, 5)
+    expect(craftHolderYawRad(0, 'nose-z')).toBeCloseTo(Math.PI, 5)
+  })
+
+  it('DOM marker rotation matches clockwise course', () => {
+    expect(domMarkerHeadingDeg(90)).toBe(90)
+    expect(domMarkerHeadingDeg(-10)).toBe(350)
   })
 
   it('keeps craft readable on screen at follow zoom', () => {
