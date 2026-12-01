@@ -266,21 +266,20 @@
           <output class="trip-metric" id="fuel-cost" for="fuel-mpg">$0.00</output>
         </div>
         <div class="fuel-meta">
-          <p class="caption muted"><span id="fuel-result">55.0 gal</span> burned</p>
+          <p class="caption muted"><span id="fuel-result">53.5 gal</span> bought at the stops</p>
           <label>MPG
             <input id="fuel-mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22">
           </label>
         </div>
         <table class="fuel-table" aria-label="Fuel by stop">
-          <thead><tr><th scope="col">Filled at</th><th scope="col">Burns</th><th scope="col">$/gal</th></tr></thead>
+          <thead><tr><th scope="col">Filled at</th><th scope="col">Fills</th><th scope="col">$/gal</th></tr></thead>
           <tbody>
-            <tr data-fuel-from="0" data-fuel-to="352"><th scope="row">Before leaving<small>NJ · mi 0</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.95" aria-label="Price before leaving"></td></tr>
-            <tr data-fuel-stop="B" data-fuel-from="352" data-fuel-to="838"><th scope="row">B · Buc-ee’s<small>Mount Crawford, VA · mi 352</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.21" aria-label="Price at Buc-ee’s"></td></tr>
-            <tr data-fuel-stop="D" data-fuel-from="838" data-fuel-to="1178"><th scope="row">D · Pilot<small>Rising Fawn, GA · mi 838</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.31" aria-label="Price at Pilot"></td></tr>
-            <tr data-fuel-stop="F" data-fuel-from="1178" data-fuel-to="end"><th scope="row">F · Sunoco<small>Milligan, FL · mi 1,178</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.39" aria-label="Price at Sunoco"></td></tr>
+            <tr data-fuel-stop="B" data-fuel-from="0" data-fuel-to="352"><th scope="row">B · Buc-ee’s<small>Mount Crawford, VA · mi 352</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.21" aria-label="Price at Buc-ee’s"></td></tr>
+            <tr data-fuel-stop="D" data-fuel-from="352" data-fuel-to="838"><th scope="row">D · Pilot<small>Rising Fawn, GA · mi 838</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.31" aria-label="Price at Pilot"></td></tr>
+            <tr data-fuel-stop="F" data-fuel-from="838" data-fuel-to="1178"><th scope="row">F · Sunoco<small>Milligan, FL · mi 1,178</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.39" aria-label="Price at Sunoco"></td></tr>
           </tbody>
         </table>
-        <p class="caption muted fuel-note">Each stop’s price is an estimate, not a receipt: EIA’s week-of-Nov-23 regional average (NJ and the Central Atlantic $3.95, Virginia and Georgia $3.31, Florida $3.39), with Buc-ee’s 10¢ under. “Burns” is the gas used until the next fill. Prices are editable.</p>
+        <p class="caption muted fuel-note">Each fill replaces the gas burned since the last one (the first assumes a full tank at the start; the last 32 miles run on what’s left). Prices are estimates, not receipts: EIA’s week-of-Nov-23 regional averages (Virginia and Georgia $3.31, Florida $3.39), with Buc-ee’s 10¢ under. Editable.</p>
       </section>
     </section>
   </div>
@@ -289,7 +288,7 @@
     <ul>
       <li><strong>Trip estimate.</strong> 22.7 mi and ~32 min from Heberton Avenue via Goethals and NJ Turnpike Exit 13. That puts departure at 6:52 PM EST. The first leg counts as moving time.</li>
       <li><strong>Stops.</strong> GPS detours and clusters locate the six pins. Individual stop durations are unavailable in the GPX. The first 22.7 miles use mapped driving directions.</li>
-      <li><strong>Fuel.</strong> The GPX has no timestamps, so fuel stops come from where the route detours and slows to a stop (A–F) and from the stops’ names. Only B (Buc-ee’s), D (Pilot) and F (Sunoco) are fuel brands; the Waffle Houses and the Strasburg detour are treated as food stops. At 22 MPG the legs between fills are 16, 22 and 15 gallons, which fits a large tank. Prices are EIA weekly retail regular gasoline for the week of Nov 23, 2026 (<a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_r1y_dpg&amp;f=w">Central Atlantic</a> $3.95, <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_r1z_dpg&amp;f=w">Lower Atlantic</a> $3.305, <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_sfl_dpg&amp;f=w">Florida</a> $3.391), with Buc-ee’s taken 10¢ below its region. Station prices on the day aren’t published, so the amount paid will differ.</li>
+      <li><strong>Fuel.</strong> The GPX has no timestamps, so fuel stops come from where the route detours and slows to a stop (A–F) and from the stops’ names. Only B (Buc-ee’s), D (Pilot) and F (Sunoco) are fuel brands; the Waffle Houses and the Strasburg detour are treated as food stops. At 22 MPG the fills are about 16, 22 and 15 gallons, which needs a large tank. Prices are EIA weekly retail regular gasoline for the week of Nov 23, 2026 (<a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_r1z_dpg&amp;f=w">Lower Atlantic</a> $3.305, <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_sfl_dpg&amp;f=w">Florida</a> $3.391), with Buc-ee’s taken 10¢ below its region. Station prices on the day aren’t published, so the amount paid will differ.</li>
       <li><strong>Tolls.</strong> NY E‑ZPass and regular lanes. Goethals is free westbound. Tydings charges northbound only. Express lanes on I‑95 in Maryland and I‑495 or I‑66 in Virginia can add charges. The E‑ZPass statement gives the issuer and actual charges.</li>
       <li><strong>Start weather.</strong> Clear, 41°F, feels like 37°F, 56% humidity, NNW wind at 4.7 mph. Top speed is Strava’s 124.1 mph GPS peak.</li>
       <li>Strava started at 7:24 PM EST in East Brunswick and logged 1,187.83 mi, 19:41:46 elapsed, 17:23:41 moving, a 68.3 mph moving average and a 60.3 mph overall average. Map miles start at Staten Island and scale the 1,190.2-mile GPX to the Strava distance. The elevation profile begins in East Brunswick.</li>
