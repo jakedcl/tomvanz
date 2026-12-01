@@ -109,19 +109,16 @@
   .detail-card p { margin-top: 5px }
   .detail-card .section-head { margin-bottom: 7px }
   .trip-metric { color: var(--accent); font-size: 1.25rem; line-height: 1; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums }
-  .fuel-summary { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 9px }
-  .fuel-summary .section-head { margin-bottom: 2px }
-  .fuel-summary .trip-metric { font-size: 1.13rem }
-  .fuel-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px }
-  .fuel-meta p { margin-top: 0 }
-  .fuel-meta label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
-  .fuel-meta input { width: 8ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums }
   td, th { padding: 5px 0; border-bottom: 1px solid var(--border); text-align: left }
   td:last-child, th:last-child { text-align: right; white-space: nowrap }
   .trip-dates { display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; margin-bottom: 5px; font-size: .83rem }
   .trip-dates dt { color: var(--muted) }
   .toll-footnote { margin-top: 8px !important }
+  .mpg-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border) }
+  .mpg-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
+  .mpg-row strong { color: var(--ink) }
+  .mpg-row input { width: 7ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   details { margin-top: 13px; color: var(--muted); font-size: .82rem }
   details summary { cursor: pointer; font-weight: 650 }
   details ul { padding-inline-start: 20px; margin: 6px 0 8px }
@@ -252,18 +249,11 @@
         </tbody>
       </table>
       <p class="caption muted toll-footnote">Express lanes may cost extra.</p>
-      <section class="fuel-summary" id="fuel" aria-labelledby="fuel-heading">
-        <div class="section-head">
-          <h3 id="fuel-heading">Fuel</h3>
-          <output class="trip-metric" id="fuel-cost" for="fuel-price">$192.58</output>
-        </div>
-        <div class="fuel-meta">
-          <p class="caption muted"><span id="fuel-result">55.0 gal</span> · 22 MPG</p>
-          <label>Price ($/gal)
-            <input id="fuel-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50">
-          </label>
-        </div>
-      </section>
+      <div class="mpg-row">
+        <label for="mpg">MPG <input id="mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22"></label>
+        <label for="gas-price">$/gal <input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50"></label>
+        <p class="caption muted"><span id="mpg-gallons">55.0</span> gal · <strong id="gas-total">$192.58</strong></p>
+      </div>
     </section>
   </div>
   <details class="panel">
@@ -348,13 +338,17 @@
   sizeMap();
   narrowMap.addEventListener("change", sizeMap);
 
-  function updateFuel() {
-    const price = byId("fuel-price").valueAsNumber;
-    const gallons = estimatedTripMiles / 22;
-    const cost = byId("fuel-cost");
-    cost.textContent = price >= 0 ? dollars.format(gallons * price) : "—";
+
+  function updateMpg() {
+    const mpg = byId("mpg").valueAsNumber;
+    const price = byId("gas-price").valueAsNumber;
+    const gallons = mpg > 0 ? estimatedTripMiles / mpg : NaN;
+    byId("mpg-gallons").textContent = gallons >= 0 ? gallons.toFixed(1) : "—";
+    byId("gas-total").textContent = gallons >= 0 && price >= 0 ? dollars.format(gallons * price) : "—";
   }
-  byId("fuel-price").addEventListener("input", updateFuel);
+  byId("mpg").addEventListener("input", updateMpg);
+  byId("gas-price").addEventListener("input", updateMpg);
+  updateMpg();
 
   // Scrub the elevation profile: a dot follows along the chart and on the map.
   (() => {
