@@ -1,7 +1,7 @@
 'use client'
 
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {addProtocol, LngLatBounds, Map as MapLibreMap, NavigationControl, removeProtocol} from 'maplibre-gl'
+import {addProtocol, LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, removeProtocol} from 'maplibre-gl'
 import type {GeoJSONSource, StyleSpecification} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
@@ -14,6 +14,15 @@ import {Prefetcher} from '@/lib/john/prefetcher'
 import {ELEVATION_TEMPLATE, IMAGERY_TEMPLATE, loadTile, TILE_PROTOCOL} from '@/lib/john/tile-store'
 import {levelsForZoom, positionsAhead, tileUrls} from '@/lib/john/tiles-ahead'
 import type {CarLayer} from './car-layer'
+import {
+  ensureFinaleRouteLayers,
+  hideFinaleRouteLayers,
+  JOHN_FIT_PADDING,
+  setDriveProgressVisible,
+  setImageryDimmed,
+} from './finale-layers'
+import {finalePinsRevealed, shouldEnterFinale, visibleStopsAtDistance} from '@/lib/john/finale'
+import {buildJohnStops, type JohnStop} from '@/lib/john/stops'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
 /** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
@@ -56,6 +65,8 @@ const DEM = 'terrain-dem'
 const ACCENT = '#ff5a1f'
 /** The driven part of the route is sent to the map in blocks of this many vertices. */
 const DONE_BLOCK = 60
+const FINALE_CAMERA_MS = 3600
+const FINALE_PIN_MS = 320
 
 // Tiles come through the flyover's own tile store (see tile-store.ts), which keeps what it has fetched.
 const IMAGERY_URL = IMAGERY_TEMPLATE
@@ -126,6 +137,13 @@ export function JohnFlyover() {
   const preloadRef = useRef<Prefetcher | null>(null)
   const aheadAtRef = useRef(0)
   const carPitchRef = useRef(0)
+  const coordsRef = useRef<[number, number][] | null>(null)
+  const stopsRef = useRef<JohnStop[]>([])
+  const driveStopsKeyRef = useRef('')
+  const finaleRef = useRef({active: false, revealStartedAt: 0})
+  const finaleRafRef = useRef<number | null>(null)
+  const tickFinaleRevealRef = useRef<() => void>(() => {})
+  const finaleMarkersRef = useRef<{stop: JohnStop; marker: Marker; el: HTMLDivElement}[]>([])
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -143,6 +161,91 @@ export function JohnFlyover() {
       aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, Math.max(250, metersPerPixel(followZoom(speedNow), 38) * 180)), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
     },
     [],
+  )
+
+  const cancelFinaleReveal = useCallback(() => {
+    if (finaleRafRef.current !== null) {
+      cancelAnimationFrame(finaleRafRef.current)
+      finaleRafRef.current = null
+    }
+  }, [])
+
+  const hideFinaleMarkers = useCallback(() => {
+    for (const {el} of finaleMarkersRef.current) el.style.display = 'none'
+  }, [])
+
+  const exitFinale = useCallback(() => {
+    const map = mapRef.current
+    if (!finaleRef.current.active) return
+    finaleRef.current.active = false
+    cancelFinaleReveal()
+    hideFinaleMarkers()
+    if (map) {
+      hideFinaleRouteLayers(map)
+      setDriveProgressVisible(map, true)
+      setImageryDimmed(map, false)
+      if (map.getLayer('john-drive-stops')) map.setLayoutProperty('john-drive-stops', 'visibility', 'visible')
+    }
+  }, [cancelFinaleReveal, hideFinaleMarkers])
+
+  const syncFinaleMarkerVisibility = useCallback((revealed: number) => {
+    finaleMarkersRef.current.forEach((entry, i) => {
+      entry.el.style.display = i < revealed ? 'flex' : 'none'
+    })
+  }, [])
+
+  const tickFinaleReveal = useCallback(() => {
+    const stops = stopsRef.current
+    if (!finaleRef.current.active || stops.length === 0) return
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const elapsed = performance.now() - finaleRef.current.revealStartedAt
+    const revealed = reduced ? stops.length : finalePinsRevealed(stops.length, elapsed, FINALE_PIN_MS)
+    syncFinaleMarkerVisibility(revealed)
+    if (revealed < stops.length && !reduced) {
+      finaleRafRef.current = requestAnimationFrame(() => tickFinaleRevealRef.current())
+    } else {
+      finaleRafRef.current = null
+    }
+  }, [syncFinaleMarkerVisibility])
+
+  useEffect(() => {
+    tickFinaleRevealRef.current = tickFinaleReveal
+  })
+
+  const enterFinale = useCallback(() => {
+    const map = mapRef.current
+    const coords = coordsRef.current
+    if (!map || !coords || finaleRef.current.active) return
+    finaleRef.current = {active: true, revealStartedAt: performance.now()}
+    clockRef.current.following = false
+    setFollowing(false)
+    map.scrollZoom.enable()
+    map.touchZoomRotate.enable()
+    setDriveProgressVisible(map, false)
+    ensureFinaleRouteLayers(map, coords)
+    setImageryDimmed(map, true)
+    if (map.getLayer('john-drive-stops')) map.setLayoutProperty('john-drive-stops', 'visibility', 'none')
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const bounds = coords.reduce((b, c) => b.extend(c), new LngLatBounds(coords[0], coords[0]))
+    map.fitBounds(bounds, {
+      padding: JOHN_FIT_PADDING,
+      bearing: 0,
+      pitch: reduced ? 0 : 4,
+      duration: reduced ? 0 : FINALE_CAMERA_MS,
+      essential: true,
+    })
+    cancelFinaleReveal()
+    syncFinaleMarkerVisibility(reduced ? stopsRef.current.length : 0)
+    if (!reduced) finaleRafRef.current = requestAnimationFrame(() => tickFinaleRevealRef.current())
+  }, [cancelFinaleReveal, syncFinaleMarkerVisibility])
+
+  const maybeEnterFinale = useCallback(
+    (t: number) => {
+      const track = trackRef.current
+      if (!track) return
+      if (shouldEnterFinale(t, track.durationSeconds, finaleRef.current.active)) enterFinale()
+    },
+    [enterFinale],
   )
 
   const place = useCallback((t: number, dt: number): boolean => {
@@ -184,7 +287,22 @@ export function JohnFlyover() {
 
     const clockState = clockRef.current
     let settled = true
-    if (clockState.following && clockState.started) {
+    if (!finaleRef.current.active && map.getSource('john-drive-stops')) {
+      const visible = visibleStopsAtDistance(stopsRef.current, distance)
+      const key = visible.map((s) => s.letter).join(',')
+      if (key !== driveStopsKeyRef.current) {
+        driveStopsKeyRef.current = key
+        ;(map.getSource('john-drive-stops') as GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: visible.map((s) => ({
+            type: 'Feature',
+            properties: {letter: s.letter},
+            geometry: {type: 'Point', coordinates: [s.lng, s.lat]},
+          })),
+        })
+      }
+    }
+    if (clockState.following && clockState.started && !finaleRef.current.active) {
       const target = {
         lng: sample.lng,
         lat: sample.lat,
@@ -246,13 +364,14 @@ export function JohnFlyover() {
         if (state.t >= track.durationSeconds) {
           state.playing = false
           setPlaying(false)
+          maybeEnterFinale(state.t)
         }
       }
       const settled = place(state.t, dt)
       // Keep going while playing, and after a pause until the camera has glided to the car.
       if (state.playing || !settled) rafRef.current = requestAnimationFrame((ts) => stepRef.current(ts))
     }
-  }, [place, prefetchAhead])
+  }, [place, prefetchAhead, maybeEnterFinale])
 
   const kick = useCallback(() => {
     if (rafRef.current === null) {
@@ -286,6 +405,9 @@ export function JohnFlyover() {
       try {
         const coords = (await (await fetch('/john/route.json')).json()) as [number, number][]
         if (cancelled) return
+        coordsRef.current = coords
+        stopsRef.current = buildJohnStops(coords)
+        driveStopsKeyRef.current = ''
         trackRef.current = buildTrack(coords)
         aheadRef.current = new Prefetcher(4)
         // Get the map ready in the order it will be needed. First the essentials: the wide picture and terrain for the
@@ -341,13 +463,36 @@ export function JohnFlyover() {
             paint: {'line-color': ACCENT, 'line-width': 5},
           })
         }
+        map.addSource('john-drive-stops', {type: 'geojson', data: {type: 'FeatureCollection', features: []}})
+        map.addLayer({
+          id: 'john-drive-stops',
+          type: 'circle',
+          source: 'john-drive-stops',
+          paint: {
+            'circle-radius': 7,
+            'circle-color': '#ffffff',
+            'circle-stroke-width': 2,
+            'circle-stroke-color': '#dc2626',
+          },
+        })
+        hideFinaleRouteLayers(map)
+        finaleMarkersRef.current = stopsRef.current.map((stop) => {
+          const el = document.createElement('div')
+          el.className = 'john-finale-pin'
+          el.innerHTML = `<span>${stop.letter}</span>`
+          el.style.display = 'none'
+          const marker = new Marker({element: el, anchor: 'center'})
+          marker.setLngLat([stop.lng, stop.lat])
+          marker.addTo(map)
+          return {stop, marker, el}
+        })
         const {CarLayer} = await import('./car-layer')
         if (cancelled) return
         const car = new CarLayer('/john/highlander.glb', 6)
         carRef.current = car
         map.addLayer(car)
         const bounds = coords.reduce((b, c) => b.extend(c), new LngLatBounds(coords[0], coords[0]))
-        map.fitBounds(bounds, {padding: {top: 70, left: 50, right: 50, bottom: 210}, duration: 0})
+        map.fitBounds(bounds, {padding: JOHN_FIT_PADDING, duration: 0})
         place(0, 1 / 60)
         setReady(true)
       } catch {
@@ -407,6 +552,10 @@ export function JohnFlyover() {
       node.removeEventListener('touchend', onTouchEnd)
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       rafRef.current = null
+      if (finaleRafRef.current !== null) cancelAnimationFrame(finaleRafRef.current)
+      finaleRafRef.current = null
+      for (const {marker} of finaleMarkersRef.current) marker.remove()
+      finaleMarkersRef.current = []
       map.remove()
       mapRef.current = null
       carRef.current = null
@@ -418,6 +567,7 @@ export function JohnFlyover() {
     const track = trackRef.current
     const state = clockRef.current
     if (!map || !track) return
+    exitFinale()
     if (state.t >= track.durationSeconds) state.t = 0
     const begin = () => {
       state.started = true
@@ -440,7 +590,7 @@ export function JohnFlyover() {
     const s = sampleReplay(track, state.t)
     map.once('moveend', begin)
     map.flyTo({center: [s.lng, s.lat], bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course, pitch: viewFor(state.speed).pitch, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
-  }, [kick])
+  }, [exitFinale, kick])
 
   const pause = useCallback(() => {
     clockRef.current.playing = false
@@ -451,7 +601,10 @@ export function JohnFlyover() {
     (value: number) => {
       const track = trackRef.current
       if (!track) return
-      clockRef.current.t = value * track.durationSeconds
+      const t = value * track.durationSeconds
+      if (t < track.durationSeconds - 0.5) exitFinale()
+      else maybeEnterFinale(t)
+      clockRef.current.t = t
       aheadRef.current?.dropQueued()
       clockRef.current.playing = false
       setPlaying(false)
@@ -463,12 +616,13 @@ export function JohnFlyover() {
       }
       kick()
     },
-    [kick],
+    [exitFinale, kick, maybeEnterFinale],
   )
 
   const recenter = useCallback(() => {
     const map = mapRef.current
     if (!map) return
+    exitFinale()
     const c = map.getCenter()
     followerRef.current.reset({lng: c.lng, lat: c.lat, elevation: 0, bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom()})
     clockRef.current.following = true
@@ -476,9 +630,10 @@ export function JohnFlyover() {
     map.scrollZoom.disable()
     map.touchZoomRotate.disable()
     kick()
-  }, [kick])
+  }, [exitFinale, kick])
 
   const changeSpeed = (next: number) => {
+    exitFinale()
     clockRef.current.speed = next
     setSpeed(next)
   }

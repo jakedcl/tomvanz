@@ -1,0 +1,62 @@
+[
+  {
+    "letter": "A",
+    "description": "US‑11 detour off I‑81. Exact stop unknown.",
+    "chartX": 301.6,
+    "tripMiles": 293.04,
+    "distanceMeters": 471607.3,
+    "lng": -78.60592177804864,
+    "lat": 38.79873571353411,
+    "source": "https://www.iexitapp.com/map/43/virginia/2014/i-81-south/33464/exit-298"
+  },
+  {
+    "letter": "B",
+    "description": "GPS points cluster beside the store. Listed in the Strava trip note.",
+    "chartX": 350.4,
+    "tripMiles": 352.23,
+    "distanceMeters": 566865.7,
+    "lng": -79.08002014829492,
+    "lat": 38.084131808170994,
+    "source": "https://buc-ees.com/locations/"
+  },
+  {
+    "letter": "C",
+    "description": "GPS points cluster beside Waffle House #2399. First of two reported waffle stops.",
+    "chartX": 534.8,
+    "tripMiles": 575.9,
+    "distanceMeters": 926817.6,
+    "lng": -82.31051761089445,
+    "lat": 36.56252929504904,
+    "source": "https://locations.wafflehouse.com/abingdon-va-2399/"
+  },
+  {
+    "letter": "D",
+    "description": "The route loops through the Pilot lot off I‑59.",
+    "chartX": 751.3,
+    "tripMiles": 838.5,
+    "distanceMeters": 1349429.3,
+    "lng": -85.69385569439116,
+    "lat": 34.50132328491138,
+    "source": "https://locations.pilotflyingj.com/us/ga/rising-fawn/319-deer-head-cove-rd"
+  },
+  {
+    "letter": "E",
+    "description": "GPS points cluster by Waffle House #1825 off US‑31. Likely second waffle stop.",
+    "chartX": 871.8,
+    "tripMiles": 984.65,
+    "distanceMeters": 1584647.4,
+    "lng": -86.61435172078609,
+    "lat": 32.87402670985492,
+    "source": "https://locations.wafflehouse.com/calera-al-1825/"
+  },
+  {
+    "letter": "F",
+    "description": "Gas station on US‑90 in Milligan.",
+    "chartX": 1031.4,
+    "tripMiles": 1178.24,
+    "distanceMeters": 1896189.3,
+    "lng": -86.55265889545049,
+    "lat": 30.51104401755919,
+    "source": "https://www.loc8nearme.com/florida/milligan/sunoco/837950/"
+  }
+]
