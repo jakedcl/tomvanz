@@ -579,22 +579,41 @@ export function BulkUploadView({
                   Photos
                 </Text>
                 <Text size={1} muted>
-                  Drone and phone photos (JPG, HEIC, and similar). They link to the matching flight automatically.
-                  Photos without GPS need a pin dropped on the map after upload.
+                  Drone and phone photos (JPG, HEIC, and similar) link to the matching flight automatically—drop a pin
+                  on the map after upload if there’s no GPS.
                 </Text>
               </Stack>
-              <Stack gap={1}>
+              <Stack gap={2}>
                 <Text size={1} weight="medium">
                   Flight logs
                 </Text>
                 <Text size={1} muted>
-                  DJI Fly files named like{' '}
-                  <code style={{fontSize: '0.9em'}}>DJIFlightRecord_2026-05-14_[10-32-07].txt</code> (starts with{' '}
-                  DJIFlightRecord_ or FlightRecord_, ends in .txt). On iPhone: open Files → Browse → On My iPhone → DJI
-                  Fly → FlightRecords (not the Logs folder). Select the flights, Share, and AirDrop to
-                  your computer (or email and save the attachments), then drop the individual files here—not a zip.
-                  Other .txt files are ignored. Flights under 1 minute start unchecked. Logs with no GPS won’t appear on
-                  the map. Already-uploaded flights are skipped automatically.
+                  DJI Fly files named like DJIFlightRecord_2026-05-14_[10-32-07].txt.
+                </Text>
+                <Box
+                  as="ol"
+                  style={{
+                    margin: 0,
+                    paddingLeft: '1.25em',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.35em',
+                  }}
+                >
+                  <Text as="li" size={1} muted>
+                    On your iPhone, open Files {'>'} Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not the
+                    Logs folder).
+                  </Text>
+                  <Text as="li" size={1} muted>
+                    Tap Select, choose the flights, tap Share, and AirDrop them to your computer (or email them to
+                    yourself).
+                  </Text>
+                  <Text as="li" size={1} muted>
+                    Drop the individual files here (not a zip).
+                  </Text>
+                </Box>
+                <Text size={1} muted>
+                  Flights under 1 minute start unchecked. Other .txt files are ignored.
                 </Text>
               </Stack>
               <Stack gap={1}>
