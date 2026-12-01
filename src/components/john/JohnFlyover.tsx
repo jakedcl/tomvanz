@@ -15,7 +15,7 @@ import type {CarLayer} from './car-layer'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
 /** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
-const SPEEDS = [60, 150, 600, 1200] as const
+const SPEEDS = [60, 150, 600, 1200, 4800] as const
 const DEFAULT_SPEED = 150
 /** How far ahead of the car (seconds of real time) the tiles are fetched. */
 const AHEAD_SECONDS = 25
@@ -25,20 +25,21 @@ const VIEW: Record<number, {zoom: number; pitch: number}> = {
   150: {zoom: 13.8, pitch: 60},
   600: {zoom: 11.7, pitch: 52},
   1200: {zoom: 10.6, pitch: 46},
+  4800: {zoom: 8.8, pitch: 38},
 }
 /** The presets float a level higher than they once did; the car is sized as if they hadn't, so it looks as big as before. */
 const PRESET_ZOOM_OUT = 1
 const viewFor = (speed: number) => VIEW[speed] ?? VIEW[DEFAULT_SPEED]!
 const followZoom = (speed: number) => viewFor(speed).zoom
 /**
- * How many times life size to draw the car so it stays easy to see. Up close it is about 180 px long on screen;
- * from far away it keeps getting smaller, but only slowly (roughly 70 px at the highest camera), so it never
- * disappears into the map.
+ * How many times life size to draw the car so it is always easy to see. Up close it is about 180 px long on
+ * screen; as the camera rises it shrinks, but never below about 130 px, even with the whole country in view
+ * (where it is drawn hundreds of kilometers long).
  */
 const CAR_LENGTH_METERS = 5
 const carScale = (mpp: number) => {
-  const px = 180 * (mpp / 0.12) ** -0.15
-  return Math.min(1200, Math.max(3, (px * mpp) / 0.4 / CAR_LENGTH_METERS))
+  const px = 130 + 70 * (mpp / 0.12) ** -0.25
+  return Math.max(3, (px * mpp) / 0.4 / CAR_LENGTH_METERS)
 }
 /** The extra sharp detail is about 40 MB, so it is only fetched on a connection that looks fast and unmetered. */
 function sharpDetailAllowed(): boolean {
@@ -352,7 +353,7 @@ export function JohnFlyover() {
     map.on('pitchstart', release)
 
     const nudge = (change: number) => {
-      zoomOffsetRef.current = Math.min(2, Math.max(-5, zoomOffsetRef.current + change))
+      zoomOffsetRef.current = Math.min(2, Math.max(-10, zoomOffsetRef.current + change))
     }
     const onWheel = (event: WheelEvent) => {
       if (!clockRef.current.following || !clockRef.current.started) return
@@ -523,7 +524,7 @@ export function JohnFlyover() {
             </div>
           </div>
         ) : null}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
             type="button"
             disabled={!ready}
@@ -532,14 +533,14 @@ export function JohnFlyover() {
           >
             {playing ? 'Pause' : progress.fraction >= 0.999 ? 'Replay' : 'Play'}
           </button>
-          <div className="flex rounded-full bg-white/15 p-1" role="group" aria-label="Speed">
+          <div className="flex min-w-[260px] flex-1 rounded-full bg-white/15 p-1" role="group" aria-label="Speed">
             {SPEEDS.map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={speed === value}
                 onClick={() => changeSpeed(value)}
-                className={`h-9 rounded-full px-3 text-[12px] font-bold ${speed === value ? 'bg-white text-black' : 'text-white/75'}`}
+                className={`h-9 flex-1 rounded-full px-1.5 text-[12px] font-bold ${speed === value ? 'bg-white text-black' : 'text-white/75'}`}
               >
                 {value}×
               </button>
