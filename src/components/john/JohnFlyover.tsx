@@ -1,7 +1,7 @@
 'use client'
 
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {LngLatBounds, Map as MapLibreMap, NavigationControl} from 'maplibre-gl'
+import {addProtocol, LngLatBounds, Map as MapLibreMap, NavigationControl, removeProtocol} from 'maplibre-gl'
 import type {GeoJSONSource, StyleSpecification} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
@@ -9,6 +9,7 @@ import {CameraFollower} from '@/lib/flyover/camera-follow'
 import {sampleReplay, type ReplayPoint, type ReplayTrack} from '@/lib/flyover/replay-track'
 import {distanceMeters} from '@/lib/flyover/replay-track'
 import {Prefetcher} from '@/lib/john/prefetcher'
+import {ELEVATION_TEMPLATE, IMAGERY_TEMPLATE, loadTile, TILE_PROTOCOL} from '@/lib/john/tile-store'
 import {levelsForZoom, positionsAhead, tileUrls} from '@/lib/john/tiles-ahead'
 import type {CarLayer} from './car-layer'
 
@@ -16,10 +17,8 @@ const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
 /** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
 const SPEEDS = [60, 150, 600, 1200] as const
 const DEFAULT_SPEED = 150
-/** How far ahead of the car (seconds of real time) the tiles are fetched, and the longest the car will wait for them. */
+/** How far ahead of the car (seconds of real time) the tiles are fetched. */
 const AHEAD_SECONDS = 25
-const MAX_HOLD_MS = 3000
-const FETCH_PARALLEL = 8
 /** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
 const VIEW: Record<number, {zoom: number; pitch: number}> = {
   60: {zoom: 16.4, pitch: 66},
@@ -39,6 +38,13 @@ const carScale = (mpp: number) => {
   const px = 180 * (mpp / 0.12) ** -0.15
   return Math.min(1200, Math.max(3, (px * mpp) / 0.4 / CAR_LENGTH_METERS))
 }
+/** The extra sharp detail is about 40 MB, so it is only fetched on a connection that looks fast and unmetered. */
+function sharpDetailAllowed(): boolean {
+  const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string; type?: string}}).connection
+  if (!connection) return true
+  if (connection.saveData || connection.type === 'cellular') return false
+  return !connection.effectiveType || connection.effectiveType === '4g'
+}
 const metersPerPixel = (zoom: number, lat: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
 const EXAGGERATION = 1.3
 const DEM = 'terrain-dem'
@@ -46,8 +52,9 @@ const ACCENT = '#ff5a1f'
 /** The driven part of the route is sent to the map in blocks of this many vertices. */
 const DONE_BLOCK = 60
 
-const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+// Tiles come through the flyover's own tile store (see tile-store.ts), which keeps what it has fetched.
+const IMAGERY_URL = IMAGERY_TEMPLATE
+const DEM_URL = ELEVATION_TEMPLATE
 /** Terrain is coarser than the picture: far fewer, bigger tiles, so it keeps up at speed (a road trip needs no more). */
 const DEM_MAX_ZOOM = 11
 const ESRI_ATTRIBUTION = 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
@@ -108,15 +115,17 @@ export function JohnFlyover() {
   const doneBlockRef = useRef(-1)
   const zoomOffsetRef = useRef(0)
   const nudgeRef = useRef<(change: number) => void>(() => {})
-  const prefetchRef = useRef<Prefetcher | null>(null)
-  const holdRef = useRef({ms: 0, holding: false, lastAhead: 0})
+  /** The tiles the camera is about to need (nearest first), and the rest of the trip, fetched in the background. */
+  const aheadRef = useRef<Prefetcher | null>(null)
+  const preloadRef = useRef<Prefetcher | null>(null)
+  const aheadAtRef = useRef(0)
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<number>(DEFAULT_SPEED)
   const [following, setFollowing] = useState(true)
-  const [holding, setHolding] = useState(false)
+  const [prep, setPrep] = useState({done: 0, total: 0})
   const [progress, setProgress] = useState({t: 0, fraction: 0, miles: 0})
 
   const prefetchAhead = useCallback(
@@ -124,7 +133,7 @@ export function JohnFlyover() {
       const track = trackRef.current
       if (!track) return
       const to = Math.min(track.durationSeconds, t + speedNow * AHEAD_SECONDS)
-      prefetchRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, 250), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
+      aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, 250), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
     },
     [],
   )
@@ -211,20 +220,9 @@ export function JohnFlyover() {
       const dt = lastTsRef.current ? Math.min(0.25, (now - lastTsRef.current) / 1000) : 1 / 60
       lastTsRef.current = now
       if (state.playing) {
-        const hold = holdRef.current
-        const map = mapRef.current
-        const ready = !map || map.areTilesLoaded()
-        if (ready) hold.ms = 0
-        // Wait for the picture to catch up (like a video buffering), but not forever if a tile never comes.
-        const waiting = !ready && hold.ms < MAX_HOLD_MS
-        if (waiting) hold.ms += dt * 1000
-        else state.t = Math.min(track.durationSeconds, state.t + dt * state.speed)
-        if (waiting !== hold.holding && (!waiting || hold.ms > 300)) {
-          hold.holding = waiting
-          setHolding(waiting)
-        }
-        if (now - hold.lastAhead > 500) {
-          hold.lastAhead = now
+        state.t = Math.min(track.durationSeconds, state.t + dt * state.speed)
+        if (now - aheadAtRef.current > 500) {
+          aheadAtRef.current = now
           prefetchAhead(state.t, state.speed)
         }
         if (state.t >= track.durationSeconds) {
@@ -250,6 +248,7 @@ export function JohnFlyover() {
     const node = nodeRef.current
     if (!node) return
     let cancelled = false
+    addProtocol(TILE_PROTOCOL, async (params) => ({data: await loadTile(params.url)}))
     let map: MapLibreMap
     try {
       map = new MapLibreMap({container: node, style: STYLE, center: [-80, 36], zoom: 4, attributionControl: {compact: true}, maxPitch: 80})
@@ -270,8 +269,25 @@ export function JohnFlyover() {
         const coords = (await (await fetch('/john/route.json')).json()) as [number, number][]
         if (cancelled) return
         trackRef.current = buildTrack(coords)
-        prefetchRef.current = prefetchRef.current ?? new Prefetcher(FETCH_PARALLEL)
-        prefetchRef.current.enqueue(tileUrls(coords.map(([lng, lat]) => ({lng, lat})), [{template: IMAGERY_URL, z: 9, ring: 1}, {template: DEM_URL, z: DEM_MAX_ZOOM, ring: 0}]))
+        aheadRef.current = new Prefetcher(4)
+        // Get the map ready in the order it will be needed. First the essentials: the wide picture and terrain for the
+        // whole route (so there is never a hole), then the middle detail along it, each from the start of the drive
+        // onward. Once those are in, the sharper detail follows quietly (not on a slow or metered connection).
+        const along = positionsAhead(trackRef.current, 0, trackRef.current.durationSeconds, 1500)
+        const extra = new Prefetcher(3)
+        let throttle = 0
+        const essential: Prefetcher = new Prefetcher(4, (done, total) => {
+          if (done === total || done - throttle >= 15) {
+            throttle = done
+            setPrep({done, total})
+          }
+          if (done === total && total > 0 && !cancelled && sharpDetailAllowed()) {
+            extra.enqueue(tileUrls(along, [{template: IMAGERY_URL, z: 14, ring: 0}]))
+          }
+        })
+        preloadRef.current = essential
+        essential.enqueue(tileUrls(along, [{template: IMAGERY_URL, z: 9, ring: 1}, {template: DEM_URL, z: DEM_MAX_ZOOM, ring: 0}]))
+        essential.enqueue(tileUrls(along, [{template: IMAGERY_URL, z: 11, ring: 0}, {template: IMAGERY_URL, z: 12, ring: 0}, {template: IMAGERY_URL, z: 13, ring: 0}]))
         map.addSource(DEM, {
           type: 'raster-dem',
           tiles: [DEM_URL],
@@ -360,6 +376,7 @@ export function JohnFlyover() {
 
     return () => {
       cancelled = true
+      removeProtocol(TILE_PROTOCOL)
       node.removeEventListener('wheel', onWheel)
       node.removeEventListener('touchmove', onTouchMove)
       node.removeEventListener('touchend', onTouchEnd)
@@ -410,7 +427,7 @@ export function JohnFlyover() {
       const track = trackRef.current
       if (!track) return
       clockRef.current.t = value * track.durationSeconds
-      prefetchRef.current?.dropQueued()
+      aheadRef.current?.dropQueued()
       clockRef.current.playing = false
       setPlaying(false)
       if (clockRef.current.started) {
@@ -476,12 +493,7 @@ export function JohnFlyover() {
           </button>
         ))}
       </div>
-      {holding ? (
-        <p role="status" className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-[13px] font-semibold backdrop-blur-md">
-          Loading the road ahead…
-        </p>
-      ) : null}
-      {ready && !following && !holding ? (
+      {ready && !following ? (
         <button
           type="button"
           onClick={recenter}
@@ -494,6 +506,17 @@ export function JohnFlyover() {
         aria-label="Flyover controls"
         className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-[640px] rounded-2xl bg-black/65 p-3 backdrop-blur-md md:bottom-5"
       >
+        {ready && prep.total > 0 && prep.done < prep.total ? (
+          <div className="mb-2.5" role="status">
+            <p className="flex justify-between text-[12px] tabular-nums text-white/75">
+              <span>Getting the map ready along the route…</span>
+              <span>{Math.floor((prep.done / prep.total) * 100)}%</span>
+            </p>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-[#ff5a1f] transition-[width]" style={{width: `${(prep.done / prep.total) * 100}%`}} />
+            </div>
+          </div>
+        ) : null}
         <div className="flex items-center gap-3">
           <button
             type="button"
