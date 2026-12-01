@@ -2,44 +2,82 @@ import {readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
-import {chartXToDistanceMeters, chartXToTripMiles, buildJohnStops, distancePointToRoute, JOHN_STOP_DEFS} from './stops'
+import {
+  buildJohnStops,
+  chartRouteDeltaKm,
+  chartXToTripMiles,
+  JOHN_STOP_GEOCODES,
+  MAX_CHART_ROUTE_DELTA_KM,
+  MAX_SNAP_OFFSET_METERS,
+} from './stops'
+import {distanceMeters as routeDistance} from '@/lib/flyover/replay-track'
 import {finalePinsRevealed, shouldEnterFinale, visibleStopsAtDistance} from './finale'
 
 const routePath = join(dirname(fileURLToPath(import.meta.url)), '../../../public/john/route.json')
 const coords = JSON.parse(readFileSync(routePath, 'utf8')) as [number, number][]
 
-describe('chartX to distance', () => {
+describe('chartX to distance (sanity)', () => {
   it('matches john.html mile mapping at chart ends', () => {
     expect(chartXToTripMiles(60)).toBeCloseTo(0, 5)
     expect(chartXToTripMiles(1058)).toBeCloseTo(1210.5012450617505, 4)
   })
-
-  it('maps stop A chart position to ~293 trip miles', () => {
-    expect(chartXToTripMiles(301.6)).toBeCloseTo(293.04, 1)
-    expect(chartXToDistanceMeters(301.6)).toBeCloseTo(471607, -1)
-  })
 })
 
-describe('john stops on route', () => {
+describe('john stops geocoded and snapped', () => {
   const stops = buildJohnStops(coords)
 
-  it('has one entry per defined stop', () => {
-    expect(stops).toHaveLength(JOHN_STOP_DEFS.length)
+  it('has one entry per geocoded stop', () => {
+    expect(stops).toHaveLength(JOHN_STOP_GEOCODES.length)
     expect(stops.map((s) => s.letter)).toEqual(['A', 'B', 'C', 'D', 'E', 'F'])
   })
 
-  it('places each stop on the route polyline', () => {
+  it('snaps each place within tolerance of the route', () => {
     for (const stop of stops) {
-      expect(distancePointToRoute(coords, stop.lng, stop.lat)).toBeLessThan(1)
+      expect(stop.snapOffsetMeters).toBeLessThan(MAX_SNAP_OFFSET_METERS)
+      expect(distancePointToRouteProxy(coords, stop.placeLng, stop.placeLat)).toBeLessThanOrEqual(stop.snapOffsetMeters + 0.01)
     }
   })
 
-  it('orders stops by distance along the trip', () => {
+  it('places known landmarks near their geocoded coordinates', () => {
+    const c = stops.find((s) => s.letter === 'C')!
+    expect(routeDistance(c.placeLng, c.placeLat, -81.97, 36.71)).toBeLessThan(15_000)
+    expect(routeDistance(c.placeLng, c.placeLat, -81.9710752, 36.702593)).toBeLessThan(1)
+    const d = stops.find((s) => s.letter === 'D')!
+    expect(d.placeLat).toBeGreaterThan(34.76)
+    expect(d.placeLng).toBeGreaterThan(-85.55)
+    expect(d.snapOffsetMeters).toBeLessThan(100)
+  })
+
+  it('orders stops A–F along the driven route', () => {
     for (let i = 1; i < stops.length; i++) {
       expect(stops[i]!.distanceMeters).toBeGreaterThan(stops[i - 1]!.distanceMeters)
     }
   })
+
+  it('flags chart-vs-GPX drift within documented band (~35 km systematic)', () => {
+    for (const stop of stops) {
+      const deltaKm = chartRouteDeltaKm(stop.chartX, stop.distanceMeters)
+      expect(deltaKm).toBeLessThan(MAX_CHART_ROUTE_DELTA_KM)
+    }
+  })
 })
+
+function distancePointToRouteProxy(coords: [number, number][], lng: number, lat: number): number {
+  let best = Infinity
+  for (let i = 0; i < coords.length - 1; i++) {
+    const [ax, ay] = coords[i]!
+    const [bx, by] = coords[i + 1]!
+    const dx = bx - ax
+    const dy = by - ay
+    const len2 = dx * dx + dy * dy
+    let t = len2 ? ((lng - ax) * dx + (lat - ay) * dy) / len2 : 0
+    t = Math.max(0, Math.min(1, t))
+    const qx = ax + t * dx
+    const qy = ay + t * dy
+    best = Math.min(best, routeDistance(lng, lat, qx, qy))
+  }
+  return best
+}
 
 describe('stops visible by distance', () => {
   const stops = buildJohnStops(coords)
