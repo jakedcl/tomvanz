@@ -66,6 +66,7 @@ export class CarLayer implements CustomLayerInterface {
   private readonly wheels: Object3D[] = []
   private state: CarState | null = null
   private loaded = false
+  private opacity = 1
 
   constructor(
     private readonly modelUrl: string,
@@ -144,10 +145,30 @@ export class CarLayer implements CustomLayerInterface {
     this.map?.triggerRepaint()
   }
 
+  /** 0 hides the car; values below ~0.01 skip drawing entirely. */
+  setOpacity(opacity: number) {
+    const next = Math.max(0, Math.min(1, opacity))
+    this.opacity = next
+    const visible = next > 0.001
+    this.car.visible = visible
+    this.car.traverse((node) => {
+      const mesh = node as Mesh
+      const material = mesh.material
+      if (!material) return
+      for (const m of Array.isArray(material) ? material : [material]) {
+        const mat = m as MeshStandardMaterial | MeshBasicMaterial
+        mat.transparent = next < 0.999
+        mat.opacity = next
+        mat.needsUpdate = true
+      }
+    })
+    this.map?.triggerRepaint()
+  }
+
   render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput) {
     const renderer = this.renderer
     const state = this.state
-    if (!renderer || !state || !this.loaded) return
+    if (!renderer || !state || !this.loaded || this.opacity <= 0.001) return
 
     const merc = MercatorCoordinate.fromLngLat({lng: state.lng, lat: state.lat}, state.altitude)
     const s = merc.meterInMercatorCoordinateUnits()
