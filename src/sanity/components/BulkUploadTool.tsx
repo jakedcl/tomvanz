@@ -579,8 +579,7 @@ export function BulkUploadView({
                   Photos
                 </Text>
                 <Text size={1} muted>
-                  Drone and phone photos (JPG, HEIC, and similar) link to the matching flight automatically—drop a pin
-                  on the map after upload if there’s no GPS.
+                  Drone and phone photos. They link to their flight automatically.
                 </Text>
               </Stack>
               <Stack gap={2}>
@@ -588,17 +587,19 @@ export function BulkUploadView({
                   Flight logs
                 </Text>
                 <Text size={1} muted>
-                  DJI Fly files named like DJIFlightRecord_2026-05-14_[10-32-07].txt.
+                  DJI Fly files like DJIFlightRecord_2026-05-14_[10-32-07].txt.
                 </Text>
-                <Stack gap={3}>
+                <Stack gap={4}>
                   <Stack gap={2}>
+                    <Text size={1} weight="bold">
+                      On your phone:
+                    </Text>
                     <Flex align="flex-start" gap={2}>
                       <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
                         1
                       </Text>
                       <Text size={1} muted>
-                        On your iPhone, open Files {'>'} Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords
-                        (not the Logs folder).
+                        Tap the box below.
                       </Text>
                     </Flex>
                     <Flex align="flex-start" gap={2}>
@@ -606,8 +607,7 @@ export function BulkUploadView({
                         2
                       </Text>
                       <Text size={1} muted>
-                        Tap Select, choose the flights, tap Share, and AirDrop them to your computer (or email them to
-                        yourself).
+                        Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not Logs).
                       </Text>
                     </Flex>
                     <Flex align="flex-start" gap={2}>
@@ -615,7 +615,29 @@ export function BulkUploadView({
                         3
                       </Text>
                       <Text size={1} muted>
-                        Drop the individual files here (not a zip).
+                        Tap Select, pick the flights, tap Open.
+                      </Text>
+                    </Flex>
+                  </Stack>
+                  <Stack gap={2}>
+                    <Text size={1} weight="bold">
+                      On a computer:
+                    </Text>
+                    <Flex align="flex-start" gap={2}>
+                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
+                        1
+                      </Text>
+                      <Text size={1} muted>
+                        On your iPhone, copy the files from Files {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords
+                        to your computer (AirDrop or email).
+                      </Text>
+                    </Flex>
+                    <Flex align="flex-start" gap={2}>
+                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
+                        2
+                      </Text>
+                      <Text size={1} muted>
+                        Drop the files here (not a zip).
                       </Text>
                     </Flex>
                   </Stack>
@@ -629,7 +651,7 @@ export function BulkUploadView({
                   Routes
                 </Text>
                 <Text size={1} muted>
-                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other before you upload.
+                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other.
                 </Text>
               </Stack>
             </Stack>
@@ -659,7 +681,7 @@ export function BulkUploadView({
               Drop photos, GPX routes, and DJI flight logs here
             </Text>
             <Text size={1} muted>
-              or click to choose them
+              Tap or click to choose files
             </Text>
           </Stack>
           <input
@@ -678,7 +700,7 @@ export function BulkUploadView({
         {rows.length > 0 ? (
           <Stack gap={3}>
             <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-              <Flex align="center" gap={2}>
+              <Flex align="center" gap={2} style={{minWidth: 0, flex: '1 1 12rem'}}>
                 {running || reading ? <Spinner muted /> : null}
                 <Text size={1} muted>
                   {running ? `${sent} of ${sent + inFlight} uploaded` : `${complete.length} ready to upload`}
@@ -689,7 +711,7 @@ export function BulkUploadView({
                   {counts.error ? ` · ${counts.error} failed` : ''}
                 </Text>
               </Flex>
-              <Flex gap={2}>
+              <Flex gap={2} wrap="wrap">
                 {failed.length > 0 && !running ? (
                   <Button text="Retry failed" mode="ghost" tone="critical" fontSize={1} onClick={() => void uploadIds(failed)} />
                 ) : null}
@@ -721,7 +743,7 @@ export function BulkUploadView({
                   const badge: Status | 'needs-details' = row.status === 'ready' && missing ? 'needs-details' : row.status
                   return (
                     <Card key={row.id} padding={3} borderTop={index > 0} tone="default">
-                      <Flex align="center" gap={3}>
+                      <Flex align="flex-start" gap={3} wrap="wrap">
                         {row.kind === 'flight' ? (
                           <Flex
                             align="center"
@@ -780,7 +802,7 @@ export function BulkUploadView({
                             </Flex>
                           ) : null}
                           {row.kind === 'route' && row.route && editable(row) ? (
-                            <Flex gap={1} role="group" aria-label={`Activity for ${row.name}`}>
+                            <Flex gap={1} wrap="wrap" role="group" aria-label={`Activity for ${row.name}`}>
                               {ACTIVITIES.map((activity) => (
                                 <Button
                                   key={activity.value}
@@ -801,7 +823,7 @@ export function BulkUploadView({
                             </Text>
                           ) : null}
                         </Stack>
-                        <Flex align="center" gap={2} style={{flexShrink: 0}}>
+                        <Flex align="center" gap={2} wrap="wrap" style={{flexShrink: 0, minWidth: 0}}>
                           {editable(row) ? (
                             <Button
                               text="Remove"
