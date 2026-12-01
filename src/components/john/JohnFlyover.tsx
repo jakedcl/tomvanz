@@ -21,11 +21,13 @@ const DEFAULT_SPEED = 150
 const AHEAD_SECONDS = 25
 /** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
 const VIEW: Record<number, {zoom: number; pitch: number}> = {
-  60: {zoom: 16.4, pitch: 66},
-  150: {zoom: 14.8, pitch: 60},
-  600: {zoom: 12.7, pitch: 52},
-  1200: {zoom: 11.6, pitch: 46},
+  60: {zoom: 15.4, pitch: 66},
+  150: {zoom: 13.8, pitch: 60},
+  600: {zoom: 11.7, pitch: 52},
+  1200: {zoom: 10.6, pitch: 46},
 }
+/** The presets float a level higher than they once did; the car is sized as if they hadn't, so it looks as big as before. */
+const PRESET_ZOOM_OUT = 1
 const viewFor = (speed: number) => VIEW[speed] ?? VIEW[DEFAULT_SPEED]!
 const followZoom = (speed: number) => viewFor(speed).zoom
 /**
@@ -114,6 +116,7 @@ export function JohnFlyover() {
   const lastTsRef = useRef(0)
   const doneBlockRef = useRef(-1)
   const zoomOffsetRef = useRef(0)
+  const lastLatRef = useRef(40)
   const nudgeRef = useRef<(change: number) => void>(() => {})
   /** The tiles the camera is about to need (nearest first), and the rest of the trip, fetched in the background. */
   const aheadRef = useRef<Prefetcher | null>(null)
@@ -154,7 +157,8 @@ export function JohnFlyover() {
     const dLat = (Math.cos(rad) * 8) / 111_320
     const dLng = (Math.sin(rad) * 8) / (111_320 * Math.cos(lat0))
     const slope = Math.atan2(groundAt(sample.lng + dLng, sample.lat + dLat) - groundAt(sample.lng - dLng, sample.lat - dLat), 16)
-    car.setScale(carScale(metersPerPixel(map.getZoom(), sample.lat)))
+    lastLatRef.current = sample.lat
+    car.setScale(carScale(metersPerPixel(map.getZoom() + PRESET_ZOOM_OUT, sample.lat)))
     car.setState({
       lng: sample.lng,
       lat: sample.lat,
@@ -341,6 +345,8 @@ export function JohnFlyover() {
       map.scrollZoom.enable()
       map.touchZoomRotate.enable()
     }
+    const resizeCar = () => carRef.current?.setScale(carScale(metersPerPixel(map.getZoom() + PRESET_ZOOM_OUT, lastLatRef.current)))
+    map.on('zoom', resizeCar)
     map.on('dragstart', release)
     map.on('rotatestart', release)
     map.on('pitchstart', release)
