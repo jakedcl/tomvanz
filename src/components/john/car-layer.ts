@@ -59,7 +59,7 @@ export class CarLayer implements CustomLayerInterface {
 
   constructor(
     private readonly modelUrl: string,
-    private readonly scale = 4,
+    private scale = 4,
   ) {}
 
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext) {
@@ -82,9 +82,9 @@ export class CarLayer implements CustomLayerInterface {
     // A soft dark patch under it so it sits on the road.
     const shadow = new Mesh(
       new CircleGeometry(1, 40),
-      new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false}),
+      new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false}),
     )
-    shadow.scale.set(1.35, 2.9, 1)
+    shadow.scale.set(1.15, 2.6, 1)
     shadow.position.z = 0.04
     this.car.add(shadow)
     this.scene.add(this.car)
@@ -113,6 +113,11 @@ export class CarLayer implements CustomLayerInterface {
     this.renderer?.dispose()
     this.renderer = null
     this.map = null
+  }
+
+  /** The car is drawn this many times life size (more from far away, so it stays easy to see). */
+  setScale(scale: number) {
+    this.scale = scale
   }
 
   setState(next: CarState | null) {

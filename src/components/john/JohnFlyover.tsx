@@ -11,26 +11,75 @@ import {distanceMeters} from '@/lib/flyover/replay-track'
 import type {CarLayer} from './car-layer'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
-const SPEEDS = [300, 600, 1200, 2400] as const
-const FOLLOW = {pitch: 68, zoom: 18.9}
+/** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
+const SPEEDS = [60, 150, 300, 600] as const
+const DEFAULT_SPEED = 150
+const FOLLOW_PITCH = 66
+const followZoom = (speed: number) => (speed <= 60 ? 17.2 : speed <= 150 ? 16.3 : speed <= 300 ? 15.5 : 14.8)
+const metersPerPixel = (zoom: number, lat: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
 const EXAGGERATION = 1.3
 const DEM = 'terrain-dem'
 const ACCENT = '#ff5a1f'
 /** The driven part of the route is sent to the map in blocks of this many vertices. */
 const DONE_BLOCK = 60
 
+const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+/** Terrain is coarser than the picture: far fewer, bigger tiles, so it keeps up at speed (a road trip needs no more). */
+const DEM_MAX_ZOOM = 11
+const ESRI_ATTRIBUTION = 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+
+// The same imagery three times over, at three levels of detail. The wide, blurry layers are always loaded under
+// the sharp one, so a stretch the sharp tiles haven't reached yet shows blurry picture instead of black.
 const STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    imagery: {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-    },
+    'imagery-base': {type: 'raster', tiles: [IMAGERY_URL], tileSize: 256, maxzoom: 9, attribution: ESRI_ATTRIBUTION},
+    'imagery-mid': {type: 'raster', tiles: [IMAGERY_URL], tileSize: 256, maxzoom: 13},
+    imagery: {type: 'raster', tiles: [IMAGERY_URL], tileSize: 256, maxzoom: 19},
   },
-  layers: [{id: 'imagery', type: 'raster', source: 'imagery'}],
+  layers: [
+    {id: 'imagery-base', type: 'raster', source: 'imagery-base'},
+    {id: 'imagery-mid', type: 'raster', source: 'imagery-mid'},
+    {id: 'imagery', type: 'raster', source: 'imagery'},
+  ],
+}
+
+const tileOf = (lng: number, lat: number, z: number) => {
+  const n = 2 ** z
+  const x = Math.floor(((lng + 180) / 360) * n)
+  const rad = (lat * Math.PI) / 180
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n)
+  return {x: Math.min(n - 1, Math.max(0, x)), y: Math.min(n - 1, Math.max(0, y))}
+}
+
+/** Warms the browser's cache with the coarse tiles along the route, a few at a time and out of the way. */
+function warmTiles(coords: [number, number][], isCancelled: () => boolean) {
+  const urls = new Set<string>()
+  const add = (template: string, z: number, ring: number) => {
+    for (const [lng, lat] of coords) {
+      const {x, y} = tileOf(lng, lat, z)
+      for (let dx = -ring; dx <= ring; dx++) {
+        for (let dy = -ring; dy <= ring; dy++) {
+          urls.add(template.replace('{z}', String(z)).replace('{x}', String(x + dx)).replace('{y}', String(y + dy)))
+        }
+      }
+    }
+  }
+  add(IMAGERY_URL, 9, 1)
+  add(DEM_URL, DEM_MAX_ZOOM, 0)
+  const queue = [...urls]
+  const worker = async () => {
+    while (queue.length && !isCancelled()) {
+      const url = queue.shift()!
+      try {
+        await fetch(url, {mode: 'no-cors', priority: 'low'} as RequestInit)
+      } catch {
+        /* a tile that doesn't come now is just fetched when needed */
+      }
+    }
+  }
+  for (let i = 0; i < 4; i++) void worker()
 }
 
 function buildTrack(coords: [number, number][]): ReplayTrack {
@@ -65,7 +114,7 @@ export function JohnFlyover() {
   const mapRef = useRef<MapLibreMap | null>(null)
   const trackRef = useRef<ReplayTrack | null>(null)
   const carRef = useRef<CarLayer | null>(null)
-  const clockRef = useRef({t: 0, playing: false, speed: 600 as number, following: true, started: false})
+  const clockRef = useRef({t: 0, playing: false, speed: DEFAULT_SPEED as number, following: true, started: false})
   const followerRef = useRef(new CameraFollower())
   const stepRef = useRef<(now: number) => void>(() => {})
   const rafRef = useRef<number | null>(null)
@@ -75,7 +124,7 @@ export function JohnFlyover() {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [speed, setSpeed] = useState<number>(600)
+  const [speed, setSpeed] = useState<number>(DEFAULT_SPEED)
   const [following, setFollowing] = useState(true)
   const [progress, setProgress] = useState({t: 0, fraction: 0, miles: 0})
 
@@ -95,6 +144,7 @@ export function JohnFlyover() {
     const dLat = (Math.cos(rad) * 8) / 111_320
     const dLng = (Math.sin(rad) * 8) / (111_320 * Math.cos(lat0))
     const slope = Math.atan2(groundAt(sample.lng + dLng, sample.lat + dLat) - groundAt(sample.lng - dLng, sample.lat - dLat), 16)
+    car.setScale(Math.min(150, Math.max(3, 45 * metersPerPixel(map.getZoom(), sample.lat))))
     car.setState({
       lng: sample.lng,
       lat: sample.lat,
@@ -112,10 +162,15 @@ export function JohnFlyover() {
         lat: sample.lat,
         elevation: ground,
         bearing: sample.course,
-        pitch: FOLLOW.pitch,
-        zoom: FOLLOW.zoom,
+        pitch: FOLLOW_PITCH,
+        zoom: followZoom(clockState.speed),
       }
       const pose = followerRef.current.step(dt, target)
+      // Only the angle and height are smoothed. Gliding the position too would leave the car far ahead of the
+      // camera at speed.
+      pose.lng = target.lng
+      pose.lat = target.lat
+      followerRef.current.pose = pose
       settled = followerRef.current.isSettled(target)
       map.jumpTo({center: [pose.lng, pose.lat], bearing: pose.bearing, pitch: pose.pitch, zoom: pose.zoom})
     }
@@ -199,12 +254,13 @@ export function JohnFlyover() {
         const coords = (await (await fetch('/john/route.json')).json()) as [number, number][]
         if (cancelled) return
         trackRef.current = buildTrack(coords)
+        warmTiles(coords, () => cancelled)
         map.addSource(DEM, {
           type: 'raster-dem',
-          tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+          tiles: [DEM_URL],
           encoding: 'terrarium',
           tileSize: 256,
-          maxzoom: 15,
+          maxzoom: DEM_MAX_ZOOM,
           attribution: 'Terrain: Mapzen, Tilezen, USGS, NASA SRTM and others',
         })
         map.setTerrain({source: DEM, exaggeration: EXAGGERATION})
@@ -288,7 +344,7 @@ export function JohnFlyover() {
     }
     const s = sampleReplay(track, state.t)
     map.once('moveend', begin)
-    map.flyTo({center: [s.lng, s.lat], bearing: s.course, pitch: FOLLOW.pitch, zoom: FOLLOW.zoom, duration: 3200, curve: 1.3, essential: true})
+    map.flyTo({center: [s.lng, s.lat], bearing: s.course, pitch: FOLLOW_PITCH, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
   }, [kick])
 
   const pause = useCallback(() => {
