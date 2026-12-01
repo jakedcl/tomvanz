@@ -116,7 +116,7 @@
   .fuel-meta p { margin-top: 0 }
   .fuel-note { margin-top: 6px }
   .fuel-meta label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
-  .fuel-meta input { width: 8ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
+  .fuel-meta input { width: 7ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums }
   td, th { padding: 5px 0; border-bottom: 1px solid var(--border); text-align: left }
   td:last-child, th:last-child { text-align: right; white-space: nowrap }
@@ -259,7 +259,10 @@
           <output class="trip-metric" id="fuel-cost" for="fuel-price">$183.23</output>
         </div>
         <div class="fuel-meta">
-          <p class="caption muted"><span id="fuel-result">55.0 gal</span> · 22 MPG</p>
+          <p class="caption muted"><span id="fuel-result">55.0 gal</span></p>
+          <label>MPG
+            <input id="fuel-mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22">
+          </label>
           <label>Price ($/gal)
             <input id="fuel-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.33">
           </label>
@@ -353,11 +356,13 @@
 
   function updateFuel() {
     const price = byId("fuel-price").valueAsNumber;
-    const gallons = estimatedTripMiles / 22;
-    const cost = byId("fuel-cost");
-    cost.textContent = price >= 0 ? dollars.format(gallons * price) : "—";
+    const mpg = byId("fuel-mpg").valueAsNumber;
+    const gallons = mpg > 0 ? estimatedTripMiles / mpg : NaN;
+    byId("fuel-result").textContent = gallons >= 0 ? gallons.toFixed(1) + " gal" : "—";
+    byId("fuel-cost").textContent = gallons >= 0 && price >= 0 ? dollars.format(gallons * price) : "—";
   }
   byId("fuel-price").addEventListener("input", updateFuel);
+  byId("fuel-mpg").addEventListener("input", updateFuel);
 
   // Scrub the elevation profile: a dot follows along the chart and on the map.
   (() => {
