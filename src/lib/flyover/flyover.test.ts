@@ -22,6 +22,7 @@ import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-window
 import {
   craftScaleMultiplier,
   CRAFT_MODELS,
+  craftApparentScreenPx,
   craftScreenPx,
   craftVisualForRouteActivity,
   craftHolderYawRad,
@@ -665,8 +666,10 @@ describe('craft models', () => {
   it('maps route activity to a visual', () => {
     expect(craftVisualForRouteActivity('bike')).toBe('bike')
     expect(craftVisualForRouteActivity('hike')).toBe('hike')
-    expect(CRAFT_MODELS.hike.url).toBeNull()
-    expect(CRAFT_MODELS.hike.yawMode).toBe('flat-y')
+    expect(CRAFT_MODELS.hike.url).toBe('/flyover/hike.glb')
+    expect(CRAFT_MODELS.hike.yawMode).toBe('nose-x')
+    expect(CRAFT_MODELS.hike.referenceLengthM).toBe(1.72)
+    expect(CRAFT_MODELS.hike.scaleFloor).toBe(1)
     expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
   })
 
@@ -712,6 +715,23 @@ describe('craft models', () => {
     expect(px).toBeGreaterThan(48)
     expect(px).toBeLessThan(80)
     expect(craftScaleMultiplier(mpp, CRAFT_MODELS.flight)).toBeGreaterThan(1)
+  })
+
+  it('sizes the hiker 70–90 px tall at 32× route follow (zoom 16.4)', () => {
+    const mpp = (78271.517 * Math.cos((42.1 * Math.PI) / 180)) / 2 ** 16.4
+    const apparent = craftApparentScreenPx(mpp, CRAFT_MODELS.hike)
+    expect(apparent).toBeGreaterThanOrEqual(70)
+    expect(apparent).toBeLessThanOrEqual(90)
+  })
+
+  it('caps the hiker near 110 px when zoomed in and keeps ≥40 px zoomed out', () => {
+    const lat = 42.1
+    const mppIn = (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** 18.6
+    const mppOut = (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** 14.8
+    const tall = craftApparentScreenPx(mppIn, CRAFT_MODELS.hike)
+    const small = craftApparentScreenPx(mppOut, CRAFT_MODELS.hike)
+    expect(tall).toBeLessThanOrEqual(112)
+    expect(small).toBeGreaterThanOrEqual(40)
   })
 })
 

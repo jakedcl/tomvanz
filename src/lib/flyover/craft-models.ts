@@ -5,11 +5,16 @@ export type CraftYawMode = 'nose-z' | 'nose-x' | 'flat-y'
 
 export type CraftModelDef = {
   url: string | null
-  /** Real-world size used for screen-space scale (meters). */
+  /**
+   * Model extent that reads on screen after the craft renderer's X rotation (meters):
+   * bike wheelbase, hiker standing height, drone diagonal span.
+   */
   referenceLengthM: number
   /** Target on-screen size: minimum px plus spread from zoom. */
   screenPxMin: number
   screenPxSpread: number
+  /** Override {@link CRAFT_PX_MAX} for this craft (target is pre-/0.4 in {@link craftApparentScreenPx}). */
+  screenPxMax?: number
   /** Never shrink below this three.js scale multiplier. */
   scaleFloor: number
   yawMode: CraftYawMode
@@ -38,6 +43,16 @@ const BIKE: CraftModelDef = {
   slopePitch: true,
 }
 
+const HIKE: CraftModelDef = {
+  url: '/flyover/hike.glb',
+  referenceLengthM: 1.72,
+  screenPxMin: 28,
+  screenPxSpread: 8,
+  screenPxMax: 44,
+  scaleFloor: 1,
+  yawMode: 'nose-x',
+}
+
 const SIMPLE: CraftModelDef = {
   url: null,
   referenceLengthM: 0.52,
@@ -48,11 +63,10 @@ const SIMPLE: CraftModelDef = {
   yawMode: 'flat-y',
 }
 
-/** Drop in `public/flyover/hike.glb` and set `url` here when a hike model is ready. */
 export const CRAFT_MODELS: Record<CraftVisual, CraftModelDef> = {
   flight: DRONE,
   bike: BIKE,
-  hike: SIMPLE,
+  hike: HIKE,
   other: SIMPLE,
 }
 
@@ -68,15 +82,22 @@ export const SHADOW_PX = {min: 8, max: 36, target: 16}
 
 export function craftScreenPx(mpp: number, def: CraftModelDef): number {
   const raw = def.screenPxMin + def.screenPxSpread * (mpp / 0.12) ** -0.25
-  return Math.min(CRAFT_PX_MAX, Math.max(def.screenPxMin * 0.75, raw))
+  const pxMax = def.screenPxMax ?? CRAFT_PX_MAX
+  return Math.min(pxMax, Math.max(def.screenPxMin * 0.75, raw))
 }
 
 /** Model-only scale (mercator matrix stays at 1× so altitude and shadows stay in real meters). */
 export function craftScaleMultiplier(mpp: number, def: CraftModelDef): number {
   const px = craftScreenPx(mpp, def)
+  const pxMax = def.screenPxMax ?? CRAFT_PX_MAX
   const scale = (px * mpp) / 0.4 / def.referenceLengthM
-  const cap = (CRAFT_PX_MAX * mpp) / 0.4 / def.referenceLengthM
+  const cap = (pxMax * mpp) / 0.4 / def.referenceLengthM
   return Math.max(def.scaleFloor, Math.min(cap, scale))
+}
+
+/** On-screen size in px when {@link referenceLengthM} matches the model's visible extent. */
+export function craftApparentScreenPx(mpp: number, def: CraftModelDef): number {
+  return (def.referenceLengthM * craftScaleMultiplier(mpp, def)) / mpp
 }
 
 /** Shadow radius in local meters for a target on-screen size. */
