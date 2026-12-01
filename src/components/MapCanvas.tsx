@@ -408,6 +408,14 @@ export function MapCanvas({
         isThreeD: () => threeDRef.current,
         replay: replayRef.current,
         requestThreeD: (on) => onRequestThreeDRef.current(on),
+        syncBrowseMode: () => {
+          applyThreeD(map, threeDRef.current, {
+            tilt: true,
+            preserveBearing: false,
+            animatePitch: true,
+          })
+          flyoverRef.current?.sync()
+        },
         getBottomInset: () => panelHeightRef.current,
         fallbackMarker: fallbackMarker(),
       })

@@ -6,6 +6,7 @@ import {GROUND_CLEARANCE_METERS} from '@/lib/flyover/altitude'
 import {CameraFollower, easeToward, type CameraPose} from '@/lib/flyover/camera-follow'
 import {craftVisualForRouteActivity} from '@/lib/flyover/craft-models'
 import {cameraCourseWindow, courseOver, craftCourseWindow} from '@/lib/flyover/course-windows'
+import {browsePoseAfterExit} from '@/lib/flyover/exit-browse'
 import {followView} from '@/lib/flyover/follow-view'
 import {loadFlightTracks} from '@/lib/flyover/flight-tracks-client'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
@@ -43,6 +44,8 @@ export type FlyoverDeps = {
   replay: ReplayController
   /** Turns 3D mode off or on (used to put the map back how it was when a replay ends). */
   requestThreeD: (on: boolean) => void
+  /** After exit, align terrain and pitch with the 3D toggle (toggle state may have changed during replay). */
+  syncBrowseMode: () => void
   /** Pixels at the bottom of the map that something (the phone sheet) covers, so the marker is kept above it. */
   getBottomInset?: () => number
   /** Draws the replay marker with plain DOM, if the 3D layer can't be used (no WebGL2, failed to load). */
@@ -671,6 +674,14 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   /** The camera has been sent back: don't follow the marker again until Play (or a scrub from a fresh start). */
   let returned = false
 
+  const afterExitFlyover = () => {
+    if (clampedOff) {
+      map.setCenterClampedToGround(true)
+      clampedOff = false
+    }
+    deps.syncBrowseMode()
+  }
+
   /** Closing the card or changing the path while the camera was still following. */
   function leaveFlyover() {
     cancelIntro()
@@ -678,19 +689,19 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     returnPoint = null
     if (!point || disposed) {
       stopFollow()
+      deps.syncBrowseMode()
       return
     }
     returned = true
     const state = replay.getState()
     const glideBack = state.following && !state.reducedMotion
     stopFollow(!glideBack)
-    if (!glideBack) return
-    flyToPose(point.pose, RETURN_DURATION_MS, true, () => {
-      if (clampedOff) {
-        map.setCenterClampedToGround(true)
-        clampedOff = false
-      }
-    })
+    const target = browsePoseAfterExit(point.pose, deps.isThreeD())
+    if (!glideBack) {
+      afterExitFlyover()
+      return
+    }
+    flyToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
   }
 
   function returnToStart() {
@@ -700,23 +711,18 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     returned = true
     const state = replay.getState()
     // Only take the camera back if it was ours (a person who took over keeps what they set up).
-    if (!state.following && !state.reducedMotion) return
-    const turnOff = () => {
-      if (!point.threeD && deps.isThreeD()) deps.requestThreeD(false)
-    }
-    if (state.reducedMotion || !following) {
-      turnOff()
+    if (!state.following && !state.reducedMotion) {
+      deps.syncBrowseMode()
       return
     }
-    // Glide back, still looking from the aircraft's height so there's no jump, then let the ground take over.
+    if (state.reducedMotion || !following) {
+      deps.syncBrowseMode()
+      return
+    }
+    // Glide back to where we were, but pitch/bearing match the current 2D/3D toggle.
     stopFollow(false)
-    flyToPose(point.pose, RETURN_DURATION_MS, true, () => {
-      if (clampedOff) {
-        map.setCenterClampedToGround(true)
-        clampedOff = false
-      }
-      turnOff()
-    })
+    const target = browsePoseAfterExit(point.pose, deps.isThreeD())
+    flyToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
   }
 
   function evaluateFollow() {

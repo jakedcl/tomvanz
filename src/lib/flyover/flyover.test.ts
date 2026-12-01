@@ -33,6 +33,7 @@ import {
   advanceFlightRotorAngle,
   FLIGHT_ROTOR_RAD_PER_SEC,
 } from './craft-models'
+import {browsePoseAfterExit} from './exit-browse'
 import {followView} from './follow-view'
 import {johnFollowView} from '@/lib/john/follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
@@ -733,6 +734,23 @@ describe('craft models', () => {
     const small = craftApparentScreenPx(mppOut, CRAFT_MODELS.hike)
     expect(tall).toBeLessThanOrEqual(112)
     expect(small).toBeGreaterThanOrEqual(40)
+  })
+})
+
+describe('browsePoseAfterExit', () => {
+  const pose = {lng: -74, lat: 40, elevation: 120, bearing: 45, pitch: 66, zoom: 16}
+
+  it('flattens to browse 2D when the toggle is off', () => {
+    const out = browsePoseAfterExit(pose, false)
+    expect(out.pitch).toBe(0)
+    expect(out.bearing).toBe(0)
+    expect(out.lng).toBe(pose.lng)
+  })
+
+  it('uses normal 3D browse tilt when the toggle is on', () => {
+    const out = browsePoseAfterExit(pose, true)
+    expect(out.pitch).toBe(62)
+    expect(out.bearing).toBe(45)
   })
 })
 
