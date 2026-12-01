@@ -13,6 +13,8 @@ export type ReplayPoint = {
   heading?: number
 }
 
+export type RouteActivity = 'bike' | 'hike' | 'other'
+
 export type ReplayTrack = {
   kind: 'flight' | 'route'
   points: ReplayPoint[]
@@ -21,6 +23,8 @@ export type ReplayTrack = {
   start: {lng: number; lat: number}
   /** The time in the source (a log's own clock) that this replay's zero corresponds to. */
   sourceT0: number
+  /** Set for routes: drives replay speed choices (hike vs bike/other). */
+  activity?: RouteActivity
 }
 
 export type ReplaySample = {
@@ -97,7 +101,17 @@ export function routeReplayTrack(coords: [number, number][], activity = 'other')
   }
   const last = points[points.length - 1]
   if (points.length < 2 || !last || last.t <= 0) return null
-  return {kind: 'route', points, durationSeconds: last.t, lengthMeters: dist, start: {lng: points[0]!.lng, lat: points[0]!.lat}, sourceT0: 0}
+  const routeActivity: RouteActivity =
+    activity === 'bike' || activity === 'hike' || activity === 'other' ? activity : 'other'
+  return {
+    kind: 'route',
+    points,
+    durationSeconds: last.t,
+    lengthMeters: dist,
+    start: {lng: points[0]!.lng, lat: points[0]!.lat},
+    sourceT0: 0,
+    activity: routeActivity,
+  }
 }
 
 /** Index of the last point at or before `t` (binary search). */
@@ -171,24 +185,38 @@ export function timeAtDistance(track: ReplayTrack, meters: number): number {
   return a.t + ((target - a.dist) / (b.dist - a.dist)) * (b.t - a.t)
 }
 
-export type ReplaySpeed = 1 | 32 | 64
-/** The speeds a flight can be replayed at. */
+export type ReplaySpeed = 1 | 32 | 64 | 100 | 500
+/** The speeds a flight or bike/other route can be replayed at. */
 export const REPLAY_SPEEDS: ReplaySpeed[] = [1, 32, 64]
-/** Same speed steps as flights; routes can be long so fast options stay available. */
-const ROUTE_REPLAY_SPEEDS: ReplaySpeed[] = [1, 32, 64]
+/** Fast steps for long hikes (no real timestamps on the GPX). */
+export const HIKE_REPLAY_SPEEDS: ReplaySpeed[] = [1, 100, 500]
 
-/** The speed choices to offer for a flight or a route. */
-export function replaySpeedsFor(kind: 'flight' | 'route' | null): ReplaySpeed[] {
-  return kind === 'route' ? ROUTE_REPLAY_SPEEDS : REPLAY_SPEEDS
+/** The speed choices to offer for what is loaded. */
+export function replaySpeedsFor(kind: 'flight' | 'route' | null, activity?: RouteActivity | null): ReplaySpeed[] {
+  if (kind === 'route' && activity === 'hike') return HIKE_REPLAY_SPEEDS
+  return REPLAY_SPEEDS
 }
 
 /** How long a replay should take to watch at its starting speed. */
 const TARGET_WATCH_SECONDS = 90
 
-/** The slowest speed that gets through the whole path in about a minute and a half (32x at most). */
-export function defaultReplaySpeed(durationSeconds: number): ReplaySpeed {
+/** Starting speed: hikes default to 100x; flights and other routes pick the slowest step that finishes in ~90s. */
+export function defaultReplaySpeed(
+  durationSeconds: number,
+  kind: 'flight' | 'route' = 'flight',
+  activity?: RouteActivity | null,
+): ReplaySpeed {
+  if (kind === 'route' && activity === 'hike') return 100
   for (const speed of REPLAY_SPEEDS) {
     if (durationSeconds / speed <= TARGET_WATCH_SECONDS) return speed
   }
   return 32
+}
+
+export function isReplaySpeedAllowed(
+  speed: ReplaySpeed,
+  kind: 'flight' | 'route' | null,
+  activity?: RouteActivity | null,
+): boolean {
+  return replaySpeedsFor(kind, activity).includes(speed)
 }

@@ -1,10 +1,13 @@
 import {
   defaultReplaySpeed,
+  isReplaySpeedAllowed,
+  replaySpeedsFor,
   sampleReplay,
   timeAtDistance,
   type ReplaySample,
   type ReplaySpeed,
   type ReplayTrack,
+  type RouteActivity,
 } from './replay-track'
 
 /** What the controls need to know: changes rarely (not every frame). */
@@ -12,6 +15,8 @@ export type ReplayState = {
   /** A path is loaded and can be replayed. */
   hasTrack: boolean
   kind: 'flight' | 'route' | null
+  /** When kind is route, which activity drives the speed buttons. */
+  routeActivity: RouteActivity | null
   playing: boolean
   speed: ReplaySpeed
   /** The marker is on the map (once played or scrubbed). */
@@ -42,6 +47,7 @@ type Deps = {
 const IDLE_STATE: ReplayState = {
   hasTrack: false,
   kind: null,
+  routeActivity: null,
   playing: false,
   speed: 1,
   visible: false,
@@ -117,13 +123,20 @@ export class ReplayController {
     this.stopLoop()
     this.track = track
     this.t = 0
+    const pickSpeed = (t: ReplayTrack): ReplaySpeed => {
+      const activity = t.kind === 'route' ? (t.activity ?? 'other') : null
+      const allowed = replaySpeedsFor(t.kind, activity)
+      if (this.state.hasTrack && allowed.includes(this.state.speed)) return this.state.speed
+      return defaultReplaySpeed(t.durationSeconds, t.kind, activity)
+    }
     this.setState(
       track
         ? {
             ...IDLE_STATE,
             hasTrack: true,
             kind: track.kind,
-            speed: defaultReplaySpeed(track.durationSeconds),
+            routeActivity: track.kind === 'route' ? (track.activity ?? 'other') : null,
+            speed: pickSpeed(track),
             durationSeconds: track.durationSeconds,
             reducedMotion: this.state.reducedMotion,
           }
@@ -165,6 +178,12 @@ export class ReplayController {
 
   setSpeed(speed: ReplaySpeed) {
     if (speed === this.state.speed) return
+    if (
+      this.track &&
+      !isReplaySpeedAllowed(speed, this.track.kind, this.track.kind === 'route' ? (this.track.activity ?? 'other') : null)
+    ) {
+      return
+    }
     this.setState({...this.state, speed})
   }
 
