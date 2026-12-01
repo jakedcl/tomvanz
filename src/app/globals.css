@@ -80,9 +80,17 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
 .maplibregl-ctrl-bottom-right {
   right: 12px !important;
   bottom: auto !important;
-  top: 118px;
+  /* Just under the 3D button (top 12 + 44 high + a 10px gap), lined up with its right edge. */
+  top: 66px;
   margin: 0 !important;
   transition: none !important;
+}
+
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-right {
+    right: 16px !important;
+    top: 70px;
+  }
 }
 
 .maplibregl-ctrl-bottom-left {
