@@ -8,6 +8,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   Object3D,
   PMREMGenerator,
   Scene,
@@ -34,6 +35,15 @@ export type CarState = {
 }
 
 const WHEEL_RADIUS = 0.395
+/** Lights that glow on their own (the scene's light is kept low so the black paint stays black, which would leave them dim). */
+const GLOWS: Record<string, {color: number; intensity: number}> = {
+  'Taillight lens': {color: 0xff1c1c, intensity: 1.4},
+  'Red light guides': {color: 0xff3030, intensity: 3},
+  'Red reflectors': {color: 0xd00c14, intensity: 1.2},
+  'Amber reflector': {color: 0xff8a00, intensity: 1},
+  'LED light guides': {color: 0xffffff, intensity: 1.6},
+  'Headlight optics': {color: 0xdbe9ff, intensity: 0.7},
+}
 const WHEEL_NODES = ['Front left wheel', 'Front right wheel', 'Rear left wheel', 'Rear right wheel']
 
 /**
@@ -96,6 +106,15 @@ export class CarLayer implements CustomLayerInterface {
       this.car.add(root)
       root.traverse((node) => {
         if (WHEEL_NODES.includes(node.name)) this.wheels.push(node)
+        const mesh = node as Mesh
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const glow = material && GLOWS[material.name]
+          const standard = material as MeshStandardMaterial
+          if (glow && standard.emissive) {
+            standard.emissive.set(glow.color)
+            standard.emissiveIntensity = glow.intensity
+          }
+        }
       })
       this.loaded = true
       map.triggerRepaint()
