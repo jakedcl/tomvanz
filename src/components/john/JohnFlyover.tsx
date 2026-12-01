@@ -22,11 +22,11 @@ const DEFAULT_SPEED = 150
 const AHEAD_SECONDS = 25
 /** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
 const VIEW: Record<number, {zoom: number; pitch: number}> = {
-  60: {zoom: 13.6, pitch: 62},
-  150: {zoom: 11.4, pitch: 55},
-  600: {zoom: 9.2, pitch: 45},
-  1200: {zoom: 7.8, pitch: 38},
-  4800: {zoom: 5.8, pitch: 30},
+  60: {zoom: 13.6, pitch: 72},
+  150: {zoom: 11.4, pitch: 68},
+  600: {zoom: 9.2, pitch: 62},
+  1200: {zoom: 7.8, pitch: 56},
+  4800: {zoom: 5.8, pitch: 48},
 }
 /** The car is sized as if the camera were this many zoom levels closer than it is. */
 const PRESET_ZOOM_OUT = 1
