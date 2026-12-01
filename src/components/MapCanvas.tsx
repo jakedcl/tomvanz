@@ -267,9 +267,12 @@ function routeScrubMarkerEl(color: string, heading: number): HTMLDivElement {
   el.style.width = '0'
   el.style.height = '0'
   el.style.pointerEvents = 'none'
-  el.innerHTML = `<div style="position:relative;width:40px;height:40px;margin:-20px 0 0 -20px;transform:rotate(${heading}deg)">
-    <div style="position:absolute;left:50%;top:2px;width:0;height:0;margin-left:-8px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:18px solid ${color};filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35))"></div>
-    <div style="position:absolute;left:50%;top:16px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid ${color}"></div>
+  el.innerHTML = `<div style="position:relative;width:44px;height:44px;margin:-22px 0 0 -22px;transform:rotate(${heading}deg)">
+    <div style="position:absolute;left:50%;top:0;width:0;height:0;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:24px solid #141414"></div>
+    <div style="position:absolute;left:50%;top:2px;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:20px solid #fff"></div>
+    <div style="position:absolute;left:50%;top:7px;width:0;height:0;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:15px solid ${color}"></div>
+    <div style="position:absolute;left:50%;top:20px;width:8px;height:12px;margin-left:-4px;background:#fff;border:2px solid #141414"></div>
+    <div style="position:absolute;left:50%;top:22px;width:6px;height:8px;margin-left:-3px;background:${color}"></div>
   </div>`
   return el
 }

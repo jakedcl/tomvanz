@@ -1,9 +1,9 @@
 import {
   AmbientLight,
   CircleGeometry,
-  ConeGeometry,
   DoubleSide,
   DirectionalLight,
+  ExtrudeGeometry,
   Group,
   HemisphereLight,
   Material,
@@ -13,7 +13,7 @@ import {
   Object3D,
   PMREMGenerator,
   Scene,
-  SphereGeometry,
+  Shape,
   type WebGLRenderer,
 } from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -113,14 +113,29 @@ export class CraftRenderer {
   }
 
   private buildSimple() {
+    const shape = new Shape()
+    shape.moveTo(0, 0.44)
+    shape.lineTo(-0.22, 0.02)
+    shape.lineTo(-0.08, 0.02)
+    shape.lineTo(-0.08, -0.3)
+    shape.lineTo(0.08, -0.3)
+    shape.lineTo(0.08, 0.02)
+    shape.lineTo(0.22, 0.02)
+    shape.closePath()
+    const extrude = {depth: 0.055, bevelEnabled: false}
+    const outline = new Mesh(
+      new ExtrudeGeometry(shape, extrude),
+      new MeshBasicMaterial({color: 0x141414, depthWrite: true}),
+    )
+    outline.scale.set(1.14, 1.14, 1)
+    const fill = new Mesh(
+      new ExtrudeGeometry(shape, extrude),
+      new MeshBasicMaterial({color: 0xffffff, depthWrite: true}),
+    )
+    fill.scale.set(0.86, 0.86, 1)
     const g = new Group()
-    const color = new MeshBasicMaterial({color: 0xffffff})
-    const dot = new Mesh(new SphereGeometry(0.22, 10, 8), color)
-    dot.position.set(0, -0.08, 0.12)
-    const chevron = new Mesh(new ConeGeometry(0.32, 0.55, 3), color)
-    chevron.rotation.x = Math.PI / 2
-    chevron.position.set(0, 0.35, 0.15)
-    g.add(dot, chevron)
+    g.add(outline, fill)
+    g.position.z = 0.04
     this.simple = g
     this.simpleWrap.add(g)
     this.simpleWrap.visible = false
@@ -177,17 +192,17 @@ export class CraftRenderer {
 
   private showSimple(marker: MarkerState) {
     this.simpleWrap.visible = true
-    if (this.simple) {
-      const c = marker.color
-      const value = Number.parseInt(c.replace('#', ''), 16)
-      const r = ((value >> 16) & 255) / 255
-      const g = ((value >> 8) & 255) / 255
-      const b = (value & 255) / 255
-      for (const child of this.simple.children) {
-        const mat = (child as Mesh).material as MeshBasicMaterial
-        mat.color.setRGB(r, g, b)
-      }
-    }
+    if (!this.simple) return
+    const c = marker.color
+    const value = Number.parseInt(c.replace('#', ''), 16)
+    const r = ((value >> 16) & 255) / 255
+    const g = ((value >> 8) & 255) / 255
+    const b = (value & 255) / 255
+    const fill = this.simple.children[1] as Mesh
+    const mat = fill.material as MeshBasicMaterial
+    mat.color.setRGB(r, g, b)
+    mat.opacity = marker.opacity
+    mat.transparent = marker.opacity < 0.999
   }
 
   update(marker: MarkerState, mpp: number, nowMs: number) {
@@ -245,7 +260,7 @@ export class CraftRenderer {
     if (!drew) this.showSimple(marker)
 
     this.holder.traverse((node) => {
-      if (node === this.groundShadow || node === this.airShadow) return
+      if (node === this.groundShadow || node === this.airShadow || this.simple?.children.includes(node as Mesh)) return
       const mesh = node as Mesh
       const materials = mesh.material
       if (!materials) return

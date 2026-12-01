@@ -771,8 +771,21 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   const unsubscribeFrames = replay.subscribeFrames(onFrame)
   const unsubscribeState = replay.subscribeState(() => {
+    const state = replay.getState()
+    if (!state.hasTrack) {
+      lastMarker = null
+      neon = 0
+      markerOpacity = 0
+      endFade = null
+      lastReplayT = -1
+      groundSmooth.reset()
+      altitudeSmooth.reset()
+      applyVisuals(null)
+      removeRouteTrail()
+      stopFollow()
+    }
     // Closing the card or opening another flight forgets where to come back to.
-    if (!replay.getState().visible && !replay.getState().playing) {
+    if (!state.visible && !state.playing) {
       returnPoint = null
       returned = false
     }
