@@ -117,6 +117,7 @@
   .toll-footnote { margin-top: 8px !important }
   .mpg-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border) }
   .mpg-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
+  .mpg-row strong { color: var(--ink) }
   .mpg-row input { width: 7ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   details { margin-top: 13px; color: var(--muted); font-size: .82rem }
   details summary { cursor: pointer; font-weight: 650 }
@@ -250,7 +251,8 @@
       <p class="caption muted toll-footnote">Express lanes may cost extra.</p>
       <div class="mpg-row">
         <label for="mpg">MPG <input id="mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22"></label>
-        <p class="caption muted"><span id="mpg-gallons">55.0</span> gal over the trip</p>
+        <label for="gas-price">$/gal <input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50"></label>
+        <p class="caption muted"><span id="mpg-gallons">55.0</span> gal · <strong id="gas-total">$192.58</strong></p>
       </div>
     </section>
   </div>
@@ -339,9 +341,14 @@
 
   function updateMpg() {
     const mpg = byId("mpg").valueAsNumber;
-    byId("mpg-gallons").textContent = mpg > 0 ? (estimatedTripMiles / mpg).toFixed(1) : "—";
+    const price = byId("gas-price").valueAsNumber;
+    const gallons = mpg > 0 ? estimatedTripMiles / mpg : NaN;
+    byId("mpg-gallons").textContent = gallons >= 0 ? gallons.toFixed(1) : "—";
+    byId("gas-total").textContent = gallons >= 0 && price >= 0 ? dollars.format(gallons * price) : "—";
   }
   byId("mpg").addEventListener("input", updateMpg);
+  byId("gas-price").addEventListener("input", updateMpg);
+  updateMpg();
 
   // Scrub the elevation profile: a dot follows along the chart and on the map.
   (() => {
