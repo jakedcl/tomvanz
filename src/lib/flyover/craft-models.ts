@@ -108,3 +108,27 @@ export function flatTipDirection(bearingDeg: number): {x: number; y: number} {
 export function domMarkerHeadingDeg(course: number): number {
   return ((course % 360) + 360) % 360
 }
+
+/**
+ * Rotor arm groups in `public/flyover/mini3.glb` (each is a pivot at the motor; not merged).
+ * Children include `Propeller_0`, `Safety_orange_1`, fasteners, etc.
+ */
+export const MINI3_ROTOR_NODE_NAMES = [
+  'Front_right_rotor',
+  'Rear_right_rotor',
+  'Front_left_rotor',
+  'Rear_left_rotor',
+] as const
+
+export const FLIGHT_ROTOR_RAD_PER_SEC = 28
+
+/** Spin direction for diagonal motor pairs (index matches {@link MINI3_ROTOR_NODE_NAMES}). */
+export function flightRotorSpinSign(rotorIndex: number): number {
+  return rotorIndex === 0 || rotorIndex === 3 ? 1 : -1
+}
+
+/** Frame-rate–independent prop angle advance (craft renderer clamps dt). */
+export function advanceFlightRotorAngle(angleRad: number, dtSec: number, radPerSec = FLIGHT_ROTOR_RAD_PER_SEC): number {
+  const dt = Math.min(0.05, Math.max(0, dtSec))
+  return angleRad + dt * radPerSec
+}

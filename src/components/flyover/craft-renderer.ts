@@ -20,9 +20,12 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {
+  advanceFlightRotorAngle,
   CRAFT_MODELS,
   craftHolderYawRad,
   craftScaleMultiplier,
+  flightRotorSpinSign,
+  MINI3_ROTOR_NODE_NAMES,
   shadowRadiusMeters,
   type CraftModelDef,
 } from '@/lib/flyover/craft-models'
@@ -41,8 +44,6 @@ function loadGltf(url: string): Promise<GLTF> {
   return pending
 }
 
-const ROTOR_NAMES = ['Front_right_rotor', 'Rear_right_rotor', 'Front_left_rotor', 'Rear_left_rotor'] as const
-const ROTOR_SPIN = ['Propeller_0', 'Safety_orange_1']
 const WHEEL_NAMES = new Set(['Front wheel', 'Rear wheel', 'Front_wheel', 'Rear_wheel'])
 
 function tuneMaterials(root: Object3D) {
@@ -158,15 +159,14 @@ export class CraftRenderer {
       wrap.visible = false
 
       if (visual === 'flight') {
-        const rotors: {node: Object3D; sign: number}[] = []
+        const found: {node: Object3D; idx: number}[] = []
         root.traverse((node) => {
-          const idx = ROTOR_NAMES.indexOf(node.name as (typeof ROTOR_NAMES)[number])
+          const idx = MINI3_ROTOR_NODE_NAMES.indexOf(node.name as (typeof MINI3_ROTOR_NODE_NAMES)[number])
           if (idx < 0) return
-          const sign = idx % 2 === 0 ? 1 : -1
-          node.children.forEach((child) => {
-            if (ROTOR_SPIN.includes(child.name)) rotors.push({node: child, sign})
-          })
+          found.push({node, idx})
         })
+        found.sort((a, b) => a.idx - b.idx)
+        const rotors = found.map(({node, idx}) => ({node, sign: flightRotorSpinSign(idx)}))
         this.flight = {root, rotors}
       } else {
         const wheels: Object3D[] = []
@@ -244,9 +244,9 @@ export class CraftRenderer {
       this.flightWrap.visible = true
       this.airShadow.visible = true
       drew = true
-      const dt = this.lastSpinTs ? Math.min(0.05, (nowMs - this.lastSpinTs) / 1000) : 0
+      const dt = this.lastSpinTs ? (nowMs - this.lastSpinTs) / 1000 : 0
       this.lastSpinTs = nowMs
-      this.rotorAngle += dt * 28
+      this.rotorAngle = advanceFlightRotorAngle(this.rotorAngle, dt)
       for (const {node, sign} of this.flight.rotors) node.rotation.y = sign * this.rotorAngle
     } else if (marker.visual === 'bike' && this.bike) {
       this.bikeWrap.visible = true

@@ -27,6 +27,10 @@ import {
   craftHolderYawRad,
   flatTipDirection,
   domMarkerHeadingDeg,
+  flightRotorSpinSign,
+  MINI3_ROTOR_NODE_NAMES,
+  advanceFlightRotorAngle,
+  FLIGHT_ROTOR_RAD_PER_SEC,
 } from './craft-models'
 import {followView} from './follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
@@ -684,6 +688,22 @@ describe('craft models', () => {
   it('DOM marker rotation matches clockwise course', () => {
     expect(domMarkerHeadingDeg(90)).toBe(90)
     expect(domMarkerHeadingDeg(-10)).toBe(350)
+  })
+
+  it('mini3 rotor spin signs alternate on diagonal pairs', () => {
+    expect(MINI3_ROTOR_NODE_NAMES).toHaveLength(4)
+    expect(flightRotorSpinSign(0)).toBe(1)
+    expect(flightRotorSpinSign(3)).toBe(1)
+    expect(flightRotorSpinSign(1)).toBe(-1)
+    expect(flightRotorSpinSign(2)).toBe(-1)
+  })
+
+  it('advances prop angle with clamped dt', () => {
+    const a0 = advanceFlightRotorAngle(0, 0.016)
+    expect(a0).toBeCloseTo(FLIGHT_ROTOR_RAD_PER_SEC * 0.016, 6)
+    const a1 = advanceFlightRotorAngle(1, 0.2)
+    expect(a1).toBeCloseTo(1 + FLIGHT_ROTOR_RAD_PER_SEC * 0.05, 6)
+    expect(advanceFlightRotorAngle(2, -1)).toBe(2)
   })
 
   it('keeps craft readable on screen at follow zoom', () => {
