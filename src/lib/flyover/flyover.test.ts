@@ -200,22 +200,26 @@ describe('replay tracks', () => {
     expect(bearingDegrees(0, 0, -1, 0)).toBeCloseTo(270, 3)
   })
 
-  it('offers 1x, 32x, and 64x for flights and routes', () => {
-    expect(replaySpeedsFor('route')).toEqual([1, 32, 64])
+  it('offers 1x/32x/64x for flights and bike routes, and 1x/100x/500x for hikes', () => {
+    expect(replaySpeedsFor('route', 'hike')).toEqual([1, 100, 500])
+    expect(replaySpeedsFor('route', 'bike')).toEqual([1, 32, 64])
+    expect(replaySpeedsFor('route', 'other')).toEqual([1, 32, 64])
     expect(replaySpeedsFor('flight')).toEqual([1, 32, 64])
     expect(replaySpeedsFor(null)).toEqual([1, 32, 64])
   })
 
-  it('still starts a long route at no more than 32x (the fast speeds are for choosing)', () => {
-    expect(defaultReplaySpeed(36000)).toBe(32)
+  it('starts hikes at 100x and long bike routes at no more than 32x', () => {
+    expect(defaultReplaySpeed(36000, 'route', 'hike')).toBe(100)
+    expect(defaultReplaySpeed(36000, 'route', 'bike')).toBe(32)
   })
 
-  it('picks the slowest speed that watches in about a minute and a half', () => {
+  it('picks the slowest speed that watches in about a minute and a half (not hikes)', () => {
     expect(defaultReplaySpeed(60)).toBe(1)
     expect(defaultReplaySpeed(90)).toBe(1)
     expect(defaultReplaySpeed(300)).toBe(32)
     expect(defaultReplaySpeed(1200)).toBe(32)
     expect(defaultReplaySpeed(36000)).toBe(32)
+    expect(defaultReplaySpeed(60, 'route', 'hike')).toBe(100)
   })
 })
 
@@ -398,12 +402,37 @@ describe('CameraFollower', () => {
 })
 
 describe('ReplayController at the route speeds', () => {
-  it('plays a route at 64x, covering far more ground than at 32x', () => {
+  it('plays a hike at 500x faster than at 100x', () => {
     let clock = 0
     const queue: (() => void)[] = []
     const make = () => {
       const c = new ReplayController({now: () => clock, raf: (cb) => queue.push(cb), caf: () => void (queue.length = 0)})
       c.load(routeReplayTrack(Array.from({length: 200}, (_, i): [number, number] => [-74, 40 + i * 0.001]), 'hike'))
+      return c
+    }
+    const run = (speed: 100 | 500) => {
+      clock = 0
+      const c = make()
+      c.setSpeed(speed)
+      c.play()
+      for (let i = 0; i < 10; i += 1) {
+        clock += 100
+        queue.splice(0).forEach((cb) => cb())
+      }
+      return c.getFrame()!.t
+    }
+    const slow = run(100)
+    const fast = run(500)
+    expect(fast).toBeGreaterThan(slow * 4)
+    expect(fast).toBeLessThan(slow * 6)
+  })
+
+  it('plays a bike route at 64x, covering far more ground than at 32x', () => {
+    let clock = 0
+    const queue: (() => void)[] = []
+    const make = () => {
+      const c = new ReplayController({now: () => clock, raf: (cb) => queue.push(cb), caf: () => void (queue.length = 0)})
+      c.load(routeReplayTrack(Array.from({length: 200}, (_, i): [number, number] => [-74, 40 + i * 0.001]), 'bike'))
       return c
     }
     const run = (speed: 32 | 64) => {
@@ -423,13 +452,60 @@ describe('ReplayController at the route speeds', () => {
     expect(fast).toBeLessThan(slow * 2.5)
   })
 
-  it('accepts 32x and 64x, and reports them', () => {
+  it('accepts 32x and 64x on a bike route, and ignores invalid speeds', () => {
     const c = new ReplayController()
     c.load(routeReplayTrack([[-74, 40], [-74, 40.01]], 'bike'))
     c.setSpeed(32)
     expect(c.getState().speed).toBe(32)
     c.setSpeed(64)
     expect(c.getState().speed).toBe(64)
+    c.setSpeed(100)
+    expect(c.getState().speed).toBe(64)
+  })
+
+  it('starts a hike at 100x when first loaded', () => {
+    const c = new ReplayController()
+    c.load(routeReplayTrack([[-74, 40], [-74, 40.01], [-74, 40.02]], 'hike')!)
+    expect(c.getState()).toMatchObject({speed: 100, routeActivity: 'hike'})
+  })
+
+  it('keeps 1x when switching from a flight to a hike, and resets invalid speed on flight', () => {
+    const c = new ReplayController()
+    const flight = flightReplayTrack([sample(0, -74, 40, 0), sample(100, -74, 40.01, 50), sample(200, -74, 40.02, 0)])!
+    c.load(flight)
+    c.setSpeed(1)
+    c.load(routeReplayTrack([[-74, 40], [-74, 40.01]], 'hike')!)
+    expect(c.getState().speed).toBe(1)
+    c.setSpeed(500)
+    c.load(flight)
+    expect(c.getState().speed).toBe(32)
+  })
+
+  it('finishes a long hike at 500x without NaN and fires ended once', () => {
+    const hike = routeReplayTrack(
+      Array.from({length: 400}, (_, i): [number, number] => [-74, 40 + i * 0.0005]),
+      'hike',
+    )!
+    let clock = 0
+    const queue: (() => void)[] = []
+    const c = new ReplayController({now: () => clock, raf: (cb) => queue.push(cb), caf: () => void (queue.length = 0)})
+    let ended = 0
+    c.subscribeEnded(() => (ended += 1))
+    c.load(hike)
+    c.setSpeed(500)
+    c.play()
+    for (let i = 0; i < 5000; i += 1) {
+      clock += 100
+      const batch = queue.splice(0)
+      if (batch.length === 0 && !c.getState().playing) break
+      batch.forEach((cb) => cb())
+    }
+    const frame = c.getFrame()!
+    expect(Number.isFinite(frame.t)).toBe(true)
+    expect(Number.isFinite(frame.fraction)).toBe(true)
+    expect(frame.fraction).toBe(1)
+    expect(c.getState().playing).toBe(false)
+    expect(ended).toBe(1)
   })
 })
 
@@ -738,9 +814,14 @@ describe('craft models', () => {
 describe('followView', () => {
   it('raises and flattens the camera on fast route replay', () => {
     const slow = followView('route', 1)
-    const fast = followView('route', 64)
-    expect(fast.zoom).toBeLessThan(slow.zoom)
-    expect(fast.pitch).toBeLessThan(slow.pitch)
+    const mid = followView('route', 100)
+    const fast = followView('route', 500)
+    expect(mid.zoom).toBeLessThan(slow.zoom)
+    expect(mid.pitch).toBeLessThan(slow.pitch)
+    expect(followView('route', 32)).toEqual(mid)
+    expect(fast.zoom).toBeLessThan(mid.zoom)
+    expect(fast.pitch).toBeLessThan(mid.pitch)
+    expect(followView('route', 64)).toEqual(fast)
   })
 
   it('keeps flight follow settings across speeds', () => {

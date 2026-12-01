@@ -83,7 +83,7 @@ export function ReplayControls({replay, onPlay}: Props) {
         {state.playing ? 'Pause' : 'Replay'}
       </button>
       <div className="flex h-9 items-center rounded-full bg-black/[0.06] p-0.5" role="group" aria-label="Replay speed">
-        {replaySpeedsFor(state.kind).map((speed) => (
+        {replaySpeedsFor(state.kind, state.routeActivity).map((speed) => (
           <button
             key={speed}
             type="button"
