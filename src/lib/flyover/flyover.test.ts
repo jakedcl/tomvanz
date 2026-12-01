@@ -34,6 +34,7 @@ import {
   FLIGHT_ROTOR_RAD_PER_SEC,
 } from './craft-models'
 import {followView} from './follow-view'
+import {johnFollowView} from '@/lib/john/follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
 
 const sample = (t: number, lng: number, lat: number, height = 0, heading = 0): FlightSeriesSample => ({
@@ -747,5 +748,23 @@ describe('followView', () => {
     const a = followView('flight', 1)
     const b = followView('flight', 64)
     expect(a).toEqual(b)
+  })
+
+  it('uses top-down pitch in 2D flyover', () => {
+    expect(followView('flight', 1, false).pitch).toBe(0)
+    expect(followView('route', 64, false).pitch).toBe(0)
+    expect(followView('route', 64, false).zoom).toBeLessThan(followView('route', 1, false).zoom)
+  })
+})
+
+describe('johnFollowView', () => {
+  it('matches 3D presets when tilted', () => {
+    expect(johnFollowView(150, true).pitch).toBe(72)
+  })
+
+  it('flattens for 2D follow', () => {
+    const flat = johnFollowView(150, false)
+    expect(flat.pitch).toBe(0)
+    expect(flat.zoom).toBeLessThan(johnFollowView(150, true).zoom)
   })
 })

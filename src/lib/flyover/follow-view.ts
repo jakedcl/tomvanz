@@ -5,7 +5,17 @@ import {FOLLOW_PITCH, FOLLOW_ZOOM} from '@/lib/flyover/camera-follow'
 export function followView(
   kind: 'flight' | 'route',
   speed: ReplaySpeed,
+  threeD = true,
 ): {zoom: number; pitch: number} {
+  if (!threeD) {
+    if (kind === 'flight') {
+      return {zoom: FOLLOW_ZOOM.flight - 0.4, pitch: 0}
+    }
+    const base = {zoom: FOLLOW_ZOOM.route - 0.2, pitch: 0}
+    if (speed === 1) return base
+    if (speed === 32) return {zoom: 16.2, pitch: 0}
+    return {zoom: 15, pitch: 0}
+  }
   if (kind === 'flight') {
     return {zoom: FOLLOW_ZOOM.flight, pitch: FOLLOW_PITCH}
   }

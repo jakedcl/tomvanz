@@ -23,25 +23,19 @@ import {
 } from './finale-layers'
 import {CAR_FINALE_FADE_MS, finalePinsRevealed, shouldEnterFinale, shouldShowRecenterButton, visibleStopsAtDistance} from '@/lib/john/finale'
 import {buildJohnStops, type JohnStop} from '@/lib/john/stops'
+import {johnFollowView, JOHN_DEFAULT_SPEED} from '@/lib/john/follow-view'
+import {applyThreeD} from '@/lib/map-three-d'
+import {ThreeDButton} from '@/components/ThreeDButton'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
 /** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
 const SPEEDS = [60, 150, 600, 1200, 4800] as const
-const DEFAULT_SPEED = 150
+const DEFAULT_SPEED = JOHN_DEFAULT_SPEED
 /** How far ahead of the car (seconds of real time) the tiles are fetched. */
 const AHEAD_SECONDS = 25
-/** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
-const VIEW: Record<number, {zoom: number; pitch: number}> = {
-  60: {zoom: 13.6, pitch: 74},
-  150: {zoom: 11.4, pitch: 72},
-  600: {zoom: 9.2, pitch: 68},
-  1200: {zoom: 7.8, pitch: 64},
-  4800: {zoom: 5.8, pitch: 60},
-}
 /** The car is sized as if the camera were this many zoom levels closer than it is. */
 const PRESET_ZOOM_OUT = 1
-const viewFor = (speed: number) => VIEW[speed] ?? VIEW[DEFAULT_SPEED]!
-const followZoom = (speed: number) => viewFor(speed).zoom
+const followZoom = (speed: number, threeD: boolean) => johnFollowView(speed, threeD).zoom
 /**
  * How many times life size to draw the car so it is always easy to see. Up close it is about 180 px long on
  * screen; as the camera rises it shrinks, but never below about 130 px, even with the whole country in view
@@ -147,6 +141,11 @@ export function JohnFlyover() {
   const carFinaleHiddenRef = useRef(false)
   const carFadeRafRef = useRef<number | null>(null)
   const finaleCameraSettledRef = useRef<(() => void) | null>(null)
+  const [threeD, setThreeD] = useState(true)
+  const threeDRef = useRef(threeD)
+  useEffect(() => {
+    threeDRef.current = threeD
+  }, [threeD])
 
   const [ready, setReady] = useState(false)
   const [inFinale, setInFinale] = useState(false)
@@ -162,7 +161,8 @@ export function JohnFlyover() {
       const track = trackRef.current
       if (!track) return
       const to = Math.min(track.durationSeconds, t + speedNow * AHEAD_SECONDS)
-      aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, Math.max(250, metersPerPixel(followZoom(speedNow), 38) * 180)), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
+      const zoom = followZoom(speedNow, threeDRef.current)
+      aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, Math.max(250, metersPerPixel(zoom, 38) * 180)), levelsForZoom(zoom, IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
     },
     [],
   )
@@ -287,7 +287,7 @@ export function JohnFlyover() {
     map.fitBounds(bounds, {
       padding: JOHN_FIT_PADDING,
       bearing: 0,
-      pitch: reduced ? 0 : 4,
+      pitch: reduced || !threeDRef.current ? 0 : 4,
       duration: reduced ? 0 : FINALE_CAMERA_MS,
       essential: true,
     })
@@ -329,7 +329,9 @@ export function JohnFlyover() {
     const dLat = (Math.cos(rad) * reach) / 111_320
     const dLng = (Math.sin(rad) * reach) / (111_320 * Math.cos(lat0))
     const rise = groundAt(sample.lng + dLng, sample.lat + dLat) - groundAt(sample.lng - dLng, sample.lat - dLat)
-    const wanted = Math.min(10, Math.max(-10, (Math.atan2(rise, 2 * reach) * 180) / Math.PI))
+    const wanted = threeDRef.current
+      ? Math.min(10, Math.max(-10, (Math.atan2(rise, 2 * reach) * 180) / Math.PI))
+      : 0
     carPitchRef.current = easeToward(carPitchRef.current, wanted, dt, 0.8)
     lastLatRef.current = sample.lat
     if (!carFinaleHiddenRef.current) {
@@ -362,13 +364,14 @@ export function JohnFlyover() {
       }
     }
     if (clockState.following && clockState.started && !finaleRef.current.active) {
+      const view = johnFollowView(clockState.speed, threeDRef.current)
       const target = {
         lng: sample.lng,
         lat: sample.lat,
         elevation: ground,
         bearing: cameraCourse,
-        pitch: viewFor(clockState.speed).pitch,
-        zoom: followZoom(clockState.speed) + zoomOffsetRef.current,
+        pitch: view.pitch,
+        zoom: view.zoom + zoomOffsetRef.current,
       }
       const pose = followerRef.current.step(dt, target)
       // Only the angle and height are smoothed. Gliding the position too would leave the car far ahead of the
@@ -656,15 +659,15 @@ export function JohnFlyover() {
         lng: s.lng,
         lat: s.lat,
         elevation: 0,
-        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course,
-        pitch: viewFor(state.speed).pitch,
-        zoom: followZoom(state.speed) + zoomOffsetRef.current,
+        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed, threeDRef.current), s.lat))) ?? s.course,
+        pitch: johnFollowView(state.speed, threeDRef.current).pitch,
+        zoom: followZoom(state.speed, threeDRef.current) + zoomOffsetRef.current,
       })
       map.jumpTo({
         center: [s.lng, s.lat],
-        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course,
-        pitch: viewFor(state.speed).pitch,
-        zoom: followZoom(state.speed) + zoomOffsetRef.current,
+        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed, threeDRef.current), s.lat))) ?? s.course,
+        pitch: johnFollowView(state.speed, threeDRef.current).pitch,
+        zoom: followZoom(state.speed, threeDRef.current) + zoomOffsetRef.current,
       })
       state.playing = true
       setPlaying(true)
@@ -673,7 +676,18 @@ export function JohnFlyover() {
     }
     const s = sampleReplay(track, state.t)
     map.once('moveend', begin)
-    map.flyTo({center: [s.lng, s.lat], bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course, pitch: viewFor(state.speed).pitch, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
+    const view = johnFollowView(state.speed, threeDRef.current)
+    map.flyTo({
+      center: [s.lng, s.lat],
+      bearing:
+        courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed, threeDRef.current), s.lat))) ??
+        s.course,
+      pitch: view.pitch,
+      zoom: view.zoom,
+      duration: 3200,
+      curve: 1.3,
+      essential: true,
+    })
   }, [exitFinale, kick])
 
   const pause = useCallback(() => {
@@ -703,6 +717,25 @@ export function JohnFlyover() {
     [exitFinale, kick, maybeEnterFinale],
   )
 
+  const changeThreeD = useCallback(
+    (next: boolean) => {
+      setThreeD(next)
+      const map = mapRef.current
+      if (!map) return
+      const c = clockRef.current
+      const inFlyover = c.started
+      applyThreeD(map, next, {
+        tilt: !inFlyover,
+        preserveBearing: inFlyover && c.following,
+        demTiles: DEM_URL,
+        demMaxZoom: DEM_MAX_ZOOM,
+        exaggeration: EXAGGERATION,
+      })
+      kick()
+    },
+    [kick],
+  )
+
   const recenter = useCallback(() => {
     const map = mapRef.current
     if (!map) return
@@ -726,6 +759,7 @@ export function JohnFlyover() {
   return (
     <main className="fixed inset-0 bg-black text-white">
       <div ref={nodeRef} style={{position: 'absolute', inset: 0}} />
+      <ThreeDButton threeD={threeD} onChange={changeThreeD} />
       <header className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-3 md:left-4 md:top-4">
         <a href="/john" className="pointer-events-auto rounded-full bg-black/55 px-3.5 py-2 text-[13px] font-semibold backdrop-blur-md">
           ← Trip

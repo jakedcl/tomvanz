@@ -261,8 +261,11 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     pathPitch = (slope * 180) / Math.PI
   }
 
+  const flatFlyover = () => !deps.isThreeD()
+
   function computeMarker(frame: ReplayFrame, dtSeconds: number): MarkerState {
     const ground = groundSmooth.next(groundAt(frame.lng, frame.lat), dtSeconds)
+    const topDown = flatFlyover()
     if (frame.kind === 'route') {
       const selected = deps.getSelected()
       const activity = selected?.kind === 'track' ? deps.getData().tracks.find((t) => t._id === selected.id)?.activity : undefined
@@ -276,8 +279,25 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
         color: trackColor(activity ?? 'other'),
         opacity: 1,
         bearing: craftBearing,
-        pitch: pathPitch,
+        pitch: topDown ? 0 : pathPitch,
+        topDown,
         visual,
+        distance: pathDistance,
+      }
+    }
+    if (topDown) {
+      return {
+        lng: frame.lng,
+        lat: frame.lat,
+        altitude: ground,
+        ground,
+        onGround: true,
+        color: FLIGHT_PATH_COLOR,
+        opacity: 1,
+        bearing: craftBearing,
+        pitch: 0,
+        topDown: true,
+        visual: 'flight',
         distance: pathDistance,
       }
     }
@@ -459,15 +479,17 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   function targetPose(frame: ReplayFrame): CameraPose {
     const marker = lastMarker ?? computeMarker(frame, 1 / 60)
-    const view = followView(frame.kind, frame.speed)
+    const view = followView(frame.kind, frame.speed, deps.isThreeD())
+    const flat = flatFlyover()
     const pose: CameraPose = {
       lng: frame.lng,
       lat: frame.lat,
-      elevation: frame.kind === 'flight' ? marker.altitude : marker.ground,
+      elevation: flat ? marker.ground : frame.kind === 'flight' ? marker.altitude : marker.ground,
       bearing: cameraBearing,
       pitch: view.pitch,
       zoom: view.zoom + followZoomOffset,
     }
+    if (flat) return pose
     // Aim a little higher where the ground rises behind the marker, so the camera's smoothing lifts it early.
     return {...pose, elevation: pose.elevation + cameraLift(pose)}
   }
@@ -476,12 +498,6 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   function stepFollow(now: number): CameraPose | null {
     const frame = replay.getFrame()
     if (!following || !frame || disposed) return null
-    // Switching 3D off hands the camera back.
-    if (!deps.isThreeD()) {
-      replay.releaseCamera()
-      stopFollow()
-      return null
-    }
     const dt = followTs ? Math.min(0.25, (now - followTs) / 1000) : 1 / 60
     followTs = now
     const target = targetPose(frame)
@@ -637,7 +653,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     flyToPose(target, ms, false, () => {
       introActive = false
       const state = replay.getState()
-      if (state.visible && state.following && !state.reducedMotion && deps.isThreeD() && !returned) startFollow()
+      if (state.visible && state.following && !state.reducedMotion && !returned) startFollow()
     })
   }
 
@@ -654,6 +670,28 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   let returnPoint: {pose: CameraPose; threeD: boolean} | null = null
   /** The camera has been sent back: don't follow the marker again until Play (or a scrub from a fresh start). */
   let returned = false
+
+  /** Closing the card or changing the path while the camera was still following. */
+  function leaveFlyover() {
+    cancelIntro()
+    const point = returnPoint
+    returnPoint = null
+    if (!point || disposed) {
+      stopFollow()
+      return
+    }
+    returned = true
+    const state = replay.getState()
+    const glideBack = state.following && !state.reducedMotion
+    stopFollow(!glideBack)
+    if (!glideBack) return
+    flyToPose(point.pose, RETURN_DURATION_MS, true, () => {
+      if (clampedOff) {
+        map.setCenterClampedToGround(true)
+        clampedOff = false
+      }
+    })
+  }
 
   function returnToStart() {
     const point = returnPoint
@@ -684,7 +722,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   function evaluateFollow() {
     const state = replay.getState()
     const frame = replay.getFrame()
-    const should = Boolean(frame) && state.visible && state.following && !state.reducedMotion && deps.isThreeD() && !returned
+    const should = Boolean(frame) && state.visible && state.following && !state.reducedMotion && !returned
     if (!should) {
       cancelIntro()
       // Started from 2D: 3D takes a moment to switch on, so the fly-in waits for it.
@@ -754,7 +792,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       markerOpacity = easeToward(markerOpacity, 1, dt, 0.1)
     }
     const track = replay.getTrack()
-    const view = followView(frame.kind, frame.speed)
+    const view = followView(frame.kind, frame.speed, deps.isThreeD())
     refreshCourses(frame, track, view.zoom + followZoomOffset)
     lastMarker = computeMarker(frame, dt)
 
@@ -782,11 +820,9 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       altitudeSmooth.reset()
       applyVisuals(null)
       removeRouteTrail()
-      stopFollow()
+      leaveFlyover()
     }
-    // Closing the card or opening another flight forgets where to come back to.
-    if (!state.visible && !state.playing) {
-      returnPoint = null
+    if (!state.visible && !state.playing && !state.hasTrack) {
       returned = false
     }
     evaluateFollow()
