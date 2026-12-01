@@ -18,6 +18,21 @@ import {
   sampleReplay,
   timeAtDistance,
 } from './replay-track'
+import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-windows'
+import {
+  craftScaleMultiplier,
+  CRAFT_MODELS,
+  craftScreenPx,
+  craftVisualForRouteActivity,
+  craftHolderYawRad,
+  flatTipDirection,
+  domMarkerHeadingDeg,
+  flightRotorSpinSign,
+  MINI3_ROTOR_NODE_NAMES,
+  advanceFlightRotorAngle,
+  FLIGHT_ROTOR_RAD_PER_SEC,
+} from './craft-models'
+import {followView} from './follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
 
 const sample = (t: number, lng: number, lat: number, height = 0, heading = 0): FlightSeriesSample => ({
@@ -618,5 +633,99 @@ describe('ReplayController', () => {
     controller.hide()
     expect(controller.getState()).toMatchObject({visible: false, playing: false, hasTrack: true})
     expect(controller.getFrame()!.t).toBe(0)
+  })
+})
+
+describe('course windows', () => {
+  const track = routeReplayTrack(
+    [
+      [0, 0],
+      [0, 0.01],
+      [0.01, 0.01],
+    ],
+    'bike',
+  )!
+
+  it('craft window is shorter than the camera window at street scale', () => {
+    const mpp = 0.5
+    expect(craftCourseWindow(mpp)).toBeLessThan(cameraCourseWindow(mpp))
+    expect(craftCourseWindow(mpp)).toBeCloseTo(30, 0)
+  })
+
+  it('courseOver returns a bearing along the path', () => {
+    const meters = track.lengthMeters / 2
+    const course = courseOver(track, meters, 40)
+    expect(course).not.toBeNull()
+    expect(course!).toBeGreaterThan(0)
+    expect(course!).toBeLessThan(180)
+  })
+})
+
+describe('craft models', () => {
+  it('maps route activity to a visual', () => {
+    expect(craftVisualForRouteActivity('bike')).toBe('bike')
+    expect(craftVisualForRouteActivity('hike')).toBe('hike')
+    expect(CRAFT_MODELS.hike.url).toBeNull()
+    expect(CRAFT_MODELS.hike.yawMode).toBe('flat-y')
+    expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
+  })
+
+  it('flat-y yaw points the arrow tip along bearing (layer −Y = north on map)', () => {
+    const north = flatTipDirection(0)
+    expect(north.x).toBeCloseTo(0, 5)
+    expect(north.y).toBeCloseTo(1, 5)
+    const east = flatTipDirection(90)
+    expect(east.x).toBeCloseTo(1, 5)
+    expect(east.y).toBeCloseTo(0, 5)
+    const south = flatTipDirection(180)
+    expect(south.x).toBeCloseTo(0, 5)
+    expect(south.y).toBeCloseTo(-1, 5)
+    expect(craftHolderYawRad(0, 'flat-y')).toBeCloseTo(Math.PI, 10)
+    expect(craftHolderYawRad(90, 'flat-y')).toBeCloseTo(Math.PI / 2, 5)
+    expect(craftHolderYawRad(0, 'nose-z')).toBeCloseTo(Math.PI, 5)
+  })
+
+  it('DOM marker rotation matches clockwise course', () => {
+    expect(domMarkerHeadingDeg(90)).toBe(90)
+    expect(domMarkerHeadingDeg(-10)).toBe(350)
+  })
+
+  it('mini3 rotor spin signs alternate on diagonal pairs', () => {
+    expect(MINI3_ROTOR_NODE_NAMES).toHaveLength(4)
+    expect(flightRotorSpinSign(0)).toBe(1)
+    expect(flightRotorSpinSign(3)).toBe(1)
+    expect(flightRotorSpinSign(1)).toBe(-1)
+    expect(flightRotorSpinSign(2)).toBe(-1)
+  })
+
+  it('advances prop angle with clamped dt', () => {
+    const a0 = advanceFlightRotorAngle(0, 0.016)
+    expect(a0).toBeCloseTo(FLIGHT_ROTOR_RAD_PER_SEC * 0.016, 6)
+    const a1 = advanceFlightRotorAngle(1, 0.2)
+    expect(a1).toBeCloseTo(1 + FLIGHT_ROTOR_RAD_PER_SEC * 0.05, 6)
+    expect(advanceFlightRotorAngle(2, -1)).toBe(2)
+  })
+
+  it('keeps craft readable on screen at follow zoom', () => {
+    const mpp = (78271.517 * Math.cos((45 * Math.PI) / 180)) / 2 ** 18.4
+    const px = craftScreenPx(mpp, CRAFT_MODELS.flight)
+    expect(px).toBeGreaterThan(48)
+    expect(px).toBeLessThan(80)
+    expect(craftScaleMultiplier(mpp, CRAFT_MODELS.flight)).toBeGreaterThan(1)
+  })
+})
+
+describe('followView', () => {
+  it('raises and flattens the camera on fast route replay', () => {
+    const slow = followView('route', 1)
+    const fast = followView('route', 64)
+    expect(fast.zoom).toBeLessThan(slow.zoom)
+    expect(fast.pitch).toBeLessThan(slow.pitch)
+  })
+
+  it('keeps flight follow settings across speeds', () => {
+    const a = followView('flight', 1)
+    const b = followView('flight', 16)
+    expect(a).toEqual(b)
   })
 })

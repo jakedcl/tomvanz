@@ -228,7 +228,10 @@ export class ReplayController {
 
   private emitFrame() {
     const frame = this.getFrame()
-    if (!frame) return
+    if (!frame) {
+      for (const listener of [...this.stateListeners]) listener()
+      return
+    }
     for (const listener of [...this.frameListeners]) listener(frame)
   }
 

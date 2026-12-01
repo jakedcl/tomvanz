@@ -15,6 +15,7 @@ import {
 } from '@/lib/map-bunch'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {trackColor} from '@/lib/track-color'
+import {domMarkerHeadingDeg} from '@/lib/flyover/craft-models'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 import {createFlyover, type FlyoverHandle} from './flyover/flyover-map'
 import {nearestTrack, type TrackCandidate} from '@/lib/nearest-track'
@@ -262,15 +263,18 @@ function trackCandidatesNear(
   return candidates
 }
 
-function routeScrubMarkerEl(color: string): HTMLDivElement {
+function routeScrubMarkerEl(color: string, heading: number): HTMLDivElement {
   const el = document.createElement('div')
-  el.style.width = '14px'
-  el.style.height = '14px'
-  el.style.borderRadius = '50%'
-  el.style.background = '#fff'
-  el.style.border = `3px solid ${color}`
-  el.style.boxShadow = '0 1px 4px rgba(0,0,0,0.35)'
+  el.style.width = '0'
+  el.style.height = '0'
   el.style.pointerEvents = 'none'
+  el.innerHTML = `<div style="position:relative;width:44px;height:44px;margin:-22px 0 0 -22px;transform:rotate(${heading}deg)">
+    <div style="position:absolute;left:50%;top:0;width:0;height:0;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:24px solid #141414"></div>
+    <div style="position:absolute;left:50%;top:2px;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:20px solid #fff"></div>
+    <div style="position:absolute;left:50%;top:7px;width:0;height:0;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:15px solid ${color}"></div>
+    <div style="position:absolute;left:50%;top:20px;width:8px;height:12px;margin-left:-4px;background:#fff;border:2px solid #141414"></div>
+    <div style="position:absolute;left:50%;top:22px;width:6px;height:8px;margin-left:-3px;background:${color}"></div>
+  </div>`
   return el
 }
 
@@ -354,17 +358,19 @@ export function MapCanvas({
       show: (frame) => {
         const map = mapRef.current
         if (!map || !readyRef.current) return
+        const color =
+          frame.kind === 'route'
+            ? trackColor(dataRef.current.tracks.find((t) => t._id === selectedRef.current?.id)?.activity ?? 'other')
+            : '#2563eb'
+        const heading = domMarkerHeadingDeg(frame.course)
+        const el =
+          frame.kind === 'flight' ? flightScrubMarkerEl(heading) : routeScrubMarkerEl(color, heading)
         if (!fallbackMarkerRef.current) {
-          const color =
-            frame.kind === 'route'
-              ? trackColor(dataRef.current.tracks.find((t) => t._id === selectedRef.current?.id)?.activity ?? 'other')
-              : '#2563eb'
-          const el = frame.kind === 'flight' ? flightScrubMarkerEl(frame.course) : routeScrubMarkerEl(color)
           fallbackMarkerRef.current = new Marker({element: el, anchor: 'center'}).setLngLat([frame.lng, frame.lat]).addTo(map)
           return
         }
         fallbackMarkerRef.current.setLngLat([frame.lng, frame.lat])
-        if (frame.kind === 'flight') fallbackMarkerRef.current.getElement().innerHTML = flightScrubMarkerEl(frame.course).innerHTML
+        fallbackMarkerRef.current.getElement().innerHTML = el.innerHTML
       },
       hide: () => {
         fallbackMarkerRef.current?.remove()
