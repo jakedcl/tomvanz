@@ -94,7 +94,6 @@
   .stop-button .badge { background: var(--stop) }
   .route-point[aria-pressed="true"] .badge { background: var(--route) }
   .mile { color: var(--muted); font-size: .73rem; white-space: nowrap }
-  .route-point .fuel-tag { margin-left: 6px; color: var(--muted); font-size: .75rem; font-weight: 500; white-space: nowrap }
   .point-detail { margin: 2px 3px 7px 34px; padding: 6px 8px; border-left: 2px solid var(--border); color: var(--muted); font-size: .83rem }
   .point-detail a { display: inline-block; margin-top: 2px }
   .section { margin-top: 13px }
@@ -110,20 +109,6 @@
   .detail-card p { margin-top: 5px }
   .detail-card .section-head { margin-bottom: 7px }
   .trip-metric { color: var(--accent); font-size: 1.25rem; line-height: 1; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums }
-  .fuel-summary { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 9px }
-  .fuel-summary .section-head { margin-bottom: 2px }
-  .fuel-summary .trip-metric { font-size: 1.13rem }
-  .fuel-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px }
-  .fuel-meta p { margin-top: 0 }
-  .fuel-note { margin-top: 6px }
-  .fuel-table { margin-top: 6px }
-  .fuel-table th { font-weight: 600 }
-  .fuel-table thead th { color: var(--muted); font-size: .75rem; font-weight: 600 }
-  .fuel-table small { display: block; color: var(--muted); font-size: .75rem; font-weight: 400 }
-  .fuel-table td { color: var(--muted) }
-  .fuel-table input { width: 9ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right }
-  .fuel-meta label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
-  .fuel-meta input { width: 7ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums }
   td, th { padding: 5px 0; border-bottom: 1px solid var(--border); text-align: left }
   td:last-child, th:last-child { text-align: right; white-space: nowrap }
@@ -214,13 +199,13 @@
           <li><button type="button" class="route-point" data-route-point="4" aria-pressed="false"><span class="badge" aria-hidden="true">4</span><span><strong>Fort McHenry Tunnel</strong><small>Baltimore Harbor · Maryland</small></span><span class="mile">mi 176</span></button></li>
           <li><button type="button" class="route-point" data-route-point="5" aria-pressed="false"><span class="badge" aria-hidden="true">5</span><span><strong>American Legion Memorial Bridge</strong><small>Potomac River · MD to VA</small></span><span class="mile">mi 220</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="A" aria-pressed="false"><span class="badge" aria-hidden="true">A</span><span><strong>Strasburg exit detour</strong><small>Strasburg, VA · I‑81 Exit 298</small></span><span class="mile">mi 293</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="B" aria-pressed="false"><span class="badge" aria-hidden="true">B</span><span><strong>Buc-ee’s<span class="fuel-tag" data-fuel-tag="B"></span></strong><small>Mount Crawford, VA · travel center</small></span><span class="mile">mi 352</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="B" aria-pressed="false"><span class="badge" aria-hidden="true">B</span><span><strong>Buc-ee’s</strong><small>Mount Crawford, VA · travel center</small></span><span class="mile">mi 352</span></button></li>
           <li><button type="button" class="route-point" data-route-point="6" aria-pressed="false"><span class="badge" aria-hidden="true">6</span><span><strong>I‑81 New River Bridge</strong><small>New River · near Radford, VA</small></span><span class="mile">mi 488</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="C" aria-pressed="false"><span class="badge" aria-hidden="true">C</span><span><strong>Waffle House</strong><small>Abingdon, VA · 150 Cook St</small></span><span class="mile">mi 576</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="D" aria-pressed="false"><span class="badge" aria-hidden="true">D</span><span><strong>Pilot Travel Center<span class="fuel-tag" data-fuel-tag="D"></span></strong><small>Rising Fawn, GA · I‑59 Exit 4</small></span><span class="mile">mi 838</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="D" aria-pressed="false"><span class="badge" aria-hidden="true">D</span><span><strong>Pilot Travel Center</strong><small>Rising Fawn, GA · I‑59 Exit 4</small></span><span class="mile">mi 838</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="E" aria-pressed="false"><span class="badge" aria-hidden="true">E</span><span><strong>Waffle House</strong><small>Calera, AL · 5087 Highway 31</small></span><span class="mile">mi 985</span></button></li>
           <li><button type="button" class="route-point" data-route-point="7" aria-pressed="false"><span class="badge" aria-hidden="true">7</span><span><strong>I‑65 Alabama River Bridge</strong><small>Alabama River · Montgomery, AL</small></span><span class="mile">mi 1,045</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="F" aria-pressed="false"><span class="badge" aria-hidden="true">F</span><span><strong>Sunoco<span class="fuel-tag" data-fuel-tag="F"></span></strong><small>Milligan, FL · 1921 US‑90</small></span><span class="mile">mi 1,178</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="F" aria-pressed="false"><span class="badge" aria-hidden="true">F</span><span><strong>Sunoco</strong><small>Milligan, FL · 1921 US‑90</small></span><span class="mile">mi 1,178</span></button></li>
           <li><button type="button" class="route-point" data-route-point="8" aria-pressed="false"><span class="badge" aria-hidden="true">8</span><span><strong>Shalimar Bridge</strong><small>Garniers Bayou · Shalimar, FL</small></span><span class="mile">mi 1,205</span></button></li>
         </ol>
         <p class="point-detail" id="point-detail" aria-live="polite" hidden><span id="point-description"></span> <a id="stop-source" hidden>Location details</a></p>
@@ -260,22 +245,6 @@
         </tbody>
       </table>
       <p class="caption muted toll-footnote">Express lanes may cost extra.</p>
-      <section class="fuel-summary" id="fuel" aria-labelledby="fuel-heading">
-        <div class="section-head">
-          <h3 id="fuel-heading">Fuel</h3>
-          <output class="trip-metric" id="fuel-cost" for="fuel-table">—</output>
-        </div>
-        <p class="caption muted" id="fuel-result">Total spent at the gas stops</p>
-        <table class="fuel-table" id="fuel-table" aria-label="Fuel spent by stop">
-          <thead><tr><th scope="col">Gas stop</th><th scope="col">Est. $/gal</th><th scope="col">Spent</th></tr></thead>
-          <tbody>
-            <tr data-fuel-stop="B"><th scope="row">B · Buc-ee’s<small>Mount Crawford, VA · mi 352</small></th><td>$3.21</td><td><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="$" aria-label="Total spent at Buc-ee’s"></td></tr>
-            <tr data-fuel-stop="D"><th scope="row">D · Pilot<small>Rising Fawn, GA · mi 838</small></th><td>$3.31</td><td><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="$" aria-label="Total spent at Pilot"></td></tr>
-            <tr data-fuel-stop="F"><th scope="row">F · Sunoco<small>Milligan, FL · mi 1,178</small></th><td>$3.39</td><td><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="$" aria-label="Total spent at Sunoco"></td></tr>
-          </tbody>
-        </table>
-        <p class="caption muted fuel-note">Per-gallon prices are estimates (EIA’s week-of-Nov-23 regional averages; Buc-ee’s 10¢ under), not what was paid. Type what you actually spent; it’s remembered in this browser, and the total counts only the stops filled in.</p>
-      </section>
     </section>
   </div>
   <details class="panel">
@@ -283,7 +252,6 @@
     <ul>
       <li><strong>Trip estimate.</strong> 22.7 mi and ~32 min from Heberton Avenue via Goethals and NJ Turnpike Exit 13. That puts departure at 6:52 PM EST. The first leg counts as moving time.</li>
       <li><strong>Stops.</strong> GPS detours and clusters locate the six pins. Individual stop durations are unavailable in the GPX. The first 22.7 miles use mapped driving directions.</li>
-      <li><strong>Fuel.</strong> The GPX has no timestamps, so fuel stops come from where the route detours and slows to a stop (A–F) and from the stops’ names. Only B (Buc-ee’s), D (Pilot) and F (Sunoco) are fuel brands; the Waffle Houses and the Strasburg detour are treated as food stops, and other fill-ups may be missing. The $/gal figures are estimates from EIA weekly retail regular gasoline for the week of Nov 23, 2026 (<a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_r1z_dpg&amp;f=w">Lower Atlantic</a> $3.305, <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_sfl_dpg&amp;f=w">Florida</a> $3.391), with Buc-ee’s taken 10¢ below its region. Station prices on the day aren’t published; amounts spent are entered by hand.</li>
       <li><strong>Tolls.</strong> NY E‑ZPass and regular lanes. Goethals is free westbound. Tydings charges northbound only. Express lanes on I‑95 in Maryland and I‑495 or I‑66 in Virginia can add charges. The E‑ZPass statement gives the issuer and actual charges.</li>
       <li><strong>Start weather.</strong> Clear, 41°F, feels like 37°F, 56% humidity, NNW wind at 4.7 mph. Top speed is Strava’s 124.1 mph GPS peak.</li>
       <li>Strava started at 7:24 PM EST in East Brunswick and logged 1,187.83 mi, 19:41:46 elapsed, 17:23:41 moving, a 68.3 mph moving average and a 60.3 mph overall average. Map miles start at Staten Island and scale the 1,190.2-mile GPX to the Strava distance. The elevation profile begins in East Brunswick.</li>
@@ -361,35 +329,6 @@
   sizeMap();
   narrowMap.addEventListener("change", sizeMap);
 
-  const fuelRows = [...document.querySelectorAll("tr[data-fuel-stop]")];
-  const fuelKey = (row) => "john-fuel-" + row.dataset.fuelStop;
-  function updateFuel() {
-    let total = 0, filled = 0;
-    for (const row of fuelRows) {
-      const spent = row.querySelector("input").valueAsNumber;
-      const tag = document.querySelector('[data-fuel-tag="' + row.dataset.fuelStop + '"]');
-      if (spent >= 0) {
-        total += spent;
-        filled++;
-        tag.textContent = dollars.format(spent);
-      } else {
-        tag.textContent = "";
-      }
-    }
-    byId("fuel-cost").textContent = filled ? dollars.format(total) : "—";
-    byId("fuel-result").textContent = filled
-      ? "Spent at " + filled + " of " + fuelRows.length + " gas stops" + (filled < fuelRows.length ? " so far" : "")
-      : "Total spent at the gas stops";
-  }
-  for (const row of fuelRows) {
-    const input = row.querySelector("input");
-    try { input.value = localStorage.getItem(fuelKey(row)) ?? ""; } catch {}
-    input.addEventListener("input", () => {
-      try { localStorage.setItem(fuelKey(row), input.value); } catch {}
-      updateFuel();
-    });
-  }
-  updateFuel();
 
   // Scrub the elevation profile: a dot follows along the chart and on the map.
   (() => {
