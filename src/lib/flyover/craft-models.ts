@@ -44,7 +44,7 @@ const SIMPLE: CraftModelDef = {
   screenPxMin: 36,
   screenPxSpread: 8,
   scaleFloor: 1,
-  /** Arrow mesh is drawn in the XY plane with its tip along +Y (north before yaw). */
+  /** Arrow tip along −Y in holder space (mercator Y flip makes that north at bearing 0). */
   yawMode: 'flat-y',
 }
 
@@ -87,19 +87,21 @@ export function shadowRadiusMeters(mpp: number, px = SHADOW_PX.target): number {
 
 /**
  * Holder rotation about Z (layer space: X east, Y north). GLB models use nose-z / nose-x
- * after rotation.x; flat markers use +Y as the tip in local space.
+ * after rotation.x; flat markers draw the tip along −Y (mercator scale flips Y).
  */
 export function craftHolderYawRad(bearingDeg: number, mode: CraftYawMode): number {
   const b = (bearingDeg * Math.PI) / 180
-  if (mode === 'flat-y') return -b
+  if (mode === 'flat-y') return Math.PI - b
   if (mode === 'nose-x') return Math.PI / 2 - b
   return Math.PI - b
 }
 
-/** Unit direction of +Y in layer XY after applying craftHolderYawRad (tip axis). */
+/** Unit direction of the tip (−Y in holder space) in layer XY before mercator Y flip. */
 export function flatTipDirection(bearingDeg: number): {x: number; y: number} {
   const yaw = craftHolderYawRad(bearingDeg, 'flat-y')
-  return {x: -Math.sin(yaw), y: Math.cos(yaw)}
+  const x = Math.sin(yaw)
+  const y = -Math.cos(yaw)
+  return {x, y}
 }
 
 /** DOM fallback: tip drawn pointing up; CSS rotate is clockwise from north. */

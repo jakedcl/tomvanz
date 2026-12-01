@@ -114,14 +114,15 @@ export class CraftRenderer {
   }
 
   private buildSimple() {
+    // Tip at −Y: layer mercator scale is (s, −s, s), so local −Y is north on the map.
     const shape = new Shape()
-    shape.moveTo(0, 0.44)
-    shape.lineTo(-0.22, 0.02)
-    shape.lineTo(-0.08, 0.02)
-    shape.lineTo(-0.08, -0.3)
-    shape.lineTo(0.08, -0.3)
-    shape.lineTo(0.08, 0.02)
-    shape.lineTo(0.22, 0.02)
+    shape.moveTo(0, -0.44)
+    shape.lineTo(-0.22, -0.02)
+    shape.lineTo(-0.08, -0.02)
+    shape.lineTo(-0.08, 0.3)
+    shape.lineTo(0.08, 0.3)
+    shape.lineTo(0.08, -0.02)
+    shape.lineTo(0.22, -0.02)
     shape.closePath()
     const extrude = {depth: 0.055, bevelEnabled: false}
     const outline = new Mesh(

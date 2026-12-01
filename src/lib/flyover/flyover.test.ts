@@ -666,7 +666,7 @@ describe('craft models', () => {
     expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
   })
 
-  it('flat-y yaw points the arrow tip along bearing (layer +Y = north)', () => {
+  it('flat-y yaw points the arrow tip along bearing (layer −Y = north on map)', () => {
     const north = flatTipDirection(0)
     expect(north.x).toBeCloseTo(0, 5)
     expect(north.y).toBeCloseTo(1, 5)
@@ -676,8 +676,8 @@ describe('craft models', () => {
     const south = flatTipDirection(180)
     expect(south.x).toBeCloseTo(0, 5)
     expect(south.y).toBeCloseTo(-1, 5)
-    expect(craftHolderYawRad(0, 'flat-y')).toBeCloseTo(0, 10)
-    expect(craftHolderYawRad(90, 'flat-y')).toBeCloseTo(-Math.PI / 2, 5)
+    expect(craftHolderYawRad(0, 'flat-y')).toBeCloseTo(Math.PI, 10)
+    expect(craftHolderYawRad(90, 'flat-y')).toBeCloseTo(Math.PI / 2, 5)
     expect(craftHolderYawRad(0, 'nose-z')).toBeCloseTo(Math.PI, 5)
   })
 
