@@ -44,16 +44,17 @@ export function positionsAhead(track: ReplayTrack, fromT: number, toT: number, s
   return out
 }
 
-/** Which tile levels the camera asks for at a follow zoom: sharp ones near it, wide ones behind everything. */
+/** Which tile levels the camera asks for at a follow zoom: sharp ones near it, wider ones under them. */
 export function levelsForZoom(zoom: number, imagery: string, dem: string, demMaxZoom: number): TileLevel[] {
-  const near = Math.min(19, Math.floor(zoom))
+  const near = Math.min(19, Math.max(0, Math.floor(zoom)))
   const levels: TileLevel[] = [
     {template: imagery, z: near, ring: 1},
     {template: imagery, z: Math.max(0, near - 1), ring: 1},
     {template: imagery, z: Math.max(0, near - 2), ring: 1},
-    {template: imagery, z: 13, ring: 0},
-    {template: dem, z: demMaxZoom, ring: 1},
+    {template: dem, z: Math.min(demMaxZoom, near), ring: 1},
   ]
+  // The middle layer only matters once the view is close enough to want it.
+  if (near >= 11) levels.push({template: imagery, z: 13, ring: 0})
   const seen = new Set<string>()
   return levels.filter((l) => {
     const key = `${l.template}|${l.z}`

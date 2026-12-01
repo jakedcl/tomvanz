@@ -8,6 +8,7 @@ import '@/lib/maplibre-worker'
 import {CameraFollower} from '@/lib/flyover/camera-follow'
 import {sampleReplay, type ReplayPoint, type ReplayTrack} from '@/lib/flyover/replay-track'
 import {distanceMeters} from '@/lib/flyover/replay-track'
+import {cameraCourseWindow, carCourseWindow, courseOver} from '@/lib/john/course'
 import {Prefetcher} from '@/lib/john/prefetcher'
 import {ELEVATION_TEMPLATE, IMAGERY_TEMPLATE, loadTile, TILE_PROTOCOL} from '@/lib/john/tile-store'
 import {levelsForZoom, positionsAhead, tileUrls} from '@/lib/john/tiles-ahead'
@@ -21,13 +22,13 @@ const DEFAULT_SPEED = 150
 const AHEAD_SECONDS = 25
 /** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
 const VIEW: Record<number, {zoom: number; pitch: number}> = {
-  60: {zoom: 15.4, pitch: 66},
-  150: {zoom: 13.8, pitch: 60},
-  600: {zoom: 11.7, pitch: 52},
-  1200: {zoom: 10.6, pitch: 46},
-  4800: {zoom: 8.8, pitch: 38},
+  60: {zoom: 13.6, pitch: 62},
+  150: {zoom: 11.4, pitch: 55},
+  600: {zoom: 9.2, pitch: 45},
+  1200: {zoom: 7.8, pitch: 38},
+  4800: {zoom: 5.8, pitch: 30},
 }
-/** The presets float a level higher than they once did; the car is sized as if they hadn't, so it looks as big as before. */
+/** The car is sized as if the camera were this many zoom levels closer than it is. */
 const PRESET_ZOOM_OUT = 1
 const viewFor = (speed: number) => VIEW[speed] ?? VIEW[DEFAULT_SPEED]!
 const followZoom = (speed: number) => viewFor(speed).zoom
@@ -137,7 +138,7 @@ export function JohnFlyover() {
       const track = trackRef.current
       if (!track) return
       const to = Math.min(track.durationSeconds, t + speedNow * AHEAD_SECONDS)
-      aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, 250), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
+      aheadRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, Math.max(250, metersPerPixel(followZoom(speedNow), 38) * 180)), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
     },
     [],
   )
@@ -148,12 +149,17 @@ export function JohnFlyover() {
     const car = carRef.current
     if (!map || !track || !car) return true
     const sample = sampleReplay(track, t)
+    const mpp = metersPerPixel(map.getZoom(), sample.lat)
     const groundAt = (lng: number, lat: number) => map.queryTerrainElevation([lng, lat]) ?? 0
     const ground = groundAt(sample.lng, sample.lat)
     const distance = sample.distanceFraction * track.lengthMeters
+    // The car follows the road closely; the camera takes the general heading over a stretch the size of the view, so
+    // at speed it doesn't swing left and right with every bend.
+    const carCourse = courseOver(track, distance, carCourseWindow(mpp)) ?? sample.course
+    const cameraCourse = courseOver(track, distance, cameraCourseWindow(mpp)) ?? sample.course
 
     // Tip the nose with the road: ground a few meters ahead versus behind.
-    const rad = (sample.course * Math.PI) / 180
+    const rad = (carCourse * Math.PI) / 180
     const lat0 = (sample.lat * Math.PI) / 180
     const dLat = (Math.cos(rad) * 8) / 111_320
     const dLng = (Math.sin(rad) * 8) / (111_320 * Math.cos(lat0))
@@ -164,7 +170,7 @@ export function JohnFlyover() {
       lng: sample.lng,
       lat: sample.lat,
       altitude: ground,
-      bearing: sample.course,
+      bearing: carCourse,
       pitch: (slope * 180) / Math.PI,
       distance,
     })
@@ -176,7 +182,7 @@ export function JohnFlyover() {
         lng: sample.lng,
         lat: sample.lat,
         elevation: ground,
-        bearing: sample.course,
+        bearing: cameraCourse,
         pitch: viewFor(clockState.speed).pitch,
         zoom: followZoom(clockState.speed) + zoomOffsetRef.current,
       }
@@ -291,7 +297,12 @@ export function JohnFlyover() {
           }
         })
         preloadRef.current = essential
-        essential.enqueue(tileUrls(along, [{template: IMAGERY_URL, z: 9, ring: 1}, {template: DEM_URL, z: DEM_MAX_ZOOM, ring: 0}]))
+        essential.enqueue(
+          tileUrls(along, [
+            ...[5, 6, 7, 8, 9].map((z) => ({template: IMAGERY_URL, z, ring: 1})),
+            ...[5, 6, 7, 8, 9, DEM_MAX_ZOOM].map((z) => ({template: DEM_URL, z, ring: z === DEM_MAX_ZOOM ? 0 : 1})),
+          ]),
+        )
         essential.enqueue(tileUrls(along, [{template: IMAGERY_URL, z: 11, ring: 0}, {template: IMAGERY_URL, z: 12, ring: 0}, {template: IMAGERY_URL, z: 13, ring: 0}]))
         map.addSource(DEM, {
           type: 'raster-dem',
@@ -421,7 +432,7 @@ export function JohnFlyover() {
     }
     const s = sampleReplay(track, state.t)
     map.once('moveend', begin)
-    map.flyTo({center: [s.lng, s.lat], bearing: s.course, pitch: viewFor(state.speed).pitch, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
+    map.flyTo({center: [s.lng, s.lat], bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course, pitch: viewFor(state.speed).pitch, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
   }, [kick])
 
   const pause = useCallback(() => {

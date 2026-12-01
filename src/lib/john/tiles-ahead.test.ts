@@ -34,8 +34,9 @@ describe('tiles ahead', () => {
   })
 
   it('asks for the sharp tiles near and wider ones under them', () => {
-    const levels = levelsForZoom(16.3, IMG, DEM, 11)
-    expect(levels.map((l) => l.z)).toEqual([16, 15, 14, 13, 11])
-    expect(levelsForZoom(12, IMG, DEM, 11).map((l) => `${l.template === IMG ? 'i' : 'd'}${l.z}`)).toEqual(['i12', 'i11', 'i10', 'i13', 'd11'])
+    const level = (l: {template: string; z: number}) => `${l.template === IMG ? 'i' : 'd'}${l.z}`
+    expect(levelsForZoom(16.3, IMG, DEM, 11).map(level)).toEqual(['i16', 'i15', 'i14', 'd11', 'i13'])
+    expect(levelsForZoom(12, IMG, DEM, 11).map(level)).toEqual(['i12', 'i11', 'i10', 'd11', 'i13'])
+    expect(levelsForZoom(5.8, IMG, DEM, 11).map(level)).toEqual(['i5', 'i4', 'i3', 'd5'])
   })
 })
