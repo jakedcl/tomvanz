@@ -3,6 +3,7 @@ import {describe, expect, it} from 'vitest'
 
 import {
   guessActivity,
+  bulkUploadSkipNote,
   flightFromUpload,
   countsTowardBulkUpload,
   defaultIncludeOnMap,
@@ -36,6 +37,14 @@ describe('readPhotoMeta', () => {
 
   it('returns nothing for data that is not an image at all', async () => {
     expect(await readPhotoMeta(new Uint8Array([1, 2, 3, 4]))).toEqual({})
+  })
+})
+
+describe('bulkUploadSkipNote', () => {
+  it('explains non-DJI txt files, zip files, and other unsupported types', () => {
+    expect(bulkUploadSkipNote({name: 'notes.txt', type: 'text/plain'})).toMatch(/isn't a DJI flight log/)
+    expect(bulkUploadSkipNote({name: 'FlightRecords.zip', type: 'application/zip'})).toMatch(/Unzip first/)
+    expect(bulkUploadSkipNote({name: 'clip.mp4', type: 'video/mp4'})).toMatch(/Not a photo/)
   })
 })
 

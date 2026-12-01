@@ -6,6 +6,7 @@ import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 import {
   ACTIVITIES,
+  bulkUploadSkipNote,
   countsTowardBulkUpload,
   defaultIncludeOnMap,
   flightFromUpload,
@@ -440,7 +441,7 @@ export function BulkUploadView({
             name: file.name,
             kind: 'photo',
             status: 'skipped',
-            note: 'Not a photo, GPX route, or DJI flight log.',
+            note: bulkUploadSkipNote(file),
             title: '',
           })
         }
@@ -565,12 +566,48 @@ export function BulkUploadView({
           <Text size={3} weight="bold">
             Bulk upload
           </Text>
-          <Text size={1} muted>
-            Drop in photos, GPX routes, and DJI flight logs (`FlightRecord_*.txt`). Give photos a title if you like;
-            routes need a title and bike, hike or other; flights need a title (pre-filled when possible). Remove any you
-            don’t want, then press Upload.
-          </Text>
         </Stack>
+
+        <Card border radius={2} padding={4}>
+          <Stack gap={4}>
+            <Text size={1} weight="semibold">
+              What to upload
+            </Text>
+            <Stack gap={3}>
+              <Stack gap={1}>
+                <Text size={1} weight="medium">
+                  Photos
+                </Text>
+                <Text size={1} muted>
+                  Drone and phone photos (JPG, HEIC, and similar). They link to the matching flight automatically.
+                  Photos without GPS need a pin dropped on the map after upload.
+                </Text>
+              </Stack>
+              <Stack gap={1}>
+                <Text size={1} weight="medium">
+                  Flight logs
+                </Text>
+                <Text size={1} muted>
+                  DJI Fly files named like{' '}
+                  <code style={{fontSize: '0.9em'}}>DJIFlightRecord_2026-05-14_[10-32-07].txt</code> (starts with{' '}
+                  DJIFlightRecord_ or FlightRecord_, ends in .txt). On iPhone: open Files → Browse → On My iPhone → DJI
+                  Fly → FlightRecords (not the Logs folder). Select the flights, Share, and AirDrop to
+                  your computer (or email and save the attachments), then drop the individual files here—not a zip.
+                  Other .txt files are ignored. Flights under 1 minute start unchecked. Logs with no GPS won’t appear on
+                  the map. Already-uploaded flights are skipped automatically.
+                </Text>
+              </Stack>
+              <Stack gap={1}>
+                <Text size={1} weight="medium">
+                  Routes
+                </Text>
+                <Text size={1} muted>
+                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other before you upload.
+                </Text>
+              </Stack>
+            </Stack>
+          </Stack>
+        </Card>
 
         <Card
           padding={5}
@@ -592,7 +629,7 @@ export function BulkUploadView({
         >
           <Stack gap={3}>
             <Text size={2} weight="medium">
-              Drop photos, routes, and flight logs here
+              Drop photos, GPX routes, and DJI flight logs here
             </Text>
             <Text size={1} muted>
               or click to choose them

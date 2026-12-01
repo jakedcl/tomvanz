@@ -71,6 +71,17 @@ export function isFlightLogFile(file: {name: string}): boolean {
   return isFlightLogFileName(file.name)
 }
 
+/** Plain-language reason when a dropped file is not a photo, GPX, or DJI flight log. */
+export function bulkUploadSkipNote(file: {name: string; type: string}): string {
+  if (/\.zip$/i.test(file.name)) {
+    return 'Unzip first and drop the individual files.'
+  }
+  if (/\.txt$/i.test(file.name) && !isFlightLogFileName(file.name)) {
+    return "This isn't a DJI flight log. Flight logs are named DJIFlightRecord_….txt, from Files > DJI Fly > FlightRecords."
+  }
+  return 'Not a photo, GPX route, or DJI flight log.'
+}
+
 /** Flights shorter than this are excluded from bulk upload by default (Tom can opt back in). */
 export const SHORT_FLIGHT_UPLOAD_MIN_SECONDS = 60
 
