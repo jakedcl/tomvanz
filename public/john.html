@@ -134,12 +134,26 @@
   td:last-child, th:last-child { text-align: right; white-space: nowrap }
   .trip-dates { display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; margin-bottom: 5px; font-size: .83rem }
   .trip-dates dt { color: var(--muted) }
-  .toll-footnote { margin-top: 8px !important }
-  .mpg-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border) }
-  .mpg-row h2 { margin-right: auto }
-  .mpg-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
-  .mpg-row strong { color: var(--ink) }
-  .mpg-row input { width: 9ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
+  #tolls .tolls-table { margin-top: 2px; font-size: 1rem; line-height: 1.35 }
+  #tolls .card-small { margin-top: 5px; font-size: .85rem; line-height: 1.4; color: var(--muted) }
+  #tolls .toll-footnote { margin-top: 8px }
+  #tolls .fuel-block { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border) }
+  #tolls .fuel-block .section-head { margin-bottom: 5px }
+  #tolls .fuel-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; margin-top: 10px }
+  #tolls .fuel-field label { display: block; margin-bottom: 4px; color: var(--muted); font-size: .85rem; font-weight: 600 }
+  #tolls .fuel-field input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid #8295ab;
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
   details { margin-top: 13px; color: var(--muted); font-size: .82rem }
   details summary { cursor: pointer; font-weight: 650 }
   details ul { padding-inline-start: 20px; margin: 6px 0 8px }
@@ -266,8 +280,8 @@
   </section>
     <section class="panel detail-card" id="tolls">
       <div class="section-head"><h2>Tolls</h2><strong id="toll-total" class="trip-metric">$28.40</strong></div>
-      <p class="caption sans muted">NY E‑ZPass · 4 tolls</p>
-      <table aria-label="Estimated standard charges with NY E-ZPass">
+      <p class="card-small sans">NY E‑ZPass · 4 tolls</p>
+      <table class="tolls-table" aria-label="Estimated standard charges with NY E-ZPass">
         <tbody>
           <tr><td>NJ Turnpike, Exit 13 to Exit 1</td><td id="turnpike-rate">$14.40</td></tr>
           <tr><td>Delaware Memorial Bridge</td><td id="delaware-bridge-rate">$5.00</td></tr>
@@ -275,12 +289,23 @@
           <tr><td>Fort McHenry Tunnel</td><td>$4.00</td></tr>
         </tbody>
       </table>
-      <p class="caption muted toll-footnote">Express lanes may cost extra.</p>
-      <div class="mpg-row" id="fuel" role="group" aria-labelledby="fuel-heading">
-        <h2 id="fuel-heading">Fuel</h2>
-        <label for="mpg">MPG <input id="mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22"></label>
-        <label for="gas-price">$/gal <input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50"></label>
-        <p class="caption muted"><span id="mpg-gallons">55.0</span> gal · <strong id="gas-total">$192.58</strong></p>
+      <p class="card-small toll-footnote">Express lanes may cost extra.</p>
+      <div class="fuel-block" id="fuel" role="group" aria-labelledby="fuel-heading">
+        <div class="section-head">
+          <h2 id="fuel-heading">Fuel</h2>
+          <strong id="gas-total" class="trip-metric">$192.58</strong>
+        </div>
+        <p class="card-small"><span id="mpg-gallons">55.0</span> gal</p>
+        <div class="fuel-fields">
+          <div class="fuel-field">
+            <label for="mpg">MPG</label>
+            <input id="mpg" type="number" min="1" step="0.1" inputmode="decimal" value="22">
+          </div>
+          <div class="fuel-field">
+            <label for="gas-price">$/gal</label>
+            <input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50">
+          </div>
+        </div>
       </div>
     </section>
   </div>
