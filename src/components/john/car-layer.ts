@@ -72,10 +72,10 @@ export class CarLayer implements CustomLayerInterface {
     const pmrem = new PMREMGenerator(renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
-    this.scene.environmentIntensity = 0.3
-    this.scene.add(new AmbientLight(0xffffff, 0.35))
-    this.scene.add(new HemisphereLight(0xcfe3ff, 0x4a4a40, 0.7))
-    const sun = new DirectionalLight(0xfff2dd, 1.8)
+    this.scene.environmentIntensity = 0.16
+    this.scene.add(new AmbientLight(0xffffff, 0.12))
+    this.scene.add(new HemisphereLight(0xcfe3ff, 0x2a2a28, 0.3))
+    const sun = new DirectionalLight(0xfff2dd, 2.0)
     sun.position.set(-40, -30, 80)
     this.scene.add(sun)
 

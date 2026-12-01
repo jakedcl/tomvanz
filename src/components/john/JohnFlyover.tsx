@@ -8,14 +8,37 @@ import '@/lib/maplibre-worker'
 import {CameraFollower} from '@/lib/flyover/camera-follow'
 import {sampleReplay, type ReplayPoint, type ReplayTrack} from '@/lib/flyover/replay-track'
 import {distanceMeters} from '@/lib/flyover/replay-track'
+import {Prefetcher} from '@/lib/john/prefetcher'
+import {levelsForZoom, positionsAhead, tileUrls} from '@/lib/john/tiles-ahead'
 import type {CarLayer} from './car-layer'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
 /** Replay speed (x real time) and how high the camera floats at it: the faster it goes, the higher and wider. */
-const SPEEDS = [60, 150, 300, 600] as const
+const SPEEDS = [60, 150, 600, 1200] as const
 const DEFAULT_SPEED = 150
-const FOLLOW_PITCH = 66
-const followZoom = (speed: number) => (speed <= 60 ? 17.2 : speed <= 150 ? 16.3 : speed <= 300 ? 15.5 : 14.8)
+/** How far ahead of the car (seconds of real time) the tiles are fetched, and the longest the car will wait for them. */
+const AHEAD_SECONDS = 25
+const MAX_HOLD_MS = 3000
+const FETCH_PARALLEL = 8
+/** Camera height and tilt for each speed: the faster it goes, the higher and straighter down it looks, so the land stays readable. */
+const VIEW: Record<number, {zoom: number; pitch: number}> = {
+  60: {zoom: 16.4, pitch: 66},
+  150: {zoom: 14.8, pitch: 60},
+  600: {zoom: 12.7, pitch: 52},
+  1200: {zoom: 11.6, pitch: 46},
+}
+const viewFor = (speed: number) => VIEW[speed] ?? VIEW[DEFAULT_SPEED]!
+const followZoom = (speed: number) => viewFor(speed).zoom
+/**
+ * How many times life size to draw the car so it stays easy to see. Up close it is about 180 px long on screen;
+ * from far away it keeps getting smaller, but only slowly (roughly 70 px at the highest camera), so it never
+ * disappears into the map.
+ */
+const CAR_LENGTH_METERS = 5
+const carScale = (mpp: number) => {
+  const px = 180 * (mpp / 0.12) ** -0.15
+  return Math.min(1200, Math.max(3, (px * mpp) / 0.4 / CAR_LENGTH_METERS))
+}
 const metersPerPixel = (zoom: number, lat: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
 const EXAGGERATION = 1.3
 const DEM = 'terrain-dem'
@@ -43,43 +66,6 @@ const STYLE: StyleSpecification = {
     {id: 'imagery-mid', type: 'raster', source: 'imagery-mid'},
     {id: 'imagery', type: 'raster', source: 'imagery'},
   ],
-}
-
-const tileOf = (lng: number, lat: number, z: number) => {
-  const n = 2 ** z
-  const x = Math.floor(((lng + 180) / 360) * n)
-  const rad = (lat * Math.PI) / 180
-  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n)
-  return {x: Math.min(n - 1, Math.max(0, x)), y: Math.min(n - 1, Math.max(0, y))}
-}
-
-/** Warms the browser's cache with the coarse tiles along the route, a few at a time and out of the way. */
-function warmTiles(coords: [number, number][], isCancelled: () => boolean) {
-  const urls = new Set<string>()
-  const add = (template: string, z: number, ring: number) => {
-    for (const [lng, lat] of coords) {
-      const {x, y} = tileOf(lng, lat, z)
-      for (let dx = -ring; dx <= ring; dx++) {
-        for (let dy = -ring; dy <= ring; dy++) {
-          urls.add(template.replace('{z}', String(z)).replace('{x}', String(x + dx)).replace('{y}', String(y + dy)))
-        }
-      }
-    }
-  }
-  add(IMAGERY_URL, 9, 1)
-  add(DEM_URL, DEM_MAX_ZOOM, 0)
-  const queue = [...urls]
-  const worker = async () => {
-    while (queue.length && !isCancelled()) {
-      const url = queue.shift()!
-      try {
-        await fetch(url, {mode: 'no-cors', priority: 'low'} as RequestInit)
-      } catch {
-        /* a tile that doesn't come now is just fetched when needed */
-      }
-    }
-  }
-  for (let i = 0; i < 4; i++) void worker()
 }
 
 function buildTrack(coords: [number, number][]): ReplayTrack {
@@ -120,13 +106,28 @@ export function JohnFlyover() {
   const rafRef = useRef<number | null>(null)
   const lastTsRef = useRef(0)
   const doneBlockRef = useRef(-1)
+  const zoomOffsetRef = useRef(0)
+  const nudgeRef = useRef<(change: number) => void>(() => {})
+  const prefetchRef = useRef<Prefetcher | null>(null)
+  const holdRef = useRef({ms: 0, holding: false, lastAhead: 0})
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<number>(DEFAULT_SPEED)
   const [following, setFollowing] = useState(true)
+  const [holding, setHolding] = useState(false)
   const [progress, setProgress] = useState({t: 0, fraction: 0, miles: 0})
+
+  const prefetchAhead = useCallback(
+    (t: number, speedNow: number) => {
+      const track = trackRef.current
+      if (!track) return
+      const to = Math.min(track.durationSeconds, t + speedNow * AHEAD_SECONDS)
+      prefetchRef.current?.enqueue(tileUrls(positionsAhead(track, t, to, 250), levelsForZoom(followZoom(speedNow), IMAGERY_URL, DEM_URL, DEM_MAX_ZOOM)))
+    },
+    [],
+  )
 
   const place = useCallback((t: number, dt: number): boolean => {
     const map = mapRef.current
@@ -144,7 +145,7 @@ export function JohnFlyover() {
     const dLat = (Math.cos(rad) * 8) / 111_320
     const dLng = (Math.sin(rad) * 8) / (111_320 * Math.cos(lat0))
     const slope = Math.atan2(groundAt(sample.lng + dLng, sample.lat + dLat) - groundAt(sample.lng - dLng, sample.lat - dLat), 16)
-    car.setScale(Math.min(150, Math.max(3, 45 * metersPerPixel(map.getZoom(), sample.lat))))
+    car.setScale(carScale(metersPerPixel(map.getZoom(), sample.lat)))
     car.setState({
       lng: sample.lng,
       lat: sample.lat,
@@ -162,8 +163,8 @@ export function JohnFlyover() {
         lat: sample.lat,
         elevation: ground,
         bearing: sample.course,
-        pitch: FOLLOW_PITCH,
-        zoom: followZoom(clockState.speed),
+        pitch: viewFor(clockState.speed).pitch,
+        zoom: followZoom(clockState.speed) + zoomOffsetRef.current,
       }
       const pose = followerRef.current.step(dt, target)
       // Only the angle and height are smoothed. Gliding the position too would leave the car far ahead of the
@@ -210,7 +211,22 @@ export function JohnFlyover() {
       const dt = lastTsRef.current ? Math.min(0.25, (now - lastTsRef.current) / 1000) : 1 / 60
       lastTsRef.current = now
       if (state.playing) {
-        state.t = Math.min(track.durationSeconds, state.t + dt * state.speed)
+        const hold = holdRef.current
+        const map = mapRef.current
+        const ready = !map || map.areTilesLoaded()
+        if (ready) hold.ms = 0
+        // Wait for the picture to catch up (like a video buffering), but not forever if a tile never comes.
+        const waiting = !ready && hold.ms < MAX_HOLD_MS
+        if (waiting) hold.ms += dt * 1000
+        else state.t = Math.min(track.durationSeconds, state.t + dt * state.speed)
+        if (waiting !== hold.holding && (!waiting || hold.ms > 300)) {
+          hold.holding = waiting
+          setHolding(waiting)
+        }
+        if (now - hold.lastAhead > 500) {
+          hold.lastAhead = now
+          prefetchAhead(state.t, state.speed)
+        }
         if (state.t >= track.durationSeconds) {
           state.playing = false
           setPlaying(false)
@@ -220,7 +236,7 @@ export function JohnFlyover() {
       // Keep going while playing, and after a pause until the camera has glided to the car.
       if (state.playing || !settled) rafRef.current = requestAnimationFrame((ts) => stepRef.current(ts))
     }
-  }, [place])
+  }, [place, prefetchAhead])
 
   const kick = useCallback(() => {
     if (rafRef.current === null) {
@@ -242,7 +258,7 @@ export function JohnFlyover() {
       return
     }
     mapRef.current = map
-    map.addControl(new NavigationControl({showCompass: true}), 'top-right')
+    map.addControl(new NavigationControl({showZoom: false, showCompass: true}), 'top-right')
 
     map.on('load', async () => {
       map.resize()
@@ -254,7 +270,8 @@ export function JohnFlyover() {
         const coords = (await (await fetch('/john/route.json')).json()) as [number, number][]
         if (cancelled) return
         trackRef.current = buildTrack(coords)
-        warmTiles(coords, () => cancelled)
+        prefetchRef.current = prefetchRef.current ?? new Prefetcher(FETCH_PARALLEL)
+        prefetchRef.current.enqueue(tileUrls(coords.map(([lng, lat]) => ({lng, lat})), [{template: IMAGERY_URL, z: 9, ring: 1}, {template: DEM_URL, z: DEM_MAX_ZOOM, ring: 0}]))
         map.addSource(DEM, {
           type: 'raster-dem',
           tiles: [DEM_URL],
@@ -299,26 +316,60 @@ export function JohnFlyover() {
       }
     })
 
-    // Dragging or tilting the map by hand hands the camera back.
+    // Dragging or tilting the map by hand hands the camera back. Zooming does not: while the camera follows the
+    // car, the wheel and a pinch only move how far out it floats, so the car stays centered.
     const release = (event: {originalEvent?: unknown}) => {
       if (!event.originalEvent || !clockRef.current.started) return
       clockRef.current.following = false
       setFollowing(false)
+      map.scrollZoom.enable()
+      map.touchZoomRotate.enable()
     }
     map.on('dragstart', release)
     map.on('rotatestart', release)
     map.on('pitchstart', release)
-    map.on('zoomstart', release)
+
+    const nudge = (change: number) => {
+      zoomOffsetRef.current = Math.min(2, Math.max(-5, zoomOffsetRef.current + change))
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (!clockRef.current.following || !clockRef.current.started) return
+      event.preventDefault()
+      nudge(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0025))
+      kick()
+    }
+    let pinch = 0
+    const spread = (event: TouchEvent) => Math.hypot(event.touches[0]!.clientX - event.touches[1]!.clientX, event.touches[0]!.clientY - event.touches[1]!.clientY)
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 2 || !clockRef.current.following || !clockRef.current.started) {
+        pinch = 0
+        return
+      }
+      const now = spread(event)
+      if (pinch > 0) nudge(Math.log2(now / pinch))
+      pinch = now
+      kick()
+    }
+    const onTouchEnd = () => {
+      pinch = 0
+    }
+    node.addEventListener('wheel', onWheel, {passive: false})
+    node.addEventListener('touchmove', onTouchMove, {passive: true})
+    node.addEventListener('touchend', onTouchEnd)
+    nudgeRef.current = nudge
 
     return () => {
       cancelled = true
+      node.removeEventListener('wheel', onWheel)
+      node.removeEventListener('touchmove', onTouchMove)
+      node.removeEventListener('touchend', onTouchEnd)
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       rafRef.current = null
       map.remove()
       mapRef.current = null
       carRef.current = null
     }
-  }, [place])
+  }, [place, kick])
 
   const start = useCallback(() => {
     const map = mapRef.current
@@ -330,6 +381,8 @@ export function JohnFlyover() {
       state.started = true
       state.following = true
       setFollowing(true)
+      map.scrollZoom.disable()
+      map.touchZoomRotate.disable()
       const c = map.getCenter()
       followerRef.current.reset({lng: c.lng, lat: c.lat, elevation: 0, bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom()})
       state.playing = true
@@ -344,7 +397,7 @@ export function JohnFlyover() {
     }
     const s = sampleReplay(track, state.t)
     map.once('moveend', begin)
-    map.flyTo({center: [s.lng, s.lat], bearing: s.course, pitch: FOLLOW_PITCH, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
+    map.flyTo({center: [s.lng, s.lat], bearing: s.course, pitch: viewFor(state.speed).pitch, zoom: followZoom(state.speed), duration: 3200, curve: 1.3, essential: true})
   }, [kick])
 
   const pause = useCallback(() => {
@@ -357,11 +410,14 @@ export function JohnFlyover() {
       const track = trackRef.current
       if (!track) return
       clockRef.current.t = value * track.durationSeconds
+      prefetchRef.current?.dropQueued()
       clockRef.current.playing = false
       setPlaying(false)
       if (clockRef.current.started) {
         clockRef.current.following = true
         setFollowing(true)
+        mapRef.current?.scrollZoom.disable()
+        mapRef.current?.touchZoomRotate.disable()
       }
       kick()
     },
@@ -375,6 +431,8 @@ export function JohnFlyover() {
     followerRef.current.reset({lng: c.lng, lat: c.lat, elevation: 0, bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom()})
     clockRef.current.following = true
     setFollowing(true)
+    map.scrollZoom.disable()
+    map.touchZoomRotate.disable()
     kick()
   }, [kick])
 
@@ -397,7 +455,33 @@ export function JohnFlyover() {
           The flyover needs WebGL and couldn’t start in this browser.
         </p>
       ) : null}
-      {ready && !following ? (
+      <div className="absolute right-[10px] top-[50px] z-10 flex flex-col overflow-hidden rounded-md bg-white shadow ring-1 ring-black/10">
+        {(['+', '−'] as const).map((sign) => (
+          <button
+            key={sign}
+            type="button"
+            aria-label={sign === '+' ? 'Zoom in' : 'Zoom out'}
+            onClick={() => {
+              const map = mapRef.current
+              if (!map) return
+              if (clockRef.current.following && clockRef.current.started) {
+                nudgeRef.current(sign === '+' ? 0.7 : -0.7)
+                kick()
+              } else if (sign === '+') map.zoomIn()
+              else map.zoomOut()
+            }}
+            className="flex h-[29px] w-[29px] items-center justify-center text-[18px] font-bold leading-none text-black first:border-b first:border-black/10"
+          >
+            {sign}
+          </button>
+        ))}
+      </div>
+      {holding ? (
+        <p role="status" className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-[13px] font-semibold backdrop-blur-md">
+          Loading the road ahead…
+        </p>
+      ) : null}
+      {ready && !following && !holding ? (
         <button
           type="button"
           onClick={recenter}
