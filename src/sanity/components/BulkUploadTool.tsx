@@ -573,8 +573,8 @@ export function BulkUploadView({
             <Text size={1} weight="semibold">
               What to upload
             </Text>
-            <Stack gap={3}>
-              <Stack gap={1}>
+            <Stack gap={4}>
+              <Stack gap={2}>
                 <Text size={1} weight="medium">
                   Photos
                 </Text>
@@ -590,33 +590,41 @@ export function BulkUploadView({
                 <Text size={1} muted>
                   DJI Fly files named like DJIFlightRecord_2026-05-14_[10-32-07].txt.
                 </Text>
-                <Box
-                  as="ol"
-                  style={{
-                    margin: 0,
-                    paddingLeft: '1.25em',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.35em',
-                  }}
-                >
-                  <Text as="li" size={1} muted>
-                    On your iPhone, open Files {'>'} Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not the
-                    Logs folder).
+                <Stack gap={3}>
+                  <Stack gap={2}>
+                    <Flex align="flex-start" gap={2}>
+                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
+                        1
+                      </Text>
+                      <Text size={1} muted>
+                        On your iPhone, open Files {'>'} Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords
+                        (not the Logs folder).
+                      </Text>
+                    </Flex>
+                    <Flex align="flex-start" gap={2}>
+                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
+                        2
+                      </Text>
+                      <Text size={1} muted>
+                        Tap Select, choose the flights, tap Share, and AirDrop them to your computer (or email them to
+                        yourself).
+                      </Text>
+                    </Flex>
+                    <Flex align="flex-start" gap={2}>
+                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
+                        3
+                      </Text>
+                      <Text size={1} muted>
+                        Drop the individual files here (not a zip).
+                      </Text>
+                    </Flex>
+                  </Stack>
+                  <Text size={1} muted>
+                    Flights under 1 minute start unchecked. Other .txt files are ignored.
                   </Text>
-                  <Text as="li" size={1} muted>
-                    Tap Select, choose the flights, tap Share, and AirDrop them to your computer (or email them to
-                    yourself).
-                  </Text>
-                  <Text as="li" size={1} muted>
-                    Drop the individual files here (not a zip).
-                  </Text>
-                </Box>
-                <Text size={1} muted>
-                  Flights under 1 minute start unchecked. Other .txt files are ignored.
-                </Text>
+                </Stack>
               </Stack>
-              <Stack gap={1}>
+              <Stack gap={2}>
                 <Text size={1} weight="medium">
                   Routes
                 </Text>
