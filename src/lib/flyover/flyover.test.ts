@@ -199,22 +199,22 @@ describe('replay tracks', () => {
     expect(bearingDegrees(0, 0, -1, 0)).toBeCloseTo(270, 3)
   })
 
-  it('offers 32x and 64x for routes only', () => {
-    expect(replaySpeedsFor('route')).toEqual([1, 4, 16, 32, 64])
-    expect(replaySpeedsFor('flight')).toEqual([1, 4, 16])
-    expect(replaySpeedsFor(null)).toEqual([1, 4, 16])
+  it('offers 1x, 32x, and 64x for flights and routes', () => {
+    expect(replaySpeedsFor('route')).toEqual([1, 32, 64])
+    expect(replaySpeedsFor('flight')).toEqual([1, 32, 64])
+    expect(replaySpeedsFor(null)).toEqual([1, 32, 64])
   })
 
-  it('still starts a long route at no more than 16x (the fast speeds are for choosing)', () => {
-    expect(defaultReplaySpeed(36000)).toBe(16)
+  it('still starts a long route at no more than 32x (the fast speeds are for choosing)', () => {
+    expect(defaultReplaySpeed(36000)).toBe(32)
   })
 
   it('picks the slowest speed that watches in about a minute and a half', () => {
     expect(defaultReplaySpeed(60)).toBe(1)
     expect(defaultReplaySpeed(90)).toBe(1)
-    expect(defaultReplaySpeed(300)).toBe(4)
-    expect(defaultReplaySpeed(1200)).toBe(16)
-    expect(defaultReplaySpeed(36000)).toBe(16)
+    expect(defaultReplaySpeed(300)).toBe(32)
+    expect(defaultReplaySpeed(1200)).toBe(32)
+    expect(defaultReplaySpeed(36000)).toBe(32)
   })
 })
 
@@ -397,7 +397,7 @@ describe('CameraFollower', () => {
 })
 
 describe('ReplayController at the route speeds', () => {
-  it('plays a route at 64x, covering far more ground than at 16x', () => {
+  it('plays a route at 64x, covering far more ground than at 32x', () => {
     let clock = 0
     const queue: (() => void)[] = []
     const make = () => {
@@ -405,7 +405,7 @@ describe('ReplayController at the route speeds', () => {
       c.load(routeReplayTrack(Array.from({length: 200}, (_, i): [number, number] => [-74, 40 + i * 0.001]), 'hike'))
       return c
     }
-    const run = (speed: 16 | 64) => {
+    const run = (speed: 32 | 64) => {
       clock = 0
       const c = make()
       c.setSpeed(speed)
@@ -416,10 +416,10 @@ describe('ReplayController at the route speeds', () => {
       }
       return c.getFrame()!.t
     }
-    const slow = run(16)
+    const slow = run(32)
     const fast = run(64)
-    expect(fast).toBeGreaterThan(slow * 3.5)
-    expect(fast).toBeLessThan(slow * 4.5)
+    expect(fast).toBeGreaterThan(slow * 1.5)
+    expect(fast).toBeLessThan(slow * 2.5)
   })
 
   it('accepts 32x and 64x, and reports them', () => {
@@ -457,16 +457,16 @@ describe('ReplayController', () => {
   it('starts paused and hidden, at a speed that suits the length', () => {
     const {controller} = rig()
     controller.load(flight())
-    expect(controller.getState()).toMatchObject({hasTrack: true, playing: false, visible: false, speed: 4, kind: 'flight'})
+    expect(controller.getState()).toMatchObject({hasTrack: true, playing: false, visible: false, speed: 32, kind: 'flight'})
   })
 
   it('plays in real time scaled by the speed', () => {
     const {controller, advance} = rig()
     controller.load(flight())
-    controller.setSpeed(4)
+    controller.setSpeed(32)
     controller.play()
-    advance(2000, 20) // 2 s of wall time -> 8 s of flight
-    expect(controller.getFrame()!.t).toBeCloseTo(8, 0)
+    advance(2000, 20) // 2 s of wall time -> 64 s of flight
+    expect(controller.getFrame()!.t).toBeCloseTo(64, 0)
     expect(controller.getState()).toMatchObject({playing: true, visible: true})
   })
 
@@ -482,9 +482,9 @@ describe('ReplayController', () => {
   it('pauses, resumes from where it was, and stops at the end', () => {
     const {controller, advance} = rig()
     controller.load(flight())
-    controller.setSpeed(16)
+    controller.setSpeed(32)
     controller.play()
-    advance(1000, 10) // 16 s
+    advance(1000, 10) // 32 s
     controller.pause()
     const paused = controller.getFrame()!.t
     advance(1000, 10)
@@ -501,7 +501,7 @@ describe('ReplayController', () => {
   it('scrubbing pauses, shows the marker, and moves it', () => {
     const {controller, advance} = rig()
     controller.load(flight())
-    controller.setSpeed(4)
+    controller.setSpeed(32)
     controller.play()
     advance(500, 5)
     controller.seekSeconds(100)
@@ -584,14 +584,14 @@ describe('ReplayController', () => {
     controller.load(flight())
     let ended = 0
     controller.subscribeEnded(() => (ended += 1))
-    controller.setSpeed(16)
+    controller.setSpeed(32)
     controller.play()
     advance(2000, 40)
     controller.pause()
     controller.seekFraction(1)
     controller.load(flight())
     expect(ended).toBe(0)
-    controller.setSpeed(16)
+    controller.setSpeed(32)
     controller.play()
     advance(20000, 400)
     expect(ended).toBe(1)
@@ -603,7 +603,7 @@ describe('ReplayController', () => {
   it('holds the clock still while keeping frames coming, then sets off', () => {
     const {controller, advance} = rig()
     controller.load(flight())
-    controller.setSpeed(4)
+    controller.setSpeed(32)
     controller.play()
     controller.hold(1000)
     const frames: number[] = []
@@ -612,7 +612,7 @@ describe('ReplayController', () => {
     expect(controller.getFrame()!.t).toBe(0)
     expect(frames.length).toBeGreaterThan(3) // still sending frames (the camera is flying in)
     advance(2000, 20)
-    expect(controller.getFrame()!.t).toBeGreaterThan(2)
+    expect(controller.getFrame()!.t).toBeGreaterThan(16)
   })
 
   it('a pause cancels a hold', () => {
@@ -725,7 +725,7 @@ describe('followView', () => {
 
   it('keeps flight follow settings across speeds', () => {
     const a = followView('flight', 1)
-    const b = followView('flight', 16)
+    const b = followView('flight', 64)
     expect(a).toEqual(b)
   })
 })
