@@ -582,6 +582,25 @@ export function JohnFlyover() {
       kick()
     }
     if (state.started) {
+      state.following = true
+      setFollowing(true)
+      map.scrollZoom.disable()
+      map.touchZoomRotate.disable()
+      const s = sampleReplay(track, state.t)
+      followerRef.current.reset({
+        lng: s.lng,
+        lat: s.lat,
+        elevation: 0,
+        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course,
+        pitch: viewFor(state.speed).pitch,
+        zoom: followZoom(state.speed) + zoomOffsetRef.current,
+      })
+      map.jumpTo({
+        center: [s.lng, s.lat],
+        bearing: courseOver(track, s.distanceFraction * track.lengthMeters, cameraCourseWindow(metersPerPixel(followZoom(state.speed), s.lat))) ?? s.course,
+        pitch: viewFor(state.speed).pitch,
+        zoom: followZoom(state.speed) + zoomOffsetRef.current,
+      })
       state.playing = true
       setPlaying(true)
       kick()
