@@ -114,6 +114,7 @@
   .fuel-summary .trip-metric { font-size: 1.13rem }
   .fuel-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px }
   .fuel-meta p { margin-top: 0 }
+  .fuel-note { margin-top: 6px }
   .fuel-meta label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem }
   .fuel-meta input { width: 8ch; min-height: 32px; padding: 3px 6px; border: 1px solid #8295ab; border-radius: 6px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums }
   table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums }
@@ -255,14 +256,15 @@
       <section class="fuel-summary" id="fuel" aria-labelledby="fuel-heading">
         <div class="section-head">
           <h3 id="fuel-heading">Fuel</h3>
-          <output class="trip-metric" id="fuel-cost" for="fuel-price">$192.58</output>
+          <output class="trip-metric" id="fuel-cost" for="fuel-price">$183.23</output>
         </div>
         <div class="fuel-meta">
           <p class="caption muted"><span id="fuel-result">55.0 gal</span> · 22 MPG</p>
           <label>Price ($/gal)
-            <input id="fuel-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.50">
+            <input id="fuel-price" type="number" min="0" step="0.01" inputmode="decimal" value="3.33">
           </label>
         </div>
+        <p class="caption muted fuel-note">Default is the average of the week-of-Nov-23 regular-gas prices where the fuel stops were: Virginia and Georgia (Buc-ee’s, Pilot) $3.31, Florida (Sunoco) $3.39. Not the pump prices paid.</p>
       </section>
     </section>
   </div>
@@ -271,6 +273,7 @@
     <ul>
       <li><strong>Trip estimate.</strong> 22.7 mi and ~32 min from Heberton Avenue via Goethals and NJ Turnpike Exit 13. That puts departure at 6:52 PM EST. The first leg counts as moving time.</li>
       <li><strong>Stops.</strong> GPS detours and clusters locate the six pins. Individual stop durations are unavailable in the GPX. The first 22.7 miles use mapped driving directions.</li>
+      <li><strong>Fuel price.</strong> EIA weekly retail regular gasoline for the week of Nov 23, 2026 (<a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_r1z_dpg&amp;f=w">Lower Atlantic</a>: $3.305; <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=pet&amp;s=emm_epmr_pte_sfl_dpg&amp;f=w">Florida</a>: $3.391). The average of the three gas stops (B, D, F) is $3.33. Individual station prices on the day aren’t published, so the actual amount paid will differ; the price box is editable.</li>
       <li><strong>Tolls.</strong> NY E‑ZPass and regular lanes. Goethals is free westbound. Tydings charges northbound only. Express lanes on I‑95 in Maryland and I‑495 or I‑66 in Virginia can add charges. The E‑ZPass statement gives the issuer and actual charges.</li>
       <li><strong>Start weather.</strong> Clear, 41°F, feels like 37°F, 56% humidity, NNW wind at 4.7 mph. Top speed is Strava’s 124.1 mph GPS peak.</li>
       <li>Strava started at 7:24 PM EST in East Brunswick and logged 1,187.83 mi, 19:41:46 elapsed, 17:23:41 moving, a 68.3 mph moving average and a 60.3 mph overall average. Map miles start at Staten Island and scale the 1,190.2-mile GPX to the Strava distance. The elevation profile begins in East Brunswick.</li>
