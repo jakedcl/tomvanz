@@ -94,6 +94,7 @@
   .stop-button .badge { background: var(--stop) }
   .route-point[aria-pressed="true"] .badge { background: var(--route) }
   .mile { color: var(--muted); font-size: .73rem; white-space: nowrap }
+  .route-point .fuel-tag { margin-top: 1px }
   .point-detail { margin: 2px 3px 7px 34px; padding: 6px 8px; border-left: 2px solid var(--border); color: var(--muted); font-size: .83rem }
   .point-detail a { display: inline-block; margin-top: 2px }
   .section { margin-top: 13px }
@@ -213,13 +214,13 @@
           <li><button type="button" class="route-point" data-route-point="4" aria-pressed="false"><span class="badge" aria-hidden="true">4</span><span><strong>Fort McHenry Tunnel</strong><small>Baltimore Harbor · Maryland</small></span><span class="mile">mi 176</span></button></li>
           <li><button type="button" class="route-point" data-route-point="5" aria-pressed="false"><span class="badge" aria-hidden="true">5</span><span><strong>American Legion Memorial Bridge</strong><small>Potomac River · MD to VA</small></span><span class="mile">mi 220</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="A" aria-pressed="false"><span class="badge" aria-hidden="true">A</span><span><strong>Strasburg exit detour</strong><small>Strasburg, VA · I‑81 Exit 298</small></span><span class="mile">mi 293</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="B" aria-pressed="false"><span class="badge" aria-hidden="true">B</span><span><strong>Buc-ee’s</strong><small>Mount Crawford, VA · travel center</small></span><span class="mile">mi 352</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="B" aria-pressed="false"><span class="badge" aria-hidden="true">B</span><span><strong>Buc-ee’s</strong><small>Mount Crawford, VA · travel center</small><small class="fuel-tag" data-fuel-tag="B"></small></span><span class="mile">mi 352</span></button></li>
           <li><button type="button" class="route-point" data-route-point="6" aria-pressed="false"><span class="badge" aria-hidden="true">6</span><span><strong>I‑81 New River Bridge</strong><small>New River · near Radford, VA</small></span><span class="mile">mi 488</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="C" aria-pressed="false"><span class="badge" aria-hidden="true">C</span><span><strong>Waffle House</strong><small>Abingdon, VA · 150 Cook St</small></span><span class="mile">mi 576</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="D" aria-pressed="false"><span class="badge" aria-hidden="true">D</span><span><strong>Pilot Travel Center</strong><small>Rising Fawn, GA · I‑59 Exit 4</small></span><span class="mile">mi 838</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="D" aria-pressed="false"><span class="badge" aria-hidden="true">D</span><span><strong>Pilot Travel Center</strong><small>Rising Fawn, GA · I‑59 Exit 4</small><small class="fuel-tag" data-fuel-tag="D"></small></span><span class="mile">mi 838</span></button></li>
           <li><button type="button" class="route-point stop-button" data-route-point="E" aria-pressed="false"><span class="badge" aria-hidden="true">E</span><span><strong>Waffle House</strong><small>Calera, AL · 5087 Highway 31</small></span><span class="mile">mi 985</span></button></li>
           <li><button type="button" class="route-point" data-route-point="7" aria-pressed="false"><span class="badge" aria-hidden="true">7</span><span><strong>I‑65 Alabama River Bridge</strong><small>Alabama River · Montgomery, AL</small></span><span class="mile">mi 1,045</span></button></li>
-          <li><button type="button" class="route-point stop-button" data-route-point="F" aria-pressed="false"><span class="badge" aria-hidden="true">F</span><span><strong>Sunoco</strong><small>Milligan, FL · 1921 US‑90</small></span><span class="mile">mi 1,178</span></button></li>
+          <li><button type="button" class="route-point stop-button" data-route-point="F" aria-pressed="false"><span class="badge" aria-hidden="true">F</span><span><strong>Sunoco</strong><small>Milligan, FL · 1921 US‑90</small><small class="fuel-tag" data-fuel-tag="F"></small></span><span class="mile">mi 1,178</span></button></li>
           <li><button type="button" class="route-point" data-route-point="8" aria-pressed="false"><span class="badge" aria-hidden="true">8</span><span><strong>Shalimar Bridge</strong><small>Garniers Bayou · Shalimar, FL</small></span><span class="mile">mi 1,205</span></button></li>
         </ol>
         <p class="point-detail" id="point-detail" aria-live="polite" hidden><span id="point-description"></span> <a id="stop-source" hidden>Location details</a></p>
@@ -274,9 +275,9 @@
           <thead><tr><th scope="col">Filled at</th><th scope="col">Burns</th><th scope="col">$/gal</th></tr></thead>
           <tbody>
             <tr data-fuel-from="0" data-fuel-to="352"><th scope="row">Before leaving<small>NJ · mi 0</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.95" aria-label="Price before leaving"></td></tr>
-            <tr data-fuel-from="352" data-fuel-to="838"><th scope="row">B · Buc-ee’s<small>Mount Crawford, VA · mi 352</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.21" aria-label="Price at Buc-ee’s"></td></tr>
-            <tr data-fuel-from="838" data-fuel-to="1178"><th scope="row">D · Pilot<small>Rising Fawn, GA · mi 838</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.31" aria-label="Price at Pilot"></td></tr>
-            <tr data-fuel-from="1178" data-fuel-to="end"><th scope="row">F · Sunoco<small>Milligan, FL · mi 1,178</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.39" aria-label="Price at Sunoco"></td></tr>
+            <tr data-fuel-stop="B" data-fuel-from="352" data-fuel-to="838"><th scope="row">B · Buc-ee’s<small>Mount Crawford, VA · mi 352</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.21" aria-label="Price at Buc-ee’s"></td></tr>
+            <tr data-fuel-stop="D" data-fuel-from="838" data-fuel-to="1178"><th scope="row">D · Pilot<small>Rising Fawn, GA · mi 838</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.31" aria-label="Price at Pilot"></td></tr>
+            <tr data-fuel-stop="F" data-fuel-from="1178" data-fuel-to="end"><th scope="row">F · Sunoco<small>Milligan, FL · mi 1,178</small></th><td></td><td><input type="number" min="0" step="0.01" inputmode="decimal" value="3.39" aria-label="Price at Sunoco"></td></tr>
           </tbody>
         </table>
         <p class="caption muted fuel-note">Each stop’s price is an estimate, not a receipt: EIA’s week-of-Nov-23 regional average (NJ and the Central Atlantic $3.95, Virginia and Georgia $3.31, Florida $3.39), with Buc-ee’s 10¢ under. “Burns” is the gas used until the next fill. Prices are editable.</p>
@@ -377,6 +378,11 @@
       row.cells[1].textContent = gal >= 0 ? gal.toFixed(1) + " gal" : "—";
       gallons += gal;
       cost += gal * price;
+      const tag = row.dataset.fuelStop && document.querySelector('[data-fuel-tag="' + row.dataset.fuelStop + '"]');
+      if (tag) {
+        const name = row.querySelector("th").firstChild.textContent.split("·")[1].trim();
+        tag.textContent = gal * price >= 0 ? name + " ~ " + dollars.format(gal * price) : "";
+      }
     }
     byId("fuel-result").textContent = gallons >= 0 ? gallons.toFixed(1) + " gal" : "—";
     byId("fuel-cost").textContent = cost >= 0 ? dollars.format(cost) : "—";
