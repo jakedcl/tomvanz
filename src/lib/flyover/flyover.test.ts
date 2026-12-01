@@ -665,8 +665,9 @@ describe('craft models', () => {
   it('maps route activity to a visual', () => {
     expect(craftVisualForRouteActivity('bike')).toBe('bike')
     expect(craftVisualForRouteActivity('hike')).toBe('hike')
-    expect(CRAFT_MODELS.hike.url).toBeNull()
-    expect(CRAFT_MODELS.hike.yawMode).toBe('flat-y')
+    expect(CRAFT_MODELS.hike.url).toBe('/flyover/hike.glb')
+    expect(CRAFT_MODELS.hike.yawMode).toBe('nose-x')
+    expect(CRAFT_MODELS.hike.referenceLengthM).toBe(1.7)
     expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
   })
 
@@ -712,6 +713,14 @@ describe('craft models', () => {
     expect(px).toBeGreaterThan(48)
     expect(px).toBeLessThan(80)
     expect(craftScaleMultiplier(mpp, CRAFT_MODELS.flight)).toBeGreaterThan(1)
+  })
+
+  it('sizes the hike marker between 56 and 80 px at follow zoom', () => {
+    const mpp = (78271.517 * Math.cos((45 * Math.PI) / 180)) / 2 ** 18.4
+    const px = craftScreenPx(mpp, CRAFT_MODELS.hike)
+    expect(px).toBeGreaterThanOrEqual(56)
+    expect(px).toBeLessThanOrEqual(80)
+    expect(craftScaleMultiplier(mpp, CRAFT_MODELS.hike)).toBeGreaterThanOrEqual(CRAFT_MODELS.hike.scaleFloor)
   })
 })
 

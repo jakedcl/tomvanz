@@ -38,6 +38,15 @@ const BIKE: CraftModelDef = {
   slopePitch: true,
 }
 
+const HIKE: CraftModelDef = {
+  url: '/flyover/hike.glb',
+  referenceLengthM: 1.7,
+  screenPxMin: 56,
+  screenPxSpread: 24,
+  scaleFloor: 1.15,
+  yawMode: 'nose-x',
+}
+
 const SIMPLE: CraftModelDef = {
   url: null,
   referenceLengthM: 0.52,
@@ -48,11 +57,10 @@ const SIMPLE: CraftModelDef = {
   yawMode: 'flat-y',
 }
 
-/** Drop in `public/flyover/hike.glb` and set `url` here when a hike model is ready. */
 export const CRAFT_MODELS: Record<CraftVisual, CraftModelDef> = {
   flight: DRONE,
   bike: BIKE,
-  hike: SIMPLE,
+  hike: HIKE,
   other: SIMPLE,
 }
 

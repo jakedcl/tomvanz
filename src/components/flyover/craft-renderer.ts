@@ -65,6 +65,7 @@ function tuneMaterials(root: Object3D) {
 type CraftInstances = {
   flight: {root: Group; rotors: {node: Object3D; sign: number}[]}
   bike: {root: Group; wheels: Object3D[]}
+  hike: {root: Group}
 }
 
 export class CraftRenderer {
@@ -73,12 +74,14 @@ export class CraftRenderer {
   private readonly modelRoot = new Group()
   private readonly flightWrap = new Group()
   private readonly bikeWrap = new Group()
+  private readonly hikeWrap = new Group()
   private readonly simpleWrap = new Group()
   private readonly groundShadow: Mesh
   private readonly airShadow: Mesh
 
   private flight: CraftInstances['flight'] | null = null
   private bike: CraftInstances['bike'] | null = null
+  private hike: CraftInstances['hike'] | null = null
   private simple: Group | null = null
   private loadFailed = new Set<string>()
   private rotorAngle = 0
@@ -104,7 +107,7 @@ export class CraftRenderer {
       new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.1, depthWrite: false}),
     )
 
-    this.modelRoot.add(this.flightWrap, this.bikeWrap, this.simpleWrap)
+    this.modelRoot.add(this.flightWrap, this.bikeWrap, this.hikeWrap, this.simpleWrap)
     this.holder.add(this.modelRoot, this.groundShadow, this.airShadow)
     this.scene.add(this.holder)
     this.groundShadow.visible = false
@@ -112,6 +115,7 @@ export class CraftRenderer {
     this.buildSimple()
     void this.loadModel('flight')
     void this.loadModel('bike')
+    void this.loadModel('hike')
   }
 
   private buildSimple() {
@@ -144,7 +148,7 @@ export class CraftRenderer {
     this.simpleWrap.visible = false
   }
 
-  private async loadModel(visual: 'flight' | 'bike') {
+  private async loadModel(visual: 'flight' | 'bike' | 'hike') {
     const def = CRAFT_MODELS[visual]
     if (!def.url || this.loadFailed.has(def.url)) return
     try {
@@ -153,7 +157,8 @@ export class CraftRenderer {
       root.rotation.x = Math.PI / 2
       tuneMaterials(root)
       root.frustumCulled = false
-      const wrap = visual === 'flight' ? this.flightWrap : this.bikeWrap
+      const wrap =
+        visual === 'flight' ? this.flightWrap : visual === 'bike' ? this.bikeWrap : this.hikeWrap
       wrap.clear()
       wrap.add(root)
       wrap.visible = false
@@ -168,12 +173,14 @@ export class CraftRenderer {
         found.sort((a, b) => a.idx - b.idx)
         const rotors = found.map(({node, idx}) => ({node, sign: flightRotorSpinSign(idx)}))
         this.flight = {root, rotors}
-      } else {
+      } else if (visual === 'bike') {
         const wheels: Object3D[] = []
         root.traverse((node) => {
           if (WHEEL_NAMES.has(node.name)) wheels.push(node)
         })
         this.bike = {root, wheels}
+      } else {
+        this.hike = {root}
       }
     } catch {
       if (def.url) this.loadFailed.add(def.url)
@@ -215,6 +222,7 @@ export class CraftRenderer {
 
     this.flightWrap.visible = false
     this.bikeWrap.visible = false
+    this.hikeWrap.visible = false
     this.simpleWrap.visible = false
     this.groundShadow.visible = false
     this.airShadow.visible = false
@@ -254,7 +262,11 @@ export class CraftRenderer {
       drew = true
       const spin = marker.distance / scale / (def.wheelRadiusM ?? 0.34)
       for (const wheel of this.bike.wheels) wheel.rotation.z = spin
-    } else if (marker.visual === 'hike' || marker.visual === 'other') {
+    } else if (marker.visual === 'hike' && this.hike) {
+      this.hikeWrap.visible = true
+      this.groundShadow.visible = marker.onGround
+      drew = true
+    } else if (marker.visual === 'other') {
       this.showSimple(marker)
       drew = true
     }
