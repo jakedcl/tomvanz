@@ -62,11 +62,24 @@ export function craftVisualForRouteActivity(activity: string | undefined): Craft
 }
 
 /** Screen size in px, then convert to a scale multiplier on the mercator matrix (see car-layer). */
+const CRAFT_PX_MAX = 96
+export const SHADOW_PX = {min: 8, max: 36, target: 16}
+
 export function craftScreenPx(mpp: number, def: CraftModelDef): number {
-  return def.screenPxMin + def.screenPxSpread * (mpp / 0.12) ** -0.25
+  const raw = def.screenPxMin + def.screenPxSpread * (mpp / 0.12) ** -0.25
+  return Math.min(CRAFT_PX_MAX, Math.max(def.screenPxMin * 0.75, raw))
 }
 
+/** Model-only scale (mercator matrix stays at 1× so altitude and shadows stay in real meters). */
 export function craftScaleMultiplier(mpp: number, def: CraftModelDef): number {
   const px = craftScreenPx(mpp, def)
-  return Math.max(def.scaleFloor, (px * mpp) / 0.4 / def.referenceLengthM)
+  const scale = (px * mpp) / 0.4 / def.referenceLengthM
+  const cap = (CRAFT_PX_MAX * mpp) / 0.4 / def.referenceLengthM
+  return Math.max(def.scaleFloor, Math.min(cap, scale))
+}
+
+/** Shadow radius in local meters for a target on-screen size. */
+export function shadowRadiusMeters(mpp: number, px = SHADOW_PX.target): number {
+  const clamped = Math.min(SHADOW_PX.max, Math.max(SHADOW_PX.min, px))
+  return clamped * mpp
 }

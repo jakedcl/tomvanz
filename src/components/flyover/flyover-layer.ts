@@ -10,7 +10,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import {craftScaleMultiplier, CRAFT_MODELS, type CraftVisual} from '@/lib/flyover/craft-models'
+import type {CraftVisual} from '@/lib/flyover/craft-models'
 import {CraftRenderer} from './craft-renderer'
 import {MercatorCoordinate} from 'maplibre-gl'
 import type {CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap} from 'maplibre-gl'
@@ -296,23 +296,15 @@ export class FlyoverLayer implements CustomLayerInterface {
     if (this.marker && this.craft) {
       this.updateMarker(mpp)
       const origin = this.markerOrigin
-      const scale = this.craftScale(mpp)
-      this.camera.projectionMatrix
-        .copy(this.main)
-        .multiply(this.placed(origin, scale))
+      // Screen-size scale lives on the model only (see craft-renderer); mercator uses real meters.
+      this.camera.projectionMatrix.copy(this.main).multiply(this.placed(origin))
       renderer.render(this.craft.scene, this.camera)
     }
   }
 
-  /** Local meters -> mercator, for an origin (craft scale applied on mercator axes like CarLayer). */
-  private placed(origin: {x: number; y: number; s: number}, craftScale = 1): Matrix4 {
-    const sc = origin.s * craftScale
-    return this.local.makeTranslation(origin.x, origin.y, 0).scale(new Vector3(sc, -sc, sc))
-  }
-
-  private craftScale(mpp: number): number {
-    if (!this.marker) return 1
-    return craftScaleMultiplier(mpp, CRAFT_MODELS[this.marker.visual])
+  /** Local meters -> mercator, for an origin. */
+  private placed(origin: {x: number; y: number; s: number}): Matrix4 {
+    return this.local.makeTranslation(origin.x, origin.y, 0).scale(new Vector3(origin.s, -origin.s, origin.s))
   }
 
   private rebuild() {

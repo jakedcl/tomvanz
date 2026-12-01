@@ -2,6 +2,7 @@ import {
   AmbientLight,
   CircleGeometry,
   ConeGeometry,
+  DoubleSide,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -21,6 +22,7 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {
   CRAFT_MODELS,
   craftScaleMultiplier,
+  shadowRadiusMeters,
   type CraftModelDef,
 } from '@/lib/flyover/craft-models'
 import type {MarkerState} from './flyover-layer'
@@ -42,6 +44,22 @@ const ROTOR_NAMES = ['Front_right_rotor', 'Rear_right_rotor', 'Front_left_rotor'
 const ROTOR_SPIN = ['Propeller_0', 'Safety_orange_1']
 const WHEEL_NAMES = new Set(['Front wheel', 'Rear wheel', 'Front_wheel', 'Rear_wheel'])
 
+function tuneMaterials(root: Object3D) {
+  root.traverse((node) => {
+    const mesh = node as Mesh
+    const raw = mesh.material
+    if (!raw) return
+    const list = Array.isArray(raw) ? raw : [raw]
+    for (const material of list) {
+      if (material instanceof MeshStandardMaterial) {
+        material.envMapIntensity = Math.max(material.envMapIntensity ?? 0, 0.85)
+        material.metalness = Math.min(material.metalness, 0.95)
+        material.side = DoubleSide
+      }
+    }
+  })
+}
+
 type CraftInstances = {
   flight: {root: Group; rotors: {node: Object3D; sign: number}[]}
   bike: {root: Group; wheels: Object3D[]}
@@ -50,6 +68,7 @@ type CraftInstances = {
 export class CraftRenderer {
   readonly scene = new Scene()
   private readonly holder = new Group()
+  private readonly modelRoot = new Group()
   private readonly flightWrap = new Group()
   private readonly bikeWrap = new Group()
   private readonly simpleWrap = new Group()
@@ -67,10 +86,10 @@ export class CraftRenderer {
     const pmrem = new PMREMGenerator(renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
-    this.scene.environmentIntensity = 0.16
-    this.scene.add(new AmbientLight(0xffffff, 0.12))
-    this.scene.add(new HemisphereLight(0xcfe3ff, 0x2a2a28, 0.3))
-    const sun = new DirectionalLight(0xfff2dd, 2.0)
+    this.scene.environmentIntensity = 0.35
+    this.scene.add(new AmbientLight(0xffffff, 0.28))
+    this.scene.add(new HemisphereLight(0xcfe3ff, 0x3a3a38, 0.45))
+    const sun = new DirectionalLight(0xfff2dd, 2.4)
     sun.position.set(-40, -30, 80)
     this.scene.add(sun)
 
@@ -78,17 +97,13 @@ export class CraftRenderer {
       new CircleGeometry(1, 36),
       new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false}),
     )
-    this.groundShadow.scale.set(0.5, 1.1, 1)
-    this.groundShadow.position.z = 0.03
-
     this.airShadow = new Mesh(
       new CircleGeometry(1, 32),
-      new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.12, depthWrite: false}),
+      new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.1, depthWrite: false}),
     )
-    this.airShadow.scale.set(0.35, 0.35, 1)
-    this.airShadow.position.z = -0.02
 
-    this.holder.add(this.flightWrap, this.bikeWrap, this.simpleWrap, this.groundShadow, this.airShadow)
+    this.modelRoot.add(this.flightWrap, this.bikeWrap, this.simpleWrap)
+    this.holder.add(this.modelRoot, this.groundShadow, this.airShadow)
     this.scene.add(this.holder)
     this.groundShadow.visible = false
     this.airShadow.visible = false
@@ -118,6 +133,8 @@ export class CraftRenderer {
       const gltf = await loadGltf(def.url)
       const root = gltf.scene.clone(true)
       root.rotation.x = Math.PI / 2
+      tuneMaterials(root)
+      root.frustumCulled = false
       const wrap = visual === 'flight' ? this.flightWrap : this.bikeWrap
       wrap.clear()
       wrap.add(root)
@@ -158,6 +175,21 @@ export class CraftRenderer {
     this.scene.clear()
   }
 
+  private showSimple(marker: MarkerState) {
+    this.simpleWrap.visible = true
+    if (this.simple) {
+      const c = marker.color
+      const value = Number.parseInt(c.replace('#', ''), 16)
+      const r = ((value >> 16) & 255) / 255
+      const g = ((value >> 8) & 255) / 255
+      const b = (value & 255) / 255
+      for (const child of this.simple.children) {
+        const mat = (child as Mesh).material as MeshBasicMaterial
+        mat.color.setRGB(r, g, b)
+      }
+    }
+  }
+
   update(marker: MarkerState, mpp: number, nowMs: number) {
     const def = CRAFT_MODELS[marker.visual]
     const scale = craftScaleMultiplier(mpp, def)
@@ -170,58 +202,58 @@ export class CraftRenderer {
     this.groundShadow.visible = false
     this.airShadow.visible = false
 
-    const onGround = marker.onGround
-    const z = onGround ? marker.altitude : marker.altitude
+    const z = marker.altitude
     this.holder.position.set(0, 0, z)
     this.holder.rotation.set(0, 0, 0)
     this.holder.rotation.order = 'ZXY'
-    const yaw =
-      def.yawMode === 'nose-x' ? Math.PI / 2 - bearingRad : Math.PI - bearingRad
+    const yaw = def.yawMode === 'nose-x' ? Math.PI / 2 - bearingRad : Math.PI - bearingRad
     this.holder.rotation.z = yaw
-  if (!onGround && marker.visual === 'flight') {
+    if (!marker.onGround && marker.visual === 'flight') {
       this.holder.rotation.x = -pitchRad
-    } else if (onGround && def.slopePitch) {
+    } else if (marker.onGround && def.slopePitch) {
       this.holder.rotation.x = -pitchRad
     }
 
+    this.modelRoot.scale.setScalar(scale)
+    this.groundShadow.position.set(0, 0, -0.01)
+    this.airShadow.position.set(0, 0, marker.ground - z - 0.02)
+
+    const shadowM = shadowRadiusMeters(mpp)
+    this.groundShadow.scale.set(shadowM * 0.55, shadowM * 1.05, 1)
+    const airM = shadowRadiusMeters(mpp, 12)
+    this.airShadow.scale.set(airM, airM, 1)
+
+    let drew = false
     if (marker.visual === 'flight' && this.flight) {
       this.flightWrap.visible = true
       this.airShadow.visible = true
-      this.airShadow.position.z = marker.ground - z - 0.04
+      drew = true
       const dt = this.lastSpinTs ? Math.min(0.05, (nowMs - this.lastSpinTs) / 1000) : 0
       this.lastSpinTs = nowMs
       this.rotorAngle += dt * 28
       for (const {node, sign} of this.flight.rotors) node.rotation.y = sign * this.rotorAngle
     } else if (marker.visual === 'bike' && this.bike) {
       this.bikeWrap.visible = true
-      this.groundShadow.visible = true
-      this.groundShadow.position.z = -0.02
+      this.groundShadow.visible = marker.onGround
+      drew = true
       const spin = marker.distance / scale / (def.wheelRadiusM ?? 0.34)
       for (const wheel of this.bike.wheels) wheel.rotation.z = spin
     } else if (marker.visual === 'hike' || marker.visual === 'other') {
-      this.simpleWrap.visible = true
-      if (this.simple) {
-        const c = marker.color
-        const value = Number.parseInt(c.replace('#', ''), 16)
-        const r = ((value >> 16) & 255) / 255
-        const g = ((value >> 8) & 255) / 255
-        const b = (value & 255) / 255
-        for (const child of this.simple.children) {
-          const mat = (child as Mesh).material as MeshBasicMaterial
-          mat.color.setRGB(r, g, b)
-        }
-      }
+      this.showSimple(marker)
+      drew = true
     }
+    if (!drew) this.showSimple(marker)
 
     this.holder.traverse((node) => {
+      if (node === this.groundShadow || node === this.airShadow) return
       const mesh = node as Mesh
       const materials = mesh.material
       if (!materials) return
       const list = Array.isArray(materials) ? materials : [materials]
       for (const material of list) {
-        const std = material as MeshStandardMaterial
-        if (std.opacity !== undefined) std.opacity = marker.opacity
-        if (std.transparent !== undefined) std.transparent = marker.opacity < 0.999
+        if (!(material instanceof MeshStandardMaterial) && !(material instanceof MeshBasicMaterial)) continue
+        material.opacity = marker.opacity
+        material.transparent = marker.opacity < 0.999
       }
     })
   }
