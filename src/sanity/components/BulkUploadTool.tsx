@@ -579,8 +579,7 @@ export function BulkUploadView({
                   Photos
                 </Text>
                 <Text size={1} muted>
-                  Drone and phone photos (JPG, HEIC, and similar) link to the matching flight automatically—drop a pin
-                  on the map after upload if there’s no GPS.
+                  Drone and phone photos. They link to their flight automatically.
                 </Text>
               </Stack>
               <Stack gap={2}>
@@ -588,11 +587,11 @@ export function BulkUploadView({
                   Flight logs
                 </Text>
                 <Text size={1} muted>
-                  DJI Fly files named like DJIFlightRecord_2026-05-14_[10-32-07].txt.
+                  DJI Fly files like DJIFlightRecord_2026-05-14_[10-32-07].txt.
                 </Text>
-                <Stack gap={3}>
+                <Stack gap={4}>
                   <Stack gap={2}>
-                    <Text size={1} weight="medium">
+                    <Text size={1} weight="bold">
                       On your phone:
                     </Text>
                     <Flex align="flex-start" gap={2}>
@@ -608,7 +607,7 @@ export function BulkUploadView({
                         2
                       </Text>
                       <Text size={1} muted>
-                        Choose Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not the Logs folder).
+                        Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not Logs).
                       </Text>
                     </Flex>
                     <Flex align="flex-start" gap={2}>
@@ -621,7 +620,7 @@ export function BulkUploadView({
                     </Flex>
                   </Stack>
                   <Stack gap={2}>
-                    <Text size={1} weight="medium">
+                    <Text size={1} weight="bold">
                       On a computer:
                     </Text>
                     <Flex align="flex-start" gap={2}>
@@ -629,7 +628,8 @@ export function BulkUploadView({
                         1
                       </Text>
                       <Text size={1} muted>
-                        On your iPhone, open Files {'>'} Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords.
+                        On your iPhone, copy the files from Files {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords
+                        to your computer (AirDrop or email).
                       </Text>
                     </Flex>
                     <Flex align="flex-start" gap={2}>
@@ -637,16 +637,7 @@ export function BulkUploadView({
                         2
                       </Text>
                       <Text size={1} muted>
-                        Tap Select, choose the flights, tap Share, and AirDrop them to your computer (or email them to
-                        yourself).
-                      </Text>
-                    </Flex>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        3
-                      </Text>
-                      <Text size={1} muted>
-                        Drop the individual files here (not a zip).
+                        Drop the files here (not a zip).
                       </Text>
                     </Flex>
                   </Stack>
@@ -660,7 +651,7 @@ export function BulkUploadView({
                   Routes
                 </Text>
                 <Text size={1} muted>
-                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other before you upload.
+                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other.
                 </Text>
               </Stack>
             </Stack>
