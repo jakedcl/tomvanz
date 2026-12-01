@@ -21,7 +21,7 @@ import {
   setDriveProgressVisible,
   setImageryDimmed,
 } from './finale-layers'
-import {finalePinsRevealed, shouldEnterFinale, visibleStopsAtDistance} from '@/lib/john/finale'
+import {CAR_FINALE_FADE_MS, finalePinsRevealed, shouldEnterFinale, shouldShowRecenterButton, visibleStopsAtDistance} from '@/lib/john/finale'
 import {buildJohnStops, type JohnStop} from '@/lib/john/stops'
 
 const TRIP_MOVING_SECONDS = 17 * 3600 + 56 * 60
@@ -144,8 +144,12 @@ export function JohnFlyover() {
   const finaleRafRef = useRef<number | null>(null)
   const tickFinaleRevealRef = useRef<() => void>(() => {})
   const finaleMarkersRef = useRef<{stop: JohnStop; marker: Marker; el: HTMLDivElement}[]>([])
+  const carFinaleHiddenRef = useRef(false)
+  const carFadeRafRef = useRef<number | null>(null)
+  const finaleCameraSettledRef = useRef<(() => void) | null>(null)
 
   const [ready, setReady] = useState(false)
+  const [inFinale, setInFinale] = useState(false)
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<number>(DEFAULT_SPEED)
@@ -174,19 +178,62 @@ export function JohnFlyover() {
     for (const {el} of finaleMarkersRef.current) el.style.display = 'none'
   }, [])
 
+  const restoreCarVisual = useCallback(() => {
+    if (carFadeRafRef.current !== null) {
+      cancelAnimationFrame(carFadeRafRef.current)
+      carFadeRafRef.current = null
+    }
+    carFinaleHiddenRef.current = false
+    carRef.current?.setOpacity(1)
+  }, [])
+
+  const fadeCarAfterFinaleCamera = useCallback(() => {
+    const car = carRef.current
+    if (!car || !finaleRef.current.active) return
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      carFinaleHiddenRef.current = true
+      car.setOpacity(0)
+      return
+    }
+    const began = performance.now()
+    const step = (now: number) => {
+      if (!finaleRef.current.active) {
+        restoreCarVisual()
+        return
+      }
+      const k = Math.min(1, (now - began) / CAR_FINALE_FADE_MS)
+      car.setOpacity(1 - k)
+      if (k < 1) carFadeRafRef.current = requestAnimationFrame(step)
+      else {
+        carFinaleHiddenRef.current = true
+        car.setOpacity(0)
+        carFadeRafRef.current = null
+      }
+    }
+    carFadeRafRef.current = requestAnimationFrame(step)
+  }, [restoreCarVisual])
+
   const exitFinale = useCallback(() => {
     const map = mapRef.current
-    if (!finaleRef.current.active) return
+    const wasFinale = finaleRef.current.active
     finaleRef.current.active = false
+    setInFinale(false)
     cancelFinaleReveal()
     hideFinaleMarkers()
+    restoreCarVisual()
+    if (finaleCameraSettledRef.current && map) {
+      map.off('moveend', finaleCameraSettledRef.current)
+      finaleCameraSettledRef.current = null
+    }
+    if (!wasFinale) return
     if (map) {
       hideFinaleRouteLayers(map)
       setDriveProgressVisible(map, true)
       setImageryDimmed(map, false)
       if (map.getLayer('john-drive-stops')) map.setLayoutProperty('john-drive-stops', 'visibility', 'visible')
     }
-  }, [cancelFinaleReveal, hideFinaleMarkers])
+  }, [cancelFinaleReveal, hideFinaleMarkers, restoreCarVisual])
 
   const syncFinaleMarkerVisibility = useCallback((revealed: number) => {
     finaleMarkersRef.current.forEach((entry, i) => {
@@ -217,6 +264,9 @@ export function JohnFlyover() {
     const coords = coordsRef.current
     if (!map || !coords || finaleRef.current.active) return
     finaleRef.current = {active: true, revealStartedAt: performance.now()}
+    setInFinale(true)
+    carFinaleHiddenRef.current = false
+    carRef.current?.setOpacity(1)
     clockRef.current.following = false
     setFollowing(false)
     map.scrollZoom.enable()
@@ -227,6 +277,13 @@ export function JohnFlyover() {
     if (map.getLayer('john-drive-stops')) map.setLayoutProperty('john-drive-stops', 'visibility', 'none')
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const bounds = coords.reduce((b, c) => b.extend(c), new LngLatBounds(coords[0], coords[0]))
+    const onCameraSettled = () => {
+      map.off('moveend', onCameraSettled)
+      finaleCameraSettledRef.current = null
+      if (finaleRef.current.active) fadeCarAfterFinaleCamera()
+    }
+    finaleCameraSettledRef.current = onCameraSettled
+    map.on('moveend', onCameraSettled)
     map.fitBounds(bounds, {
       padding: JOHN_FIT_PADDING,
       bearing: 0,
@@ -237,7 +294,7 @@ export function JohnFlyover() {
     cancelFinaleReveal()
     syncFinaleMarkerVisibility(reduced ? stopsRef.current.length : 0)
     if (!reduced) finaleRafRef.current = requestAnimationFrame(() => tickFinaleRevealRef.current())
-  }, [cancelFinaleReveal, syncFinaleMarkerVisibility])
+  }, [cancelFinaleReveal, fadeCarAfterFinaleCamera, syncFinaleMarkerVisibility])
 
   const maybeEnterFinale = useCallback(
     (t: number) => {
@@ -275,15 +332,17 @@ export function JohnFlyover() {
     const wanted = Math.min(10, Math.max(-10, (Math.atan2(rise, 2 * reach) * 180) / Math.PI))
     carPitchRef.current = easeToward(carPitchRef.current, wanted, dt, 0.8)
     lastLatRef.current = sample.lat
-    car.setScale(carScale(metersPerPixel(map.getZoom() + PRESET_ZOOM_OUT, sample.lat)))
-    car.setState({
-      lng: sample.lng,
-      lat: sample.lat,
-      altitude: ground,
-      bearing: carCourse,
-      pitch: carPitchRef.current,
-      distance,
-    })
+    if (!carFinaleHiddenRef.current) {
+      car.setScale(carScale(metersPerPixel(map.getZoom() + PRESET_ZOOM_OUT, sample.lat)))
+      car.setState({
+        lng: sample.lng,
+        lat: sample.lat,
+        altitude: ground,
+        bearing: carCourse,
+        pitch: carPitchRef.current,
+        distance,
+      })
+    }
 
     const clockState = clockRef.current
     let settled = true
@@ -554,6 +613,12 @@ export function JohnFlyover() {
       rafRef.current = null
       if (finaleRafRef.current !== null) cancelAnimationFrame(finaleRafRef.current)
       finaleRafRef.current = null
+      if (carFadeRafRef.current !== null) cancelAnimationFrame(carFadeRafRef.current)
+      carFadeRafRef.current = null
+      if (finaleCameraSettledRef.current) {
+        map.off('moveend', finaleCameraSettledRef.current)
+        finaleCameraSettledRef.current = null
+      }
       for (const {marker} of finaleMarkersRef.current) marker.remove()
       finaleMarkersRef.current = []
       map.remove()
@@ -655,6 +720,7 @@ export function JohnFlyover() {
     exitFinale()
     clockRef.current.speed = next
     setSpeed(next)
+    kick()
   }
 
   return (
@@ -692,7 +758,7 @@ export function JohnFlyover() {
           </button>
         ))}
       </div>
-      {ready && !following ? (
+      {ready && shouldShowRecenterButton({following, inFinale, playing}) ? (
         <button
           type="button"
           onClick={recenter}

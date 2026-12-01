@@ -18,3 +18,12 @@ export function finalePinsRevealed(stopCount: number, elapsedMs: number, interva
   if (elapsedMs < 0) return 0
   return Math.min(stopCount, Math.floor(elapsedMs / intervalMs) + 1)
 }
+
+export const CAR_FINALE_FADE_MS = 500
+
+/** Re-center is hidden during the end-of-drive finale; it returns once playback resumes after Replay. */
+export function shouldShowRecenterButton(opts: {following: boolean; inFinale: boolean; playing: boolean}): boolean {
+  if (opts.following) return false
+  if (opts.inFinale && !opts.playing) return false
+  return true
+}
