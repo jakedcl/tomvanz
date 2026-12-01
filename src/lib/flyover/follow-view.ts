@@ -10,7 +10,7 @@ export function followView(
     return {zoom: FOLLOW_ZOOM.flight, pitch: FOLLOW_PITCH}
   }
   const base = {zoom: FOLLOW_ZOOM.route, pitch: FOLLOW_PITCH}
-  if (speed <= 16) return base
+  if (speed === 1) return base
   if (speed === 32) return {zoom: 16.4, pitch: 56}
   return {zoom: 15.2, pitch: 50}
 }

@@ -171,11 +171,11 @@ export function timeAtDistance(track: ReplayTrack, meters: number): number {
   return a.t + ((target - a.dist) / (b.dist - a.dist)) * (b.t - a.t)
 }
 
-export type ReplaySpeed = 1 | 4 | 16 | 32 | 64
+export type ReplaySpeed = 1 | 32 | 64
 /** The speeds a flight can be replayed at. */
-export const REPLAY_SPEEDS: ReplaySpeed[] = [1, 4, 16]
-/** Routes have no real clock to be faithful to, and can be long, so they also go 32x and 64x. */
-const ROUTE_REPLAY_SPEEDS: ReplaySpeed[] = [1, 4, 16, 32, 64]
+export const REPLAY_SPEEDS: ReplaySpeed[] = [1, 32, 64]
+/** Same speed steps as flights; routes can be long so fast options stay available. */
+const ROUTE_REPLAY_SPEEDS: ReplaySpeed[] = [1, 32, 64]
 
 /** The speed choices to offer for a flight or a route. */
 export function replaySpeedsFor(kind: 'flight' | 'route' | null): ReplaySpeed[] {
@@ -185,10 +185,10 @@ export function replaySpeedsFor(kind: 'flight' | 'route' | null): ReplaySpeed[] 
 /** How long a replay should take to watch at its starting speed. */
 const TARGET_WATCH_SECONDS = 90
 
-/** The slowest speed that gets through the whole path in about a minute and a half (16x at most). */
+/** The slowest speed that gets through the whole path in about a minute and a half (32x at most). */
 export function defaultReplaySpeed(durationSeconds: number): ReplaySpeed {
   for (const speed of REPLAY_SPEEDS) {
     if (durationSeconds / speed <= TARGET_WATCH_SECONDS) return speed
   }
-  return 16
+  return 32
 }
