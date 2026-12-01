@@ -465,7 +465,8 @@ export function MapCanvas({
   const tilt = !gestureEnabledRef.current && !replay.playing && !inFlyover
     gestureEnabledRef.current = false
     const preserveBearing = inFlyover && replay.following
-    applyThreeD(map, threeD, {tilt, preserveBearing})
+    const animatePitch = !(inFlyover && replay.following)
+    applyThreeD(map, threeD, {tilt, preserveBearing, animatePitch})
     flyoverRef.current?.sync()
   }, [threeD])
 

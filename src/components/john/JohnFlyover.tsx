@@ -724,13 +724,26 @@ export function JohnFlyover() {
       if (!map) return
       const c = clockRef.current
       const inFlyover = c.started
+      const followDrive = inFlyover && c.following && !finaleRef.current.active
       applyThreeD(map, next, {
         tilt: !inFlyover,
-        preserveBearing: inFlyover && c.following,
+        preserveBearing: inFlyover && (c.following || finaleRef.current.active),
+        animatePitch: !followDrive,
         demTiles: DEM_URL,
         demMaxZoom: DEM_MAX_ZOOM,
         exaggeration: EXAGGERATION,
       })
+      if (followDrive) {
+        const center = map.getCenter()
+        followerRef.current.reset({
+          lng: center.lng,
+          lat: center.lat,
+          elevation: 0,
+          bearing: map.getBearing(),
+          pitch: map.getPitch(),
+          zoom: map.getZoom(),
+        })
+      }
       kick()
     },
     [kick],

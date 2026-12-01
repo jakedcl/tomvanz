@@ -12,6 +12,8 @@ export type ApplyThreeDOptions = {
   tilt?: boolean
   /** Keep the current bearing when going flat (heading-up follow in 2D flyover). */
   preserveBearing?: boolean
+  /** Ease pitch to 0 when switching off (off while flyover follow drives pitch via jumpTo). */
+  animatePitch?: boolean
   demTiles?: string
   demMaxZoom?: number
   exaggeration?: number
@@ -24,6 +26,7 @@ export function applyThreeD(map: MapLibreMap, on: boolean, options: ApplyThreeDO
   const {
     tilt = true,
     preserveBearing = false,
+    animatePitch = true,
     demTiles = DEFAULT_DEM,
     demMaxZoom = 15,
     exaggeration = TERRAIN_EXAGGERATION,
@@ -52,7 +55,7 @@ export function applyThreeD(map: MapLibreMap, on: boolean, options: ApplyThreeDO
     if (tilt) map.easeTo({pitch: TILT_PITCH, duration: 900})
   } else {
     map.easeTo({
-      pitch: 0,
+      ...(animatePitch ? {pitch: 0} : {}),
       ...(preserveBearing ? {} : {bearing: 0}),
       duration: 700,
     })
