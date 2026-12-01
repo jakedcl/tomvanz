@@ -3,10 +3,13 @@ import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {neonTrailColor, trackColor} from '@/lib/track-color'
 import {lineCoordinates, type FlightDoc, type MapData, type SelectedItem} from '@/lib/sanity/types'
 import {GROUND_CLEARANCE_METERS} from '@/lib/flyover/altitude'
-import {CameraFollower, easeToward, FOLLOW_PITCH, FOLLOW_ZOOM, type CameraPose} from '@/lib/flyover/camera-follow'
+import {CameraFollower, easeToward, type CameraPose} from '@/lib/flyover/camera-follow'
+import {craftVisualForRouteActivity} from '@/lib/flyover/craft-models'
+import {cameraCourseWindow, courseOver, craftCourseWindow} from '@/lib/flyover/course-windows'
+import {followView} from '@/lib/flyover/follow-view'
 import {loadFlightTracks} from '@/lib/flyover/flight-tracks-client'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
-import {distanceMeters} from '@/lib/flyover/replay-track'
+import {distanceMeters, type ReplayTrack} from '@/lib/flyover/replay-track'
 import {LowPass} from '@/lib/flyover/smooth'
 import {fallbackHeight, type Point3} from '@/lib/flyover/track3d'
 import type {FlyoverLayer, MarkerState, TubeFlight} from './flyover-layer'
@@ -227,19 +230,75 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   const groundAt = (lng: number, lat: number) => map.queryTerrainElevation([lng, lat]) ?? 0
 
+  let craftBearing = 0
+  let cameraBearing = 0
+  let pathPitch = 0
+  let pathDistance = 0
+
+  function metersPerPixelAt(lat: number, zoom: number) {
+    return (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
+  }
+
+  function refreshCourses(frame: ReplayFrame, track: ReplayTrack | null, followZoom: number) {
+    if (!track) {
+      craftBearing = frame.course
+      cameraBearing = frame.course
+      pathDistance = frame.distanceFraction * 0
+      return
+    }
+    pathDistance = frame.distanceFraction * track.lengthMeters
+    const mpp = metersPerPixelAt(frame.lat, followZoom)
+    craftBearing = courseOver(track, pathDistance, craftCourseWindow(mpp)) ?? frame.course
+    cameraBearing = courseOver(track, pathDistance, cameraCourseWindow(mpp)) ?? frame.course
+    const rad = (craftBearing * Math.PI) / 180
+    const lat0 = (frame.lat * Math.PI) / 180
+    const dLat = (Math.cos(rad) * 8) / 111_320
+    const dLng = (Math.sin(rad) * 8) / (111_320 * Math.cos(lat0))
+    const slope = Math.atan2(
+      groundAt(frame.lng + dLng, frame.lat + dLat) - groundAt(frame.lng - dLng, frame.lat - dLat),
+      16,
+    )
+    pathPitch = (slope * 180) / Math.PI
+  }
+
   function computeMarker(frame: ReplayFrame, dtSeconds: number): MarkerState {
     const ground = groundSmooth.next(groundAt(frame.lng, frame.lat), dtSeconds)
     if (frame.kind === 'route') {
       const selected = deps.getSelected()
       const activity = selected?.kind === 'track' ? deps.getData().tracks.find((t) => t._id === selected.id)?.activity : undefined
-      return {lng: frame.lng, lat: frame.lat, altitude: ground, ground, onGround: true, color: trackColor(activity ?? 'other'), opacity: 1}
+      const visual = craftVisualForRouteActivity(activity)
+      return {
+        lng: frame.lng,
+        lat: frame.lat,
+        altitude: ground,
+        ground,
+        onGround: true,
+        color: trackColor(activity ?? 'other'),
+        opacity: 1,
+        bearing: craftBearing,
+        pitch: pathPitch,
+        visual,
+        distance: pathDistance,
+      }
     }
     const exaggeration = map.getTerrain()?.exaggeration ?? 1
     const takeoff = groundAt(frame.start.lng, frame.start.lat)
     const raw = Math.max(takeoff + exaggeration * frame.height, groundAt(frame.lng, frame.lat) + GROUND_CLEARANCE_METERS)
     // Smoothed, so the marker doesn't bob as map tiles refine; never under the ground.
     const altitude = Math.max(altitudeSmooth.next(raw, dtSeconds), ground + GROUND_CLEARANCE_METERS)
-    return {lng: frame.lng, lat: frame.lat, altitude, ground, onGround: false, color: FLIGHT_PATH_COLOR, opacity: 1}
+    return {
+      lng: frame.lng,
+      lat: frame.lat,
+      altitude,
+      ground,
+      onGround: false,
+      color: FLIGHT_PATH_COLOR,
+      opacity: 1,
+      bearing: craftBearing,
+      pitch: 0,
+      visual: 'flight',
+      distance: pathDistance,
+    }
   }
 
   // The part of a route already covered, drawn as a bright line over it (a flight does this on its tube instead).
@@ -354,6 +413,11 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   let clampedOff = false
   let followRaf: number | null = null
   let followTs = 0
+  let followZoomOffset = 0
+  const ZOOM_OFFSET_MIN = -10
+  const ZOOM_OFFSET_MAX = 2
+  let pinchSpread = 0
+  let followZoomHandlers: (() => void) | null = null
   /** The camera is flying in to the start (or flying back): it isn't being steered frame by frame. */
   let introActive = false
   let introPending = false
@@ -395,13 +459,14 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   function targetPose(frame: ReplayFrame): CameraPose {
     const marker = lastMarker ?? computeMarker(frame, 1 / 60)
+    const view = followView(frame.kind, frame.speed)
     const pose: CameraPose = {
       lng: frame.lng,
       lat: frame.lat,
       elevation: frame.kind === 'flight' ? marker.altitude : marker.ground,
-      bearing: frame.course,
-      pitch: FOLLOW_PITCH,
-      zoom: FOLLOW_ZOOM[frame.kind],
+      bearing: cameraBearing,
+      pitch: view.pitch,
+      zoom: view.zoom + followZoomOffset,
     }
     // Aim a little higher where the ground rises behind the marker, so the camera's smoothing lifts it early.
     return {...pose, elevation: pose.elevation + cameraLift(pose)}
@@ -421,11 +486,16 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     followTs = now
     const target = targetPose(frame)
     const stepped = follower.step(dt, target)
+  if (frame.playing) {
+      stepped.lng = target.lng
+      stepped.lat = target.lat
+    }
     // Whatever the smoothing says, the camera is never allowed under the ground (a terrain tile that loads late
     // can leave the look-at point underground for a few frames); it just rises, and the smoothing carries on from there.
     const lift = cameraLift(stepped)
-    const pose = lift > 0 ? {...stepped, elevation: stepped.elevation + lift} : stepped
-    if (lift > 0) follower.pose = pose
+    let pose = lift > 0 ? {...stepped, elevation: stepped.elevation + lift} : stepped
+    if (frame.playing) pose = {...pose, lng: target.lng, lat: target.lat}
+    follower.pose = pose
     map.jumpTo({
       center: [pose.lng, pose.lat],
       elevation: pose.elevation,
@@ -445,6 +515,61 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (target && !follower.isSettled(target)) followRaf = requestAnimationFrame(followLoop)
   }
 
+  function nudgeFollowZoom(change: number) {
+    followZoomOffset = Math.min(ZOOM_OFFSET_MAX, Math.max(ZOOM_OFFSET_MIN, followZoomOffset + change))
+  }
+
+  function enableFollowZoomGestures() {
+    if (followZoomHandlers) return
+    map.scrollZoom.disable()
+    map.touchZoomRotate.disable()
+    const node = map.getContainer()
+    const onWheel = (event: WheelEvent) => {
+      if (!following || !replay.getState().following) return
+      event.preventDefault()
+      nudgeFollowZoom(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0025))
+    }
+    const touchSpread = (event: TouchEvent) =>
+      Math.hypot(
+        event.touches[0]!.clientX - event.touches[1]!.clientX,
+        event.touches[0]!.clientY - event.touches[1]!.clientY,
+      )
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 2 || !following || !replay.getState().following) {
+        pinchSpread = 0
+        return
+      }
+      const now = touchSpread(event)
+      if (pinchSpread > 0) nudgeFollowZoom(Math.log2(now / pinchSpread))
+      pinchSpread = now
+    }
+    const onTouchEnd = () => {
+      pinchSpread = 0
+    }
+    const onNavClick = (event: Event) => {
+      if (!following || !replay.getState().following) return
+      const target = event.target as HTMLElement | null
+      if (!target?.closest('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out')) return
+      event.preventDefault()
+      event.stopPropagation()
+      nudgeFollowZoom(target.closest('.maplibregl-ctrl-zoom-in') ? 0.7 : -0.7)
+    }
+    node.addEventListener('wheel', onWheel, {passive: false, capture: true})
+    node.addEventListener('touchmove', onTouchMove, {passive: true})
+    node.addEventListener('touchend', onTouchEnd)
+    node.addEventListener('click', onNavClick, true)
+    followZoomHandlers = () => {
+      node.removeEventListener('wheel', onWheel, true)
+      node.removeEventListener('touchmove', onTouchMove)
+      node.removeEventListener('touchend', onTouchEnd)
+      node.removeEventListener('click', onNavClick, true)
+      map.scrollZoom.enable()
+      map.touchZoomRotate.enable()
+      followZoomOffset = 0
+      followZoomHandlers = null
+    }
+  }
+
   function startFollow() {
     if (following) return
     following = true
@@ -454,6 +579,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       map.setCenterClampedToGround(false)
       clampedOff = true
     }
+    enableFollowZoomGestures()
     followTs = 0
     if (!replay.getState().playing) followRaf = requestAnimationFrame(followLoop)
   }
@@ -462,6 +588,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     following = false
     if (followRaf !== null) cancelAnimationFrame(followRaf)
     followRaf = null
+    followZoomHandlers?.()
     if (restoreClamp && clampedOff) {
       map.setCenterClampedToGround(true)
       clampedOff = false
@@ -626,6 +753,9 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       neon = easeToward(neon, 1, dt, 0.12)
       markerOpacity = easeToward(markerOpacity, 1, dt, 0.1)
     }
+    const track = replay.getTrack()
+    const view = followView(frame.kind, frame.speed)
+    refreshCourses(frame, track, view.zoom + followZoomOffset)
     lastMarker = computeMarker(frame, dt)
 
     if (!layer && !layerFailed) {
@@ -653,14 +783,19 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     returnToStart()
   })
 
-  // Any hand on the camera takes it over. These are real input events on the map (MapLibre's own gesture events
-  // don't all say where they came from, and wheel zoom doesn't), so touch, mouse, wheel and keys all count.
-  const container = map.getContainer()
-  const TAKEOVER_EVENTS = ['pointerdown', 'wheel', 'dblclick', 'keydown'] as const
-  const takeOver = () => {
+  const releaseCamera = (event: {originalEvent?: unknown}) => {
+    if (!event.originalEvent) return
     if (following || introActive) replay.releaseCamera()
   }
-  for (const type of TAKEOVER_EVENTS) container.addEventListener(type, takeOver, {capture: true, passive: true})
+  map.on('dragstart', releaseCamera)
+  map.on('rotatestart', releaseCamera)
+  map.on('pitchstart', releaseCamera)
+  const container = map.getContainer()
+  const onKeyTakeover = () => {
+    if (following || introActive) replay.releaseCamera()
+  }
+  container.addEventListener('keydown', onKeyTakeover, {capture: true, passive: true})
+  container.addEventListener('dblclick', onKeyTakeover, {capture: true, passive: true})
   const onTerrainIdle = () => {
     layer?.refreshTerrain()
   }
@@ -685,7 +820,11 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       unsubscribeFrames()
       unsubscribeState()
       unsubscribeEnded()
-      for (const type of TAKEOVER_EVENTS) container.removeEventListener(type, takeOver, {capture: true})
+      map.off('dragstart', releaseCamera)
+      map.off('rotatestart', releaseCamera)
+      map.off('pitchstart', releaseCamera)
+      container.removeEventListener('keydown', onKeyTakeover, true)
+      container.removeEventListener('dblclick', onKeyTakeover, true)
       map.off('moveend', onViewChange)
       map.off('idle', onTerrainIdle)
       if (layer && map.getLayer(layer.id)) map.removeLayer(layer.id)

@@ -7,10 +7,11 @@ import {
   Mesh,
   Scene,
   ShaderMaterial,
-  SphereGeometry,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import {craftScaleMultiplier, CRAFT_MODELS, type CraftVisual} from '@/lib/flyover/craft-models'
+import {CraftRenderer} from './craft-renderer'
 import {MercatorCoordinate} from 'maplibre-gl'
 import type {CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap} from 'maplibre-gl'
 import {absoluteAltitudes} from '@/lib/flyover/altitude'
@@ -39,6 +40,13 @@ export type MarkerState = {
   color: string
   /** 1 fully there, 0 gone (it fades away when a replay ends). */
   opacity: number
+  /** Degrees clockwise from north (craft nose / chevron). */
+  bearing: number
+  /** Nose up/down from slope, degrees. */
+  pitch: number
+  visual: CraftVisual
+  /** Meters along the path (wheel spin). */
+  distance: number
 }
 
 type Cell = {
@@ -58,8 +66,6 @@ type Built = {
 }
 
 const CELL_DEGREES = 0.5
-const MARKER_RADIUS_PX = 7.5
-
 // aAlong is how far along its path a vertex is (0 to 1). Where it is behind uProgress (the part the replay has
 // already flown) the tube glows a neon colour and swells a little; uNeon (0 to 1) fades that in and out.
 const TUBE_VERTEX = `
@@ -88,24 +94,6 @@ void main() {
   vec3 lit = uColor * light;
   vec3 glow = uNeonColor * (0.92 + 0.3 * light);
   gl_FragColor = vec4(mix(lit, glow, vTrail), 1.0);
-}`
-
-const MARKER_VERTEX = `
-uniform float uRadius;
-varying vec3 vNormal;
-void main() {
-  vNormal = normalize(position);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position * uRadius, 1.0);
-}`
-
-const MARKER_FRAGMENT = `
-uniform vec3 uColor;
-uniform float uOpacity;
-varying vec3 vNormal;
-void main() {
-  float light = 0.5 + 0.5 * dot(normalize(vNormal), normalize(vec3(0.35, -0.25, 0.9)));
-  vec3 base = mix(uColor, vec3(1.0), 0.45);
-  gl_FragColor = vec4(base * (0.6 + 0.4 * light), uOpacity);
 }`
 
 /** The bright colour of the part of a flight already flown. */
@@ -146,9 +134,7 @@ export class FlyoverLayer implements CustomLayerInterface {
   private readonly selectedMaterial: ShaderMaterial
 
   private marker: MarkerState | null = null
-  private markerScene: Scene | null = null
-  private markerMesh: Mesh | null = null
-  private markerMaterial: ShaderMaterial | null = null
+  private craft: CraftRenderer | null = null
   private markerOrigin = {x: 0, y: 0, s: 1}
 
   constructor(options: {tubeColor: string; tubePx?: number; selectedPx?: number}) {
@@ -182,7 +168,7 @@ export class FlyoverLayer implements CustomLayerInterface {
     this.renderer = new WebGLRenderer({canvas: map.getCanvas(), context: gl, antialias: true})
     this.renderer.autoClear = false
     this.rebuild()
-    this.buildMarker()
+    this.craft = new CraftRenderer(this.renderer)
   }
 
   onRemove() {
@@ -307,16 +293,26 @@ export class FlyoverLayer implements CustomLayerInterface {
       this.camera.projectionMatrix.copy(this.main).multiply(this.placed(cell.origin))
       renderer.render(cell.scene, this.camera)
     }
-    if (this.marker && this.markerScene && this.markerMesh && this.markerMaterial) {
+    if (this.marker && this.craft) {
       this.updateMarker(mpp)
-      this.camera.projectionMatrix.copy(this.main).multiply(this.placed(this.markerOrigin))
-      renderer.render(this.markerScene, this.camera)
+      const origin = this.markerOrigin
+      const scale = this.craftScale(mpp)
+      this.camera.projectionMatrix
+        .copy(this.main)
+        .multiply(this.placed(origin, scale))
+      renderer.render(this.craft.scene, this.camera)
     }
   }
 
-  /** Local meters -> mercator, for an origin. */
-  private placed(origin: {x: number; y: number; s: number}): Matrix4 {
-    return this.local.makeTranslation(origin.x, origin.y, 0).scale(new Vector3(origin.s, -origin.s, origin.s))
+  /** Local meters -> mercator, for an origin (craft scale applied on mercator axes like CarLayer). */
+  private placed(origin: {x: number; y: number; s: number}, craftScale = 1): Matrix4 {
+    const sc = origin.s * craftScale
+    return this.local.makeTranslation(origin.x, origin.y, 0).scale(new Vector3(sc, -sc, sc))
+  }
+
+  private craftScale(mpp: number): number {
+    if (!this.marker) return 1
+    return craftScaleMultiplier(mpp, CRAFT_MODELS[this.marker.visual])
   }
 
   private rebuild() {
@@ -395,38 +391,17 @@ export class FlyoverLayer implements CustomLayerInterface {
     this.cells.clear()
   }
 
-  private buildMarker() {
-    this.markerMaterial = new ShaderMaterial({
-      vertexShader: MARKER_VERTEX,
-      fragmentShader: MARKER_FRAGMENT,
-      uniforms: {uRadius: {value: 1}, uColor: {value: new Vector3(0.85, 0.47, 0.02)}, uOpacity: {value: 1}},
-      transparent: true,
-    })
-    this.markerMesh = new Mesh(new SphereGeometry(1, 18, 12), this.markerMaterial)
-    this.markerMesh.frustumCulled = false
-    this.markerScene = new Scene()
-    this.markerScene.add(this.markerMesh)
-  }
-
   private updateMarker(mpp: number) {
     const marker = this.marker!
-    const radius = MARKER_RADIUS_PX * mpp
     const origin = MercatorCoordinate.fromLngLat([marker.lng, marker.lat], 0)
     this.markerOrigin = {x: origin.x, y: origin.y, s: origin.meterInMercatorCoordinateUnits()}
-    const z = marker.onGround ? marker.altitude + radius : marker.altitude
-    this.markerMesh!.position.set(0, 0, z)
-    this.markerMaterial!.uniforms.uRadius!.value = radius
-    this.markerMaterial!.uniforms.uColor!.value = rgb(marker.color)
-    this.markerMaterial!.uniforms.uOpacity!.value = marker.opacity
+    const now = performance.now()
+    this.craft?.update(marker, mpp, now)
   }
 
   private disposeMarker() {
-    this.markerMesh?.geometry.dispose()
-    this.markerMaterial?.dispose()
-    this.markerScene?.clear()
-    this.markerScene = null
-    this.markerMesh = null
-    this.markerMaterial = null
+    this.craft?.dispose()
+    this.craft = null
   }
 }
 

@@ -18,6 +18,9 @@ import {
   sampleReplay,
   timeAtDistance,
 } from './replay-track'
+import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-windows'
+import {craftScaleMultiplier, CRAFT_MODELS, craftScreenPx, craftVisualForRouteActivity} from './craft-models'
+import {followView} from './follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
 
 const sample = (t: number, lng: number, lat: number, height = 0, heading = 0): FlightSeriesSample => ({
@@ -618,5 +621,62 @@ describe('ReplayController', () => {
     controller.hide()
     expect(controller.getState()).toMatchObject({visible: false, playing: false, hasTrack: true})
     expect(controller.getFrame()!.t).toBe(0)
+  })
+})
+
+describe('course windows', () => {
+  const track = routeReplayTrack(
+    [
+      [0, 0],
+      [0, 0.01],
+      [0.01, 0.01],
+    ],
+    'bike',
+  )!
+
+  it('craft window is shorter than the camera window at street scale', () => {
+    const mpp = 0.5
+    expect(craftCourseWindow(mpp)).toBeLessThan(cameraCourseWindow(mpp))
+    expect(craftCourseWindow(mpp)).toBeCloseTo(30, 0)
+  })
+
+  it('courseOver returns a bearing along the path', () => {
+    const meters = track.lengthMeters / 2
+    const course = courseOver(track, meters, 40)
+    expect(course).not.toBeNull()
+    expect(course!).toBeGreaterThan(0)
+    expect(course!).toBeLessThan(180)
+  })
+})
+
+describe('craft models', () => {
+  it('maps route activity to a visual', () => {
+    expect(craftVisualForRouteActivity('bike')).toBe('bike')
+    expect(craftVisualForRouteActivity('hike')).toBe('hike')
+    expect(CRAFT_MODELS.hike.url).toBeNull()
+    expect(CRAFT_MODELS.flight.url).toBe('/flyover/mini3.glb')
+  })
+
+  it('keeps craft readable on screen at follow zoom', () => {
+    const mpp = (78271.517 * Math.cos((45 * Math.PI) / 180)) / 2 ** 18.4
+    const px = craftScreenPx(mpp, CRAFT_MODELS.flight)
+    expect(px).toBeGreaterThan(48)
+    expect(px).toBeLessThan(80)
+    expect(craftScaleMultiplier(mpp, CRAFT_MODELS.flight)).toBeGreaterThan(1)
+  })
+})
+
+describe('followView', () => {
+  it('raises and flattens the camera on fast route replay', () => {
+    const slow = followView('route', 1)
+    const fast = followView('route', 64)
+    expect(fast.zoom).toBeLessThan(slow.zoom)
+    expect(fast.pitch).toBeLessThan(slow.pitch)
+  })
+
+  it('keeps flight follow settings across speeds', () => {
+    const a = followView('flight', 1)
+    const b = followView('flight', 16)
+    expect(a).toEqual(b)
   })
 })
