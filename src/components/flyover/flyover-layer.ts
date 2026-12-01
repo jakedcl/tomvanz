@@ -47,6 +47,8 @@ export type MarkerState = {
   visual: CraftVisual
   /** Meters along the path (wheel spin). */
   distance: number
+  /** Top-down follow (2D flyover): flat symbol, no nose pitch. */
+  topDown?: boolean
 }
 
 type Cell = {

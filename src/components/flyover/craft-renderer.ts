@@ -217,7 +217,6 @@ export class CraftRenderer {
   update(marker: MarkerState, mpp: number, nowMs: number) {
     const def = CRAFT_MODELS[marker.visual]
     const scale = craftScaleMultiplier(mpp, def)
-    const bearingRad = (marker.bearing * Math.PI) / 180
     const pitchRad = (marker.pitch * Math.PI) / 180
 
     this.flightWrap.visible = false
@@ -234,7 +233,7 @@ export class CraftRenderer {
     this.holder.rotation.z = craftHolderYawRad(marker.bearing, def.yawMode)
     if (!marker.onGround && marker.visual === 'flight') {
       this.holder.rotation.x = -pitchRad
-    } else if (marker.onGround && def.slopePitch) {
+    } else if (marker.onGround && def.slopePitch && !marker.topDown) {
       this.holder.rotation.x = -pitchRad
     }
 
@@ -248,7 +247,10 @@ export class CraftRenderer {
     this.airShadow.scale.set(airM, airM, 1)
 
     let drew = false
-    if (marker.visual === 'flight' && this.flight) {
+    if (marker.topDown && marker.visual === 'flight') {
+      this.showSimple(marker)
+      drew = true
+    } else if (marker.visual === 'flight' && this.flight) {
       this.flightWrap.visible = true
       this.airShadow.visible = true
       drew = true

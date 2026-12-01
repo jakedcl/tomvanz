@@ -22,6 +22,7 @@ import {nearestTrack, type TrackCandidate} from '@/lib/nearest-track'
 import {PhotoMapPopupCard} from './InfoCard'
 import {lineCoordinates, type MapData, SelectedItem} from '@/lib/sanity/types'
 import type {StyleSpecification} from 'maplibre-gl'
+import {applyThreeD, DEM_SOURCE_ID} from '@/lib/map-three-d'
 
 const ESRI_ATTRIBUTION =
   'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
@@ -95,49 +96,8 @@ function selectionPoint(data: MapData, selected: SelectedItem): [number, number]
   return lineCoordinates(track.route)[0] ?? null
 }
 
-const DEM_SOURCE_ID = 'terrain-dem'
-const TILT_PITCH = 62
-const TERRAIN_EXAGGERATION = 1.4
-
 /** A hand-made tilt past this many degrees counts as asking for 3D. */
 const GESTURE_TILT_DEGREES = 6
-
-/**
- * Turn 3D terrain on or off. The elevation source is only added the first time it's needed.
- * `tilt` eases the camera to the preset angle; it's skipped when the person is already
- * tilting the map themselves.
- */
-function applyThreeD(map: MapLibreMap, on: boolean, tilt = true) {
-  if (on) {
-    if (!map.getSource(DEM_SOURCE_ID)) {
-      map.addSource(DEM_SOURCE_ID, {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        encoding: 'terrarium',
-        tileSize: 256,
-        maxzoom: 15,
-        attribution: 'Terrain: Mapzen, Tilezen, USGS, NASA SRTM and others',
-      })
-    }
-    map.setMaxPitch(80)
-    map.setTerrain({source: DEM_SOURCE_ID, exaggeration: TERRAIN_EXAGGERATION})
-    map.setSky({
-      'sky-color': '#8fb8e8',
-      'horizon-color': '#dbe9f6',
-      'fog-color': '#e8eef4',
-      'sky-horizon-blend': 0.6,
-      'horizon-fog-blend': 0.7,
-      'fog-ground-blend': 0.2,
-    })
-    if (tilt) map.easeTo({pitch: TILT_PITCH, duration: 900})
-  } else {
-    map.easeTo({pitch: 0, bearing: 0, duration: 700})
-    map.once('moveend', () => {
-      map.setTerrain(null)
-      map.setMaxPitch(60)
-    })
-  }
-}
 
 /**
  * Pins whose thumbnails overlap the one that was tapped (including that pin). Only direct
@@ -448,6 +408,14 @@ export function MapCanvas({
         isThreeD: () => threeDRef.current,
         replay: replayRef.current,
         requestThreeD: (on) => onRequestThreeDRef.current(on),
+        syncBrowseMode: () => {
+          applyThreeD(map, threeDRef.current, {
+            tilt: true,
+            preserveBearing: false,
+            animatePitch: true,
+          })
+          flyoverRef.current?.sync()
+        },
         getBottomInset: () => panelHeightRef.current,
         fallbackMarker: fallbackMarker(),
       })
@@ -456,7 +424,7 @@ export function MapCanvas({
       if (selectedRef.current) {
         focusSelection(map, dataRef.current, selectedRef.current, 0, panelHeightRef.current)
       }
-      if (threeDRef.current) applyThreeD(map, true)
+      if (threeDRef.current) applyThreeD(map, true, {tilt: true})
       // Start with the credits collapsed to a small (i) button; they still open on tap.
       const attrib = node.querySelector('.maplibregl-ctrl-attrib')
       attrib?.classList.remove('maplibregl-compact-show')
@@ -500,9 +468,13 @@ export function MapCanvas({
     const map = mapRef.current
     if (!map || !readyRef.current) return
     // A replay flies the camera to its own angle, so the preset tilt would only fight it.
-    const tilt = !gestureEnabledRef.current && !replayRef.current.getState().playing
+    const replay = replayRef.current.getState()
+    const inFlyover = replay.hasTrack && replay.visible
+  const tilt = !gestureEnabledRef.current && !replay.playing && !inFlyover
     gestureEnabledRef.current = false
-    applyThreeD(map, threeD, tilt)
+    const preserveBearing = inFlyover && replay.following
+    const animatePitch = !(inFlyover && replay.following)
+    applyThreeD(map, threeD, {tilt, preserveBearing, animatePitch})
     flyoverRef.current?.sync()
   }, [threeD])
 

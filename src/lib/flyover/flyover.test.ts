@@ -33,7 +33,9 @@ import {
   advanceFlightRotorAngle,
   FLIGHT_ROTOR_RAD_PER_SEC,
 } from './craft-models'
+import {browsePoseAfterExit} from './exit-browse'
 import {followView} from './follow-view'
+import {johnFollowView} from '@/lib/john/follow-view'
 import {fallbackHeight, simplifyTrack3D, type Point3} from './track3d'
 
 const sample = (t: number, lng: number, lat: number, height = 0, heading = 0): FlightSeriesSample => ({
@@ -811,6 +813,23 @@ describe('craft models', () => {
   })
 })
 
+describe('browsePoseAfterExit', () => {
+  const pose = {lng: -74, lat: 40, elevation: 120, bearing: 45, pitch: 66, zoom: 16}
+
+  it('flattens to browse 2D when the toggle is off', () => {
+    const out = browsePoseAfterExit(pose, false)
+    expect(out.pitch).toBe(0)
+    expect(out.bearing).toBe(0)
+    expect(out.lng).toBe(pose.lng)
+  })
+
+  it('uses normal 3D browse tilt when the toggle is on', () => {
+    const out = browsePoseAfterExit(pose, true)
+    expect(out.pitch).toBe(62)
+    expect(out.bearing).toBe(45)
+  })
+})
+
 describe('followView', () => {
   it('raises and flattens the camera on fast route replay', () => {
     const slow = followView('route', 1)
@@ -828,5 +847,23 @@ describe('followView', () => {
     const a = followView('flight', 1)
     const b = followView('flight', 64)
     expect(a).toEqual(b)
+  })
+
+  it('uses top-down pitch in 2D flyover', () => {
+    expect(followView('flight', 1, false).pitch).toBe(0)
+    expect(followView('route', 64, false).pitch).toBe(0)
+    expect(followView('route', 64, false).zoom).toBeLessThan(followView('route', 1, false).zoom)
+  })
+})
+
+describe('johnFollowView', () => {
+  it('matches 3D presets when tilted', () => {
+    expect(johnFollowView(150, true).pitch).toBe(72)
+  })
+
+  it('flattens for 2D follow', () => {
+    const flat = johnFollowView(150, false)
+    expect(flat.pitch).toBe(0)
+    expect(flat.zoom).toBeLessThan(johnFollowView(150, true).zoom)
   })
 })

@@ -177,9 +177,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       onRouteScrub={(point) => {
         if (point) replay.seekFraction(point.fraction)
       }}
-      // The flyover needs the terrain on, so playing switches 3D on (no how-to hint: they're watching).
       onPlay={() => {
-        if (!threeD) startThreeDFromGesture()
         replay.play()
       }}
       onOpenPhoto={(id) => select({kind: 'pin', id})}
