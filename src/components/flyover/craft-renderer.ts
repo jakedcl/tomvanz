@@ -247,10 +247,8 @@ export class CraftRenderer {
     this.airShadow.scale.set(airM, airM, 1)
 
     let drew = false
-    if (marker.topDown && marker.visual === 'flight') {
-      this.showSimple(marker)
-      drew = true
-    } else if (marker.visual === 'flight' && this.flight) {
+    // A flight shows its drone in 2D too (seen from above); the plain arrow is only the fallback if the model fails.
+    if (marker.visual === 'flight' && this.flight) {
       this.flightWrap.visible = true
       this.airShadow.visible = true
       drew = true
