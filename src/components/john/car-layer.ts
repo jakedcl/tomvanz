@@ -1,7 +1,6 @@
 import {
   AmbientLight,
   Camera,
-  CircleGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -90,14 +89,6 @@ export class CarLayer implements CustomLayerInterface {
     sun.position.set(-40, -30, 80)
     this.scene.add(sun)
 
-    // A soft dark patch under it so it sits on the road.
-    const shadow = new Mesh(
-      new CircleGeometry(1, 40),
-      new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false}),
-    )
-    shadow.scale.set(1.15, 2.6, 1)
-    shadow.position.z = 0.04
-    this.car.add(shadow)
     this.scene.add(this.car)
 
     new GLTFLoader().load(this.modelUrl, (gltf) => {

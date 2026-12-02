@@ -770,7 +770,7 @@ export function JohnFlyover() {
   }
 
   return (
-    <main className="fixed inset-0 bg-black text-white">
+    <main className="john-flyover fixed inset-0 bg-black text-white">
       <div ref={nodeRef} style={{position: 'absolute', inset: 0}} />
       <ThreeDButton threeD={threeD} onChange={changeThreeD} />
       <header className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-3 md:left-4 md:top-4">
@@ -784,7 +784,7 @@ export function JohnFlyover() {
           The flyover needs WebGL and couldn’t start in this browser.
         </p>
       ) : null}
-      <div className="absolute right-[10px] top-[50px] z-10 flex flex-col overflow-hidden rounded-md bg-white shadow ring-1 ring-black/10">
+      <div className="absolute right-[12px] top-[115px] md:right-4 md:top-[119px] z-10 flex flex-col overflow-hidden rounded-md bg-white shadow ring-1 ring-black/10">
         {(['+', '−'] as const).map((sign) => (
           <button
             key={sign}
