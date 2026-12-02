@@ -136,6 +136,26 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
   transition: none !important;
 }
 
+/* On the road-trip flyover the 3D button sits at the top right, so the compass, zoom and credits stack below it. */
+.john-flyover .maplibregl-ctrl-top-right {
+  right: 12px !important;
+  top: 66px !important;
+}
+.john-flyover .maplibregl-ctrl-bottom-right {
+  right: 12px !important;
+  top: 173px !important;
+}
+@media (min-width: 768px) {
+  .john-flyover .maplibregl-ctrl-top-right {
+    right: 16px !important;
+    top: 70px !important;
+  }
+  .john-flyover .maplibregl-ctrl-bottom-right {
+    right: 16px !important;
+    top: 177px !important;
+  }
+}
+
 @media (min-width: 768px) {
   .maplibregl-ctrl-bottom-right {
     right: 16px !important;
