@@ -1,14 +1,23 @@
 import {NextResponse} from 'next/server'
 
 import {reverseGeocodePlace} from '@/lib/reverse-geocode'
-import {requireStudioUser} from '@/lib/studio-auth'
+import {consumeStudioRateLimit, requireStudioUser} from '@/lib/studio-auth'
 
 export const maxDuration = 30
 
 export async function POST(request: Request) {
   const auth = await requireStudioUser(request.headers.get('authorization'))
   if (!auth.ok) {
+    if (auth.status === 403) {
+      return NextResponse.json(
+        {error: 'Your account does not have permission to look up places in this project.'},
+        {status: 403},
+      )
+    }
     return NextResponse.json({error: 'Sign in to Studio to look up places.'}, {status: 401})
+  }
+  if (!consumeStudioRateLimit(auth.userId)) {
+    return NextResponse.json({error: 'Too many requests. Try again in a few minutes.'}, {status: 429})
   }
 
   let body: {lat?: number; lng?: number}

@@ -6,6 +6,7 @@ export const client = createClient({
   dataset,
   apiVersion,
   useCdn: false,
+  perspective: 'published',
   // Fail fast: pages guard Sanity reads themselves (see load.ts) and retry once.
   maxRetries: 1,
 })
