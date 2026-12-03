@@ -1,5 +1,6 @@
 import type {Metadata} from 'next'
 import type {ReactNode} from 'react'
+import {Analytics} from '@vercel/analytics/next'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 export default function RootLayout({children}: {children: ReactNode}) {
   return (
     <html lang="en" translate="no">
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <Analytics />
+      </body>
     </html>
   )
 }
