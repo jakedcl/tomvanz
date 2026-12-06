@@ -1,6 +1,5 @@
-import {projectId} from '@/lib/sanity/env'
+import {apiVersion, projectId} from '@/lib/sanity/env'
 
-const PROJECT_USERS_ME_API = '2021-06-07'
 const EDITING_ROLE_NAMES = new Set(['administrator', 'editor'])
 
 const RATE_LIMIT_MAX = 30
@@ -13,28 +12,39 @@ export type StudioAuthResult =
   | {ok: true; token: string; userId: string}
   | {ok: false; status: 401 | 403}
 
-type ProjectRole = {name: string}
-type ProjectUsersMe = {id: string; roles: ProjectRole[]}
+function contentLakeUsersMeUrl(): string {
+  return `https://${projectId}.api.sanity.io/v${apiVersion}/users/me`
+}
 
-function parseProjectUsersMe(body: unknown): ProjectUsersMe | null {
+/** Parses Sanity CurrentUser from GET …/users/me; supports roles[] or the deprecated role string. */
+function parseCurrentUser(body: unknown): {id: string; roleNames: string[]} | null {
   if (!body || typeof body !== 'object') return null
   const record = body as Record<string, unknown>
   const id = record.id
   if (typeof id !== 'string' || !id) return null
-  const rolesRaw = record.roles
-  if (!Array.isArray(rolesRaw)) return null
-  const roles: ProjectRole[] = []
-  for (const item of rolesRaw) {
-    if (!item || typeof item !== 'object') return null
-    const name = (item as Record<string, unknown>).name
-    if (typeof name !== 'string' || !name) return null
-    roles.push({name})
+
+  if (record.roles !== undefined) {
+    if (!Array.isArray(record.roles)) return null
+    const roleNames: string[] = []
+    for (const item of record.roles) {
+      if (!item || typeof item !== 'object') return null
+      const name = (item as Record<string, unknown>).name
+      if (typeof name !== 'string' || !name) return null
+      roleNames.push(name)
+    }
+    return {id, roleNames}
   }
-  return {id, roles}
+
+  const deprecatedRole = record.role
+  if (typeof deprecatedRole === 'string' && deprecatedRole) {
+    return {id, roleNames: [deprecatedRole]}
+  }
+
+  return null
 }
 
-function hasEditingRole(roles: ProjectRole[]): boolean {
-  return roles.some((role) => EDITING_ROLE_NAMES.has(role.name))
+function hasEditingRole(roleNames: string[]): boolean {
+  return roleNames.some((name) => EDITING_ROLE_NAMES.has(name))
 }
 
 /** Returns false when the user has exceeded the per-instance rate limit. */
@@ -66,15 +76,15 @@ export async function requireStudioUser(authorization: string | null): Promise<S
   if (!token) return {ok: false, status: 401}
 
   try {
-    const response = await fetch(`https://api.sanity.io/v${PROJECT_USERS_ME_API}/projects/${projectId}/users/me`, {
+    const response = await fetch(contentLakeUsersMeUrl(), {
       headers: {Authorization: `Bearer ${token}`},
       signal: AbortSignal.timeout(5000),
     })
     if (!response.ok) return {ok: false, status: 401}
 
-    const me = parseProjectUsersMe(await response.json())
+    const me = parseCurrentUser(await response.json())
     if (!me) return {ok: false, status: 401}
-    if (!hasEditingRole(me.roles)) return {ok: false, status: 403}
+    if (!hasEditingRole(me.roleNames)) return {ok: false, status: 403}
 
     return {ok: true, token, userId: me.id}
   } catch {
