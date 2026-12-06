@@ -7,14 +7,19 @@ import {useRouter} from 'sanity/router'
 import {
   ACTIVITIES,
   bulkUploadSkipNote,
+  collectBulkUploadFromDataTransfer,
   countsTowardBulkUpload,
   defaultIncludeOnMap,
+  expandBulkUploadZipsInList,
   flightFromUpload,
+  formatIgnoredBulkUploadSummary,
+  bulkUploadItemsFromFileList,
   guessActivity,
   isFlightLogFile,
   isShortFlightDuration,
   isGpxFile,
   isPhotoFile,
+  partitionBulkUploadItems,
   photoFromUpload,
   plausibleTime,
   readPhotoMetaFromFile,
@@ -22,6 +27,7 @@ import {
   SANITY_IMAGE_EXTRACT,
   runPool,
   type Activity,
+  type BulkUploadIngestItem,
   type PhotoMeta,
 } from '../../lib/bulk-upload'
 import {photoTitleFallback, routeTitleFallback, titleFromCoordinates} from '../../lib/auto-title'
@@ -253,9 +259,12 @@ export function BulkUploadView({
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [ignoredFilesTotal, setIgnoredFilesTotal] = useState(0)
+  const [folderPickerSupported, setFolderPickerSupported] = useState(false)
   const nextId = useRef(1)
   const filesById = useRef(new Map<number, File>())
   const picker = useRef<HTMLInputElement | null>(null)
+  const folderPicker = useRef<HTMLInputElement | null>(null)
   const previewsById = useRef(new Map<number, string>())
   // The latest rows, for the upload to read what was typed since the last render.
   const rowsRef = useRef<Row[]>([])
@@ -270,6 +279,10 @@ export function BulkUploadView({
       previews.clear()
       files.clear()
     }
+  }, [])
+
+  useEffect(() => {
+    setFolderPickerSupported('webkitdirectory' in document.createElement('input'))
   }, [])
 
   const patchRow = useCallback((id: number, patch: Partial<Row>) => {
@@ -413,13 +426,29 @@ export function BulkUploadView({
     [processOne],
   )
 
-  const addFiles = useCallback(
-    (list: FileList | File[]) => {
+  const ingestItems = useCallback(
+    (items: BulkUploadIngestItem[]) => {
+      const {supported, skippedIndividual, ignoredCount} = partitionBulkUploadItems(items)
+      if (ignoredCount > 0) {
+        setIgnoredFilesTotal((count) => count + ignoredCount)
+      }
+
       const added: Row[] = []
       const photos: {id: number; file: File}[] = []
       const routes: {id: number; file: File}[] = []
       const flights: {id: number; file: File}[] = []
-      for (const file of Array.from(list)) {
+      for (const item of skippedIndividual) {
+        const file = item.file
+        added.push({
+          id: nextId.current++,
+          name: file.name,
+          kind: 'photo',
+          status: 'skipped',
+          note: bulkUploadSkipNote(file),
+          title: '',
+        })
+      }
+      for (const {file} of supported) {
         const id = nextId.current++
         if (isGpxFile(file)) {
           filesById.current.set(id, file)
@@ -435,15 +464,6 @@ export function BulkUploadView({
           previewsById.current.set(id, preview)
           added.push({id, name: file.name, kind: 'photo', status: 'reading', preview, title: ''})
           photos.push({id, file})
-        } else {
-          added.push({
-            id,
-            name: file.name,
-            kind: 'photo',
-            status: 'skipped',
-            note: bulkUploadSkipNote(file),
-            title: '',
-          })
         }
       }
       setRows((current) => [...current, ...added])
@@ -529,6 +549,15 @@ export function BulkUploadView({
       }
     },
     [patchRow, forget, uploader],
+  )
+
+  const addFilesFromPicker = useCallback(
+    async (list: FileList | File[], fromContainer: boolean) => {
+      let items = bulkUploadItemsFromFileList(list, fromContainer)
+      items = await expandBulkUploadZipsInList(items)
+      ingestItems(items)
+    },
+    [ingestItems],
   )
 
   const counts = rows.reduce(
@@ -637,7 +666,7 @@ export function BulkUploadView({
                         2
                       </Text>
                       <Text size={1} muted>
-                        Drop the files here (not a zip).
+                        Drop the whole FlightRecords folder here, or a zip of it.
                       </Text>
                     </Flex>
                   </Stack>
@@ -672,7 +701,7 @@ export function BulkUploadView({
           onDrop={(event: React.DragEvent) => {
             event.preventDefault()
             setDragging(false)
-            if (event.dataTransfer.files.length > 0) addFiles(event.dataTransfer.files)
+            void collectBulkUploadFromDataTransfer(event.dataTransfer).then(ingestItems)
           }}
           onClick={() => picker.current?.click()}
         >
@@ -682,20 +711,54 @@ export function BulkUploadView({
             </Text>
             <Text size={1} muted>
               Tap or click to choose files
+              {folderPickerSupported ? ' · or choose a folder' : ''}
             </Text>
+            {folderPickerSupported ? (
+              <Button
+                text="Choose folder"
+                mode="ghost"
+                fontSize={1}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  folderPicker.current?.click()
+                }}
+              />
+            ) : null}
           </Stack>
           <input
             ref={picker}
             type="file"
-            accept="image/*,.gpx,application/gpx+xml,.txt,text/plain"
+            accept="image/*,.gpx,application/gpx+xml,.txt,text/plain,.zip,application/zip"
             multiple
             hidden
             onChange={(event) => {
-              if (event.target.files && event.target.files.length > 0) addFiles(event.target.files)
+              if (event.target.files && event.target.files.length > 0) {
+                void addFilesFromPicker(event.target.files, false)
+              }
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={folderPicker}
+            type="file"
+            accept="image/*,.gpx,application/gpx+xml,.txt,text/plain,.zip,application/zip"
+            multiple
+            hidden
+            {...({webkitdirectory: '', directory: ''} as React.InputHTMLAttributes<HTMLInputElement>)}
+            onChange={(event) => {
+              if (event.target.files && event.target.files.length > 0) {
+                void addFilesFromPicker(event.target.files, true)
+              }
               event.target.value = ''
             }}
           />
         </Card>
+
+        {formatIgnoredBulkUploadSummary(ignoredFilesTotal) ? (
+          <Text size={1} muted>
+            {formatIgnoredBulkUploadSummary(ignoredFilesTotal)}
+          </Text>
+        ) : null}
 
         {rows.length > 0 ? (
           <Stack gap={3}>
@@ -723,6 +786,7 @@ export function BulkUploadView({
                     onClick={() => {
                       forget(rows.map((row) => row.id))
                       setRows([])
+                      setIgnoredFilesTotal(0)
                     }}
                   />
                 ) : null}
