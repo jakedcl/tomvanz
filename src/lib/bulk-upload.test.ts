@@ -1,22 +1,29 @@
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 
+import {strToU8, zipSync} from 'fflate'
+
 import {
-  guessActivity,
+  bulkUploadBaseName,
   bulkUploadSkipNote,
-  flightFromUpload,
   countsTowardBulkUpload,
   defaultIncludeOnMap,
+  extractBulkUploadZip,
+  flightFromUpload,
+  formatIgnoredBulkUploadSummary,
+  guessActivity,
   isFlightLogFile,
   isGpxFile,
   isShortFlightDuration,
-  SHORT_FLIGHT_UPLOAD_MIN_SECONDS,
   isPhotoFile,
+  partitionBulkUploadItems,
   photoFromUpload,
   plausibleTime,
   readPhotoMeta,
   routeFromUpload,
   runPool,
+  shouldIgnoreBulkUploadPath,
+  SHORT_FLIGHT_UPLOAD_MIN_SECONDS,
   titleFromFileName,
 } from './bulk-upload'
 import {lineLengthMeters} from './simplify-route'
@@ -41,10 +48,62 @@ describe('readPhotoMeta', () => {
 })
 
 describe('bulkUploadSkipNote', () => {
-  it('explains non-DJI txt files, zip files, and other unsupported types', () => {
+  it('explains non-DJI txt files and other unsupported types', () => {
     expect(bulkUploadSkipNote({name: 'notes.txt', type: 'text/plain'})).toMatch(/isn't a DJI flight log/)
-    expect(bulkUploadSkipNote({name: 'FlightRecords.zip', type: 'application/zip'})).toMatch(/Unzip first/)
     expect(bulkUploadSkipNote({name: 'clip.mp4', type: 'video/mp4'})).toMatch(/Not a photo/)
+  })
+})
+
+describe('folder and zip ingest helpers', () => {
+  it('ignores DJI Fly junk paths from a Mac-zipped FlightRecords folder', () => {
+    expect(shouldIgnoreBulkUploadPath('FlightRecords/.DS_Store')).toBe(true)
+    expect(shouldIgnoreBulkUploadPath('__MACOSX/FlightRecords/._FlightRecord.txt')).toBe(true)
+    expect(shouldIgnoreBulkUploadPath('FlightRecords/MCDatFlightRecords/foo.DAT')).toBe(true)
+    expect(
+      shouldIgnoreBulkUploadPath(
+        'FlightRecords/si_cache/FlightRecord_2026-10-05_[17-08-32].txt_10003',
+      ),
+    ).toBe(true)
+    expect(shouldIgnoreBulkUploadPath('FlightRecords/FlightRecord_2026-10-05_[17-08-32].txt')).toBe(false)
+  })
+
+  it('extracts flight logs from a zip and counts junk via partition', async () => {
+    const logName = 'FlightRecord_2026-10-05_[17-08-32].txt'
+    const logBytes = strToU8('dji-log-fixture')
+    const zipBytes = zipSync({
+      [`FlightRecords/${logName}`]: logBytes,
+      'FlightRecords/.DS_Store': strToU8(''),
+      'FlightRecords/si_cache/cache_10003': strToU8(''),
+      '__MACOSX/._junk': strToU8(''),
+    })
+
+    const items = await extractBulkUploadZip(zipBytes)
+    expect(items.map((item) => item.relativePath)).toContain(`FlightRecords/${logName}`)
+
+    const {supported, ignoredCount, skippedIndividual} = partitionBulkUploadItems(items)
+    expect(skippedIndividual).toHaveLength(0)
+    expect(ignoredCount).toBeGreaterThanOrEqual(2)
+    expect(supported).toHaveLength(1)
+    expect(bulkUploadBaseName(supported[0]!.relativePath)).toBe(logName)
+  })
+
+  it('formats a quiet summary for ignored container files', () => {
+    expect(formatIgnoredBulkUploadSummary(0)).toBeUndefined()
+    expect(formatIgnoredBulkUploadSummary(1)).toBe('Ignored 1 other file from the folder.')
+    expect(formatIgnoredBulkUploadSummary(73)).toBe('Ignored 73 other files from the folder.')
+  })
+
+  it('still shows skip rows for individually picked unsupported files', () => {
+    const items = [
+      {
+        file: new File([], 'clip.mp4', {type: 'video/mp4'}),
+        relativePath: 'clip.mp4',
+        fromContainer: false,
+      },
+    ]
+    const {skippedIndividual, ignoredCount} = partitionBulkUploadItems(items)
+    expect(ignoredCount).toBe(0)
+    expect(skippedIndividual).toHaveLength(1)
   })
 })
 

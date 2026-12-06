@@ -73,13 +73,218 @@ export function isFlightLogFile(file: {name: string}): boolean {
 
 /** Plain-language reason when a dropped file is not a photo, GPX, or DJI flight log. */
 export function bulkUploadSkipNote(file: {name: string; type: string}): string {
-  if (/\.zip$/i.test(file.name)) {
-    return 'Unzip first and drop the individual files.'
-  }
   if (/\.txt$/i.test(file.name) && !isFlightLogFileName(file.name)) {
     return "This isn't a DJI flight log. Flight logs are named DJIFlightRecord_….txt, from Files > DJI Fly > FlightRecords."
   }
   return 'Not a photo, GPX route, or DJI flight log.'
+}
+
+// ---- Folder / zip ingest ----
+
+export type BulkUploadIngestItem = {
+  file: File
+  /** Normalized relative path within a folder or zip, or the file name when picked individually. */
+  relativePath: string
+  /** When true, unsupported paths are counted quietly instead of showing skip rows. */
+  fromContainer: boolean
+}
+
+export function normalizeBulkUploadPath(relativePath: string): string {
+  const cleaned = relativePath.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
+  return cleaned || 'file'
+}
+
+export function bulkUploadBaseName(relativePath: string): string {
+  const parts = normalizeBulkUploadPath(relativePath).split('/')
+  return parts[parts.length - 1] ?? relativePath
+}
+
+/** Zip archives by file name (MIME types vary). */
+export function isBulkUploadZipFile(file: {name: string}): boolean {
+  return /\.zip$/i.test(file.name)
+}
+
+/** Paths to drop when ingesting a DJI Fly FlightRecords folder or zip (not shown as skip rows). */
+export function shouldIgnoreBulkUploadPath(relativePath: string): boolean {
+  const normalized = normalizeBulkUploadPath(relativePath)
+  if (!normalized || normalized.endsWith('/')) return true
+
+  const segments = normalized.split('/')
+  const base = segments[segments.length - 1] ?? ''
+
+  if (segments.some((part) => part === '__MACOSX' || part === 'si_cache')) return true
+  if (base.startsWith('._') || base === '.DS_Store') return true
+  if (base.startsWith('.')) return true
+  if (/\.dat$/i.test(base)) return true
+  if (!/\.txt$/i.test(base) && /_\d+$/.test(base)) return true
+
+  return false
+}
+
+export function isBulkUploadSupportedFile(file: {name: string; type: string}): boolean {
+  return isPhotoFile(file) || isGpxFile(file) || isFlightLogFile(file)
+}
+
+export type PartitionBulkUploadResult = {
+  supported: BulkUploadIngestItem[]
+  skippedIndividual: BulkUploadIngestItem[]
+  ignoredCount: number
+}
+
+export function partitionBulkUploadItems(items: BulkUploadIngestItem[]): PartitionBulkUploadResult {
+  const supported: BulkUploadIngestItem[] = []
+  const skippedIndividual: BulkUploadIngestItem[] = []
+  let ignoredCount = 0
+
+  for (const item of items) {
+    const base = bulkUploadBaseName(item.relativePath)
+    const fileLike = {name: base, type: item.file.type}
+
+    if (shouldIgnoreBulkUploadPath(item.relativePath)) {
+      ignoredCount += 1
+      continue
+    }
+    if (isBulkUploadSupportedFile(fileLike)) {
+      supported.push(item)
+      continue
+    }
+    if (item.fromContainer) {
+      ignoredCount += 1
+    } else {
+      skippedIndividual.push(item)
+    }
+  }
+
+  return {supported, skippedIndividual, ignoredCount}
+}
+
+export function formatIgnoredBulkUploadSummary(count: number): string | undefined {
+  if (count <= 0) return undefined
+  const noun = count === 1 ? 'file' : 'files'
+  return `Ignored ${count} other ${noun} from the folder.`
+}
+
+function readDirectoryEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
+  return new Promise((resolve, reject) => {
+    reader.readEntries(resolve, reject)
+  })
+}
+
+async function readAllDirectoryEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
+  const all: FileSystemEntry[] = []
+  for (;;) {
+    const batch = await readDirectoryEntries(reader)
+    if (batch.length === 0) break
+    all.push(...batch)
+  }
+  return all
+}
+
+async function traverseFileSystemEntry(
+  entry: FileSystemEntry,
+  prefix: string,
+  fromContainer: boolean,
+  out: BulkUploadIngestItem[],
+): Promise<void> {
+  if (entry.isFile) {
+    const file = await new Promise<File>((resolve, reject) => {
+      ;(entry as FileSystemFileEntry).file(resolve, reject)
+    })
+    if (isBulkUploadZipFile(file)) {
+      const extracted = await extractBulkUploadZipFile(file)
+      out.push(...extracted)
+      return
+    }
+    const relativePath = normalizeBulkUploadPath(prefix ? `${prefix}/${file.name}` : file.name)
+    out.push({file, relativePath, fromContainer})
+    return
+  }
+
+  if (entry.isDirectory) {
+    const dir = entry as FileSystemDirectoryEntry
+    const reader = dir.createReader()
+    const children = await readAllDirectoryEntries(reader)
+    const nextPrefix = prefix ? `${prefix}/${dir.name}` : dir.name
+    for (const child of children) {
+      await traverseFileSystemEntry(child, nextPrefix, fromContainer, out)
+    }
+  }
+}
+
+/** Extracts supported files from a zip in the browser (fflate is loaded on demand). */
+export async function extractBulkUploadZip(bytes: Uint8Array): Promise<BulkUploadIngestItem[]> {
+  const {unzipSync} = await import('fflate')
+  const entries = unzipSync(bytes)
+  const out: BulkUploadIngestItem[] = []
+
+  for (const [rawPath, data] of Object.entries(entries)) {
+    const relativePath = normalizeBulkUploadPath(rawPath)
+    if (!relativePath || relativePath.endsWith('/')) continue
+
+    const base = bulkUploadBaseName(relativePath)
+    const file = new File([data], base, {type: ''})
+    out.push({file, relativePath, fromContainer: true})
+  }
+
+  return out
+}
+
+export async function extractBulkUploadZipFile(file: File): Promise<BulkUploadIngestItem[]> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  return extractBulkUploadZip(bytes)
+}
+
+export function bulkUploadItemsFromFileList(
+  fileList: FileList | File[],
+  fromContainer: boolean,
+): BulkUploadIngestItem[] {
+  return Array.from(fileList).map((file) => {
+    const fromWebkit = (file as File & {webkitRelativePath?: string}).webkitRelativePath
+    const relativePath = normalizeBulkUploadPath(
+      fromWebkit && fromWebkit.length > 0 ? fromWebkit : file.name,
+    )
+    return {file, relativePath, fromContainer}
+  })
+}
+
+/** Expands zip files in a plain file list; other files pass through. */
+export async function expandBulkUploadZipsInList(
+  items: BulkUploadIngestItem[],
+): Promise<BulkUploadIngestItem[]> {
+  const out: BulkUploadIngestItem[] = []
+  for (const item of items) {
+    if (isBulkUploadZipFile(item.file)) {
+      const extracted = await extractBulkUploadZipFile(item.file)
+      out.push(...extracted)
+    } else {
+      out.push(item)
+    }
+  }
+  return out
+}
+
+export async function collectBulkUploadFromDataTransfer(
+  dataTransfer: DataTransfer,
+): Promise<BulkUploadIngestItem[]> {
+  const items = dataTransfer.items
+  if (items && items.length > 0) {
+    const entries: FileSystemEntry[] = []
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i]?.webkitGetAsEntry?.()
+      if (entry) entries.push(entry)
+    }
+    if (entries.length > 0) {
+      const out: BulkUploadIngestItem[] = []
+      const fromContainer = entries.some((entry) => entry.isDirectory)
+      for (const entry of entries) {
+        await traverseFileSystemEntry(entry, '', fromContainer || entry.isDirectory, out)
+      }
+      return out
+    }
+  }
+
+  const fromList = bulkUploadItemsFromFileList(dataTransfer.files, false)
+  return expandBulkUploadZipsInList(fromList)
 }
 
 /** Flights shorter than this are excluded from bulk upload by default (Tom can opt back in). */

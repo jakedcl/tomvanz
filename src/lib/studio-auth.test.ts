@@ -1,9 +1,9 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {apiVersion, projectId} from '@/lib/sanity/env'
 import {consumeStudioRateLimit, requireStudioUser, resetStudioRateLimitForTests} from './studio-auth'
 
-const PROJECT_ID = 'lee2r8sa'
-const USERS_ME_URL = `https://api.sanity.io/v2021-06-07/projects/${PROJECT_ID}/users/me`
+const USERS_ME_URL = `https://${projectId}.api.sanity.io/v${apiVersion}/users/me`
 
 function mockUsersMe(status: number, body?: unknown) {
   vi.stubGlobal(
@@ -72,6 +72,15 @@ describe('requireStudioUser', () => {
     })
     const result = await requireStudioUser('Bearer admin-token')
     expect(result).toEqual({ok: true, token: 'admin-token', userId: 'pAdmin'})
+  })
+
+  it('accepts the deprecated role string when roles is missing', async () => {
+    mockUsersMe(200, {
+      id: 'pLegacy',
+      role: 'editor',
+    })
+    const result = await requireStudioUser('Bearer legacy-token')
+    expect(result).toEqual({ok: true, token: 'legacy-token', userId: 'pLegacy'})
   })
 
   it('fails closed on malformed response', async () => {

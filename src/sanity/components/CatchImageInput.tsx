@@ -9,6 +9,7 @@ import {SANITY_IMAGE_EXTRACT} from '../../lib/photo-exif'
 import {readPhotoMetaWithAltitude} from '../../lib/photo-exif'
 import {isDroneFileName} from '../../lib/drone'
 import {postReverseGeocodePlace} from '@/lib/reverse-geocode-client'
+import {getStudioBearerToken} from '@/lib/studio-token'
 
 type GpsStatus = 'idle' | 'found' | 'missing' | 'manual'
 
@@ -107,7 +108,7 @@ export function CatchImageInput(props: ObjectInputProps) {
     if (!currentTitle?.trim() && documentId) {
       const draftId = documentId.startsWith('drafts.') ? documentId : `drafts.${documentId}`
       const fallback = photoTitleFallback(file.name)
-      const token = client.config().token
+      const token = await getStudioBearerToken(client)
       let suggestedTitle = fallback
       if (gps?.latitude != null && gps?.longitude != null && token) {
         suggestedTitle = await titleFromCoordinates(
