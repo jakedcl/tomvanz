@@ -18,6 +18,9 @@ export default defineConfig({
   projectId,
   dataset,
   basePath: '/studio',
+  // /api/parse-flight and /api/reverse-geocode need Authorization: Bearer; Studio's default
+  // cookie/dual sessions do not put that token on client.config().
+  auth: {loginMethod: 'token'},
   announcements: {enabled: false},
   releases: {enabled: false},
   scheduledDrafts: {enabled: false},

@@ -5,6 +5,7 @@ import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {PatchEvent, set, unset, useClient, useFormValue, type ObjectInputProps} from 'sanity'
 import {patchTitleIfEmpty, routeTitleFallback, titleFromCoordinates} from '@/lib/auto-title'
 import {postReverseGeocodePlace} from '@/lib/reverse-geocode-client'
+import {getStudioBearerToken} from '@/lib/studio-token'
 import {plausibleTime} from '@/lib/bulk-upload'
 import {linkPhotosToRouteDocument} from '@/lib/link-route-photos'
 import {prepareRouteDisplayFields} from '@/lib/simplify-route'
@@ -53,7 +54,7 @@ export function GpxInput(props: ObjectInputProps) {
         let suggestedTitle: string | undefined
         if (!currentTitle?.trim()) {
           const start = gpx.coordinates[0]
-          const token = client.config().token
+          const token = await getStudioBearerToken(client)
           if (start && token) {
             const [lng, lat] = start
             suggestedTitle = await titleFromCoordinates(lat, lng, (la, ln) => postReverseGeocodePlace(la, ln, token), fallback)

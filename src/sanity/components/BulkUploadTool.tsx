@@ -34,6 +34,7 @@ import {photoTitleFallback, routeTitleFallback, titleFromCoordinates} from '../.
 import {autoLinkPhotoById, linkPhotosToFlightDocument} from '../../lib/link-flight-photos'
 import {linkPhotosToRouteDocument} from '../../lib/link-route-photos'
 import {postReverseGeocodePlace} from '../../lib/reverse-geocode-client'
+import {getStudioBearerToken} from '../../lib/studio-token'
 import {enrichParseFlightPlace, postParseFlight, type ParseFlightApiResponse} from '../../lib/parse-flight-api'
 import {lineLengthMeters} from '../../lib/simplify-route'
 import {readGpx} from '../lib/parseGpx'
@@ -220,13 +221,13 @@ export function BulkUploadTool() {
     linkPhotosToFlight: (flightId, startedAt, durationSeconds, options) =>
       linkPhotosToFlightDocument(client, flightId, startedAt, durationSeconds, options),
     parseFlightLog: async (file) => {
-      const token = client.config().token
+      const token = await getStudioBearerToken(client)
       if (!token) throw new Error('Sign in to Studio to parse flight logs.')
       const parsed = await postParseFlight(file, token)
       return enrichParseFlightPlace(parsed, (lat, lng) => postReverseGeocodePlace(lat, lng, token))
     },
     reverseGeocodePlace: async (lat, lng) => {
-      const token = client.config().token
+      const token = await getStudioBearerToken(client)
       if (!token) return undefined
       return postReverseGeocodePlace(lat, lng, token)
     },

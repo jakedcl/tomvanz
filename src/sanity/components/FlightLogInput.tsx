@@ -7,6 +7,7 @@ import {isShortFlightDuration} from '@/lib/bulk-upload'
 import {linkPhotosToFlightDocument} from '@/lib/link-flight-photos'
 import {enrichParseFlightPlace, flightStudioPatchFromParse, postParseFlight} from '@/lib/parse-flight-api'
 import {postReverseGeocodePlace} from '@/lib/reverse-geocode-client'
+import {getStudioBearerToken} from '@/lib/studio-token'
 
 type FileValue = {
   asset?: {_ref: string}
@@ -40,7 +41,7 @@ export function FlightLogInput(props: ObjectInputProps) {
     setLinkedNote(null)
     setBusy(true)
     try {
-      const token = client.config().token
+      const token = await getStudioBearerToken(client)
       if (!token) throw new Error('Sign in to Studio to parse flight logs.')
 
       let parsed = await postParseFlight(file, token)
