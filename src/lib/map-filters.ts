@@ -1,3 +1,4 @@
+import {formatMapDate} from './format-map-date'
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
 
 /*
@@ -190,10 +191,10 @@ export function activeFilterCount(state: MapFilterState) {
   )
 }
 
-function matchesQuery(query: string, ...fields: (string | undefined)[]) {
-  const q = query.trim().toLowerCase()
-  if (!q) return true
-  return q.split(/\s+/).every((word) => fields.some((field) => field?.toLowerCase().includes(word)))
+function matchesQuery(words: string[], date: string | undefined, ...fields: (string | undefined)[]) {
+  if (!words.length) return true
+  const text = [...fields, formatMapDate(date)].join(' ').toLowerCase()
+  return words.every((word) => text.includes(word))
 }
 
 /** With neither pill on, everything shows; with one on, only that sort does. */
@@ -229,23 +230,24 @@ function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc)
  */
 export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
   const state = normalizeMapFilters(input)
-  if (!filtersActive(state) && !state.query.trim()) return data
+  const words = state.query.toLowerCase().split(/[\s,]+/).filter(Boolean)
+  if (!filtersActive(state) && !words.length) return data
   const world = worldOf(state)
   return {
     ...data,
     pins: data.pins.filter(
       (pin) =>
         pinOk(state, world, pin) &&
-        matchesQuery(state.query, pin.title, pin.note, pin.isDrone ? 'drone' : undefined),
+        matchesQuery(words, pin.at, pin.title, pin.note, pin.isDrone ? 'aerial drone photos' : 'ground photos'),
     ),
     tracks: data.tracks.filter(
       (track) =>
-        trackOk(state, world, track) && matchesQuery(state.query, track.title, TRACK_LABELS[track.activity]),
+        trackOk(state, world, track) && matchesQuery(words, track.startedAt, track.title, TRACK_LABELS[track.activity], 'routes'),
     ),
     flights: data.flights.filter(
       (flight) =>
         flightOk(state, world, flight) &&
-        matchesQuery(state.query, flight.title, flight.place, flight.aircraft, 'flight', 'drone'),
+        matchesQuery(words, flight.startedAt, flight.title, flight.place, flight.aircraft, 'drone flights'),
     ),
   }
 }

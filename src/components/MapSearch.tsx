@@ -1,8 +1,9 @@
 'use client'
 
 import {useEffect, useRef, useState} from 'react'
+import {CloseIcon} from './CloseIcon'
 import {PhotoShape} from './shapes'
-import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
+import {urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {trackColor} from '@/lib/track-color'
@@ -28,16 +29,33 @@ type FilterProps = {
 
 /** The search box. (It never filters the map; it only finds things in the results list.) */
 export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
+  const input = useRef<HTMLInputElement>(null)
   return (
-    <input
-      type="search"
-      value={state.query}
-      onChange={(event) => onChange({...state, query: event.target.value})}
-      onFocus={onFocus}
-      placeholder="Search photos, routes, and flights"
-      aria-label="Search"
-      className="h-11 min-w-0 flex-1 rounded-full bg-black/[0.06] px-4 text-[15px] outline-none placeholder:text-black/40 focus:bg-black/[0.09]"
-    />
+    <div className="relative min-w-0 flex-1">
+      <input
+        ref={input}
+        type="search"
+        value={state.query}
+        onChange={(event) => onChange({...state, query: event.target.value})}
+        onFocus={onFocus}
+        placeholder="Search photos, routes, and flights"
+        aria-label="Search"
+        className="h-11 w-full rounded-full bg-black/[0.06] pl-4 pr-11 text-[16px] outline-none placeholder:text-black/50 focus-visible:ring-2 focus-visible:ring-black/40 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {state.query && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            onChange({...state, query: ''})
+            input.current?.focus()
+          }}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-full text-black/60 hover:text-black"
+        >
+          <CloseIcon />
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -47,18 +65,15 @@ export function FilterPills({state, onChange, filterGroups}: FilterProps & {filt
   return (
     <div className="space-y-2 px-4 pb-3">
       <PillRow state={state} options={filterGroups} onChange={onChange} />
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span />
-        {count > 0 || state.query.trim() ? (
-          <button
-            type="button"
-            onClick={() => onChange(emptyMapFilters)}
-            className="text-[12px] font-semibold text-black/60 underline underline-offset-2"
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={() => onChange({...emptyMapFilters, query: state.query})}
+          className="text-[12px] font-semibold text-black/60 underline underline-offset-2"
+        >
+          Clear filters
+        </button>
+      )}
     </div>
   )
 }
@@ -87,7 +102,7 @@ export function ResultsList({
   }, [activeKey])
   return (
     <>
-      <p className="px-4 pb-1.5 text-[12px] text-black/45">
+      <p role="status" className="px-4 pb-1.5 text-[12px] text-black/45">
         {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
       </p>
       <div
@@ -137,7 +152,8 @@ function ResultThumb({item}: {item: ResultItem}) {
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={urlFor(item.photo).width(112).height(112).fit('crop').url()}
-        alt={sanityImageAlt(item.photo, item.title)}
+        loading="lazy"
+        alt=""
         className="h-11 w-11 shrink-0 rounded-lg object-cover"
       />
     )
