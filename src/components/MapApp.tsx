@@ -122,8 +122,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
 
   // Moving the map by hand lowers the sheet so the map is clear.
   const lowerSheet = useCallback(() => setSnap('peek'), [])
-  // Tapping into the search box raises a lowered sheet so the results are in view.
-  const raiseSheetForSearch = useCallback(() => setSnap((current) => (current === 'peek' ? 'half' : current)), [])
+  // Search always opens the full result list, including from a detail or a map stack.
+  const openSearch = useCallback(() => {
+    select(null)
+    setSnap((current) => (current === 'peek' ? 'half' : current))
+  }, [select])
 
   // Keep the address bar pointing at whatever is open, so the link can be shared.
   useEffect(() => {
@@ -235,7 +238,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       data-detail-open={card ? 'true' : 'false'}
     >
       {isDesktop ? (
-        <MapSidebar header={card ? null : <SearchBar state={mapFilters} onChange={setMapFilters} />}>
+        <MapSidebar header={<SearchBar state={mapFilters} onChange={setMapFilters} onFocus={openSearch} />}>
           {details ?? listBody}
         </MapSidebar>
       ) : null}
@@ -320,7 +323,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           snap={snap}
           onSnapChange={setSnap}
           onHeightChange={onPanelHeight}
-          header={<SearchBar state={mapFilters} onChange={setMapFilters} onFocus={raiseSheetForSearch} />}
+          header={<SearchBar state={mapFilters} onChange={setMapFilters} onFocus={openSearch} />}
         >
           {details ?? listBody}
         </MapSheet>

@@ -98,6 +98,15 @@ describe('search and no filter', () => {
     expect(byNote.tracks).toEqual([])
   })
 
+  it('finds results by kind and the date shown in the list', () => {
+    const search = (query: string) => applyMapFilters(data, {...emptyMapFilters, query})
+    expect(ids(search('aerial photos Colden').pins)).toEqual(['b'])
+    expect(ids(search('ground photos Jul 4, 2025').pins)).toEqual(['a'])
+    expect(ids(search('routes 2025').tracks)).toEqual(['t'])
+    expect(ids(applyMapFilters(rich, {...emptyMapFilters, query: 'flights mini'}).flights)).toEqual(['f-mini'])
+    expect(search('aerial Marcy').pins).toEqual([])
+  })
+
   it('also searches the word drone for drone photos', () => {
     const drone = applyMapFilters(data, {...emptyMapFilters, query: 'drone'})
     expect(drone.pins.map((p) => p._id)).toEqual(['b'])
