@@ -366,8 +366,10 @@ export function MapCanvas({
     mapRef.current = map
     map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
     map.on('error', (event) => {
-      // A missing elevation tile just leaves the terrain flat; it shouldn't take down the map.
-      if ((event as {sourceId?: string}).sourceId === DEM_SOURCE_ID) return
+      // A tile that fails to download (imagery or elevation) is usually a passing hiccup at the
+      // tile server. MapLibre just leaves a gap and retries, so it must not take down the map.
+      const {sourceId, tile} = event as {sourceId?: string; tile?: unknown}
+      if (sourceId === DEM_SOURCE_ID || sourceId || tile) return
       onMapErrorRef.current()
     })
     map.on('click', (event) => {
