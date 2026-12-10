@@ -572,11 +572,12 @@ export function BulkUploadView({
     {} as Partial<Record<Status, number>>,
   )
   const ready = rows.filter((row) => row.status === 'ready')
-  const complete = ready.filter((row) => !missingDetails(row) && countsTowardBulkUpload(row.includeInUpload))
+  const included = ready.filter((row) => countsTowardBulkUpload(row.includeInUpload))
+  const complete = included.filter((row) => !missingDetails(row))
   const excludedShort = ready.filter(
     (row) => row.kind === 'flight' && isShortFlightDuration(row.flightParse?.durationSeconds) && !countsTowardBulkUpload(row.includeInUpload),
   ).length
-  const incomplete = ready.length - complete.length
+  const incomplete = included.length - complete.length
   const reading = rows.some((row) => row.status === 'reading')
   const failed = rows.filter((row) => row.status === 'error').map((row) => row.id)
   const sent = rows.filter((row) => ['done', 'no-location', 'no-gps', 'duplicate', 'error'].includes(row.status)).length
