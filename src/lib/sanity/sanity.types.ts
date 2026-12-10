@@ -336,10 +336,68 @@ export type MapQueryResult = {
   }>;
 };
 
+// Source: src/sanity/lib/mapHubQueries.ts
+// Variable: mapHubQuery
+// Query: {  "recent": *[_type in ["photo", "track", "flight"]] | order(_createdAt desc, _id asc)[0...6] {    _id,    _type,    _createdAt,    "isDraft": _originalId in path("drafts.**"),    "title": coalesce(title, select(_type == "photo" => image.asset->originalFilename)),    "image": select(_type == "photo" => image.asset->url, _type == "track" => photo.asset->url)  },  "missingLocation": count(*[_type == "photo" && defined(image.asset) &&    (!defined(location.lat) || !defined(location.lng))]),  "reviewMatches": count(*[_type == "photo" && defined(linkReview) && linkReview != "" && !defined(flight._ref)])}
+export type MapHubQueryResult = {
+  recent: Array<
+    | {
+        _id: string;
+        _type: "flight";
+        _createdAt: string;
+        isDraft: boolean;
+        title: string | null;
+        image: null;
+      }
+    | {
+        _id: string;
+        _type: "photo";
+        _createdAt: string;
+        isDraft: boolean;
+        title: string | null;
+        image: string | null;
+      }
+    | {
+        _id: string;
+        _type: "track";
+        _createdAt: string;
+        isDraft: boolean;
+        title: string | null;
+        image: string | null;
+      }
+  >;
+  missingLocation: number;
+  reviewMatches: number;
+};
+
+// Source: src/sanity/lib/mapHubQueries.ts
+// Variable: mapHubPublishedQuery
+// Query: *[_id in $ids] {  _id,  "onMap": select(    _type == "photo" => defined(location.lat) && defined(location.lng) && defined(image.asset),    _type == "track" => defined(route.coordinates),    _type == "flight" => defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true),    false  )}
+export type MapHubPublishedQueryResult = Array<
+  | {
+      _id: string;
+      onMap: false;
+    }
+  | {
+      _id: string;
+      onMap: boolean | false | true;
+    }
+  | {
+      _id: string;
+      onMap: false | true;
+    }
+  | {
+      _id: string;
+      onMap: false | true;
+    }
+>;
+
 // Query TypeMap
 declare global {
   interface SanityQueries {
     '{\n  "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),\n  "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {\n    _id,\n    title,\n    activity,\n    startedAt,\n    distanceMeters,\n    "route": {\n      "type": "LineString",\n      "coordinates": coalesce(displayCoordinates, route.coordinates)\n    },\n    photo\n  },\n  "flights": *[_type == "flight" && defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true)] | order(startedAt desc) {\n    _id,\n    title,\n    startedAt,\n    place,\n    durationSeconds,\n    distanceMeters,\n    maxHeightMeters,\n    aircraft,\n    "path": {\n      "type": "LineString",\n      "coordinates": displayCoordinates\n    }\n  },\n  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {\n    _id,\n    legacyId,\n    "title": coalesce(title, ""),\n    note,\n    location,\n    "photo": image,\n    "flightId": flight._ref,\n    "routeId": route._ref,\n    "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)\n  }\n}': MapQueryResult;
+    '{\n  "recent": *[_type in ["photo", "track", "flight"]] | order(_createdAt desc, _id asc)[0...6] {\n    _id,\n    _type,\n    _createdAt,\n    "isDraft": _originalId in path("drafts.**"),\n    "title": coalesce(title, select(_type == "photo" => image.asset->originalFilename)),\n    "image": select(_type == "photo" => image.asset->url, _type == "track" => photo.asset->url)\n  },\n  "missingLocation": count(*[_type == "photo" && defined(image.asset) &&\n    (!defined(location.lat) || !defined(location.lng))]),\n  "reviewMatches": count(*[_type == "photo" && defined(linkReview) && linkReview != "" && !defined(flight._ref)])\n}': MapHubQueryResult;
+    '*[_id in $ids] {\n  _id,\n  "onMap": select(\n    _type == "photo" => defined(location.lat) && defined(location.lng) && defined(image.asset),\n    _type == "track" => defined(route.coordinates),\n    _type == "flight" => defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true),\n    false\n  )\n}': MapHubPublishedQueryResult;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

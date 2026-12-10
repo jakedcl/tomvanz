@@ -1,7 +1,8 @@
 'use client'
 
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {Badge, Box, Button, Card, Checkbox, Flex, Spinner, Stack, Text, TextInput} from '@sanity/ui'
+import {LaunchIcon} from '@sanity/icons/Launch'
+import {Badge, Box, Button, Card, Checkbox, Flex, Heading, Spinner, Stack, Text, TextInput} from '@sanity/ui'
 import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 import {
@@ -38,6 +39,7 @@ import {getStudioBearerToken} from '../../lib/studio-token'
 import {enrichParseFlightPlace, postParseFlight, type ParseFlightApiResponse} from '../../lib/parse-flight-api'
 import {lineLengthMeters} from '../../lib/simplify-route'
 import {readGpx} from '../lib/parseGpx'
+import {mapItemHref, type MapContentType} from '../lib/mapContent'
 
 /** The little the uploader needs from the Studio's connection to Sanity. */
 export type UploaderClient = {
@@ -194,7 +196,7 @@ const RouteIcon = () => (
 )
 
 /** The Studio tool: hands the screen the Studio's own Sanity connection. */
-export function BulkUploadTool() {
+export function BulkUploadTool({onUploadsFinished}: {onUploadsFinished?: () => void}) {
   const client = useClient({apiVersion: '2026-01-01'})
   const router = useRouter()
   const uploader: UploaderClient = {
@@ -238,6 +240,7 @@ export function BulkUploadTool() {
   return (
     <BulkUploadView
       uploader={uploader}
+      onUploadsFinished={onUploadsFinished}
       openDocument={(id, type) => router.navigateIntent('edit', {id, type})}
     />
   )
@@ -253,9 +256,11 @@ export function BulkUploadTool() {
 export function BulkUploadView({
   uploader,
   openDocument,
+  onUploadsFinished,
 }: {
   uploader: UploaderClient
-  openDocument: (docId: string, type: 'photo' | 'track' | 'flight') => void
+  openDocument: (docId: string, type: MapContentType) => void
+  onUploadsFinished?: () => void
 }) {
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
@@ -313,7 +318,7 @@ export function BulkUploadView({
           const asset = await uploader.uploadFile(file)
           const existing = await uploader.findFlightByAsset(asset._id)
           if (existing) {
-            patchRow(id, {status: 'duplicate', docId: existing, note: 'Already on the map.'})
+            patchRow(id, {status: 'duplicate', docId: existing, note: 'Already uploaded.'})
             return
           }
           const doc = await uploader.createFlight(
@@ -365,7 +370,7 @@ export function BulkUploadView({
           // The same GPX uploaded twice gives back the same file: don't make a second route for it.
           const existing = await uploader.findRouteByAsset(asset._id)
           if (existing) {
-            patchRow(id, {status: 'duplicate', docId: existing, note: 'Already on the map.'})
+            patchRow(id, {status: 'duplicate', docId: existing, note: 'Already uploaded.'})
             return
           }
           const doc = await uploader.createRoute(
@@ -395,13 +400,13 @@ export function BulkUploadView({
         // Uploading the same photo twice gives back the same asset: don't make a second photo for it.
         const existing = await uploader.findByAsset(asset._id)
         if (existing) {
-          patchRow(id, {status: 'duplicate', docId: existing, note: 'Already on the map.'})
+          patchRow(id, {status: 'duplicate', docId: existing, note: 'Already uploaded.'})
           return
         }
 
         const doc = await uploader.createPhoto(photoFromUpload(asset._id, meta, row.title, file.name))
         await uploader.autoLinkPhoto(doc._id)
-        if (meta.lat == null) {
+        if (meta.lat == null || meta.lng == null) {
           patchRow(id, {
             status: 'no-location',
             docId: doc._id,
@@ -423,8 +428,9 @@ export function BulkUploadView({
       setRows((current) => current.map((row) => (ids.includes(row.id) ? {...row, status: 'waiting', note: undefined} : row)))
       await runPool(ids, CONCURRENCY, processOne)
       setRunning(false)
+      onUploadsFinished?.()
     },
-    [processOne],
+    [processOne, onUploadsFinished],
   )
 
   const ingestItems = useCallback(
@@ -489,7 +495,7 @@ export function BulkUploadView({
         try {
           const duplicate = await uploader.findFlightBySourceFilename(file.name)
           if (duplicate) {
-            patchRow(id, {status: 'duplicate', docId: duplicate, note: 'A flight with this file name is already on the map.'})
+            patchRow(id, {status: 'duplicate', docId: duplicate, note: 'A flight with this file name was already uploaded.'})
             forget([id])
             return
           }
@@ -578,122 +584,22 @@ export function BulkUploadView({
   const photoCount = complete.filter((row) => row.kind === 'photo').length
   const routeCount = complete.filter((row) => row.kind === 'route').length
   const flightCount = complete.filter((row) => row.kind === 'flight').length
-  const uploadLabel =
-    complete.length === 0
-      ? 'Upload'
-      : `Upload ${[
-          photoCount ? plural(photoCount, 'photo') : '',
-          routeCount ? plural(routeCount, 'route') : '',
-          flightCount ? plural(flightCount, 'flight') : '',
-        ]
-          .filter(Boolean)
-          .join(' and ')}`
+  const uploadSummary = [
+    photoCount ? plural(photoCount, 'photo') : '',
+    routeCount ? plural(routeCount, 'route') : '',
+    flightCount ? plural(flightCount, 'flight') : '',
+  ].filter(Boolean).join(', ')
 
   return (
-    <Box padding={4} style={{maxWidth: 760, margin: '0 auto'}}>
-      <Stack gap={4}>
-        <Stack gap={2}>
-          <Text size={3} weight="bold">
-            Bulk upload
-          </Text>
-        </Stack>
-
-        <Card border radius={2} padding={4}>
-          <Stack gap={4}>
-            <Text size={1} weight="semibold">
-              What to upload
-            </Text>
-            <Stack gap={4}>
-              <Stack gap={2}>
-                <Text size={1} weight="medium">
-                  Photos
-                </Text>
-                <Text size={1} muted>
-                  Drone and phone photos. They link to their flight automatically.
-                </Text>
-              </Stack>
-              <Stack gap={2}>
-                <Text size={1} weight="medium">
-                  Flight logs
-                </Text>
-                <Text size={1} muted>
-                  DJI Fly files like DJIFlightRecord_2026-05-14_[10-32-07].txt.
-                </Text>
-                <Stack gap={4}>
-                  <Stack gap={2}>
-                    <Text size={1} weight="bold">
-                      On your phone:
-                    </Text>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        1
-                      </Text>
-                      <Text size={1} muted>
-                        Tap the box below.
-                      </Text>
-                    </Flex>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        2
-                      </Text>
-                      <Text size={1} muted>
-                        Browse {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords (not Logs).
-                      </Text>
-                    </Flex>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        3
-                      </Text>
-                      <Text size={1} muted>
-                        Tap Select, pick the flights, tap Open.
-                      </Text>
-                    </Flex>
-                  </Stack>
-                  <Stack gap={2}>
-                    <Text size={1} weight="bold">
-                      On a computer:
-                    </Text>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        1
-                      </Text>
-                      <Text size={1} muted>
-                        On your iPhone, copy the files from Files {'>'} On My iPhone {'>'} DJI Fly {'>'} FlightRecords
-                        to your computer (AirDrop or email).
-                      </Text>
-                    </Flex>
-                    <Flex align="flex-start" gap={2}>
-                      <Text size={1} weight="bold" style={{width: '1.25rem', flexShrink: 0}}>
-                        2
-                      </Text>
-                      <Text size={1} muted>
-                        Drop the whole FlightRecords folder here, or a zip of it.
-                      </Text>
-                    </Flex>
-                  </Stack>
-                  <Text size={1} muted>
-                    Flights under 1 minute start unchecked. Other .txt files are ignored.
-                  </Text>
-                </Stack>
-              </Stack>
-              <Stack gap={2}>
-                <Text size={1} weight="medium">
-                  Routes
-                </Text>
-                <Text size={1} muted>
-                  GPX files for bike rides and hikes. Each needs a title and bike, hike, or other.
-                </Text>
-              </Stack>
-            </Stack>
-          </Stack>
-        </Card>
-
+    <section aria-labelledby="add-to-map">
+      <Stack gap={3}>
+        <Heading as="h2" id="add-to-map" size={1}>Add to the map</Heading>
         <Card
           padding={5}
           radius={3}
           tone={dragging ? 'primary' : 'default'}
           border
-          style={{borderStyle: 'dashed', textAlign: 'center', cursor: 'pointer'}}
+          style={{borderStyle: 'dashed', textAlign: 'center'}}
           onDragOver={(event: React.DragEvent) => {
             event.preventDefault()
             setDragging(true)
@@ -704,27 +610,17 @@ export function BulkUploadView({
             setDragging(false)
             void collectBulkUploadFromDataTransfer(event.dataTransfer).then(ingestItems)
           }}
-          onClick={() => picker.current?.click()}
         >
           <Stack gap={3}>
             <Text size={2} weight="medium">
               Drop photos, GPX routes, and DJI flight logs here
             </Text>
-            <Text size={1} muted>
-              Tap or click to choose files
-              {folderPickerSupported ? ' · or choose a folder' : ''}
-            </Text>
-            {folderPickerSupported ? (
-              <Button
-                text="Choose folder"
-                mode="ghost"
-                fontSize={1}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  folderPicker.current?.click()
-                }}
-              />
-            ) : null}
+            <Flex justify="center" gap={2} wrap="wrap">
+              <Button text="Choose files" tone="primary" onClick={() => picker.current?.click()} />
+              {folderPickerSupported ? (
+                <Button text="Choose folder" mode="ghost" onClick={() => folderPicker.current?.click()} />
+              ) : null}
+            </Flex>
           </Stack>
           <input
             ref={picker}
@@ -755,6 +651,17 @@ export function BulkUploadView({
           />
         </Card>
 
+        <details>
+          <summary style={{cursor: 'pointer'}}>Where do I find DJI flight logs?</summary>
+          <Box paddingY={3}>
+            <Text size={1} muted>
+              In Files on your iPhone, go to On My iPhone → DJI Fly → FlightRecords.
+              Choose the logs directly on your phone, or AirDrop them to your computer and drop the folder or ZIP here.
+              Flights under a minute start unchecked.
+            </Text>
+          </Box>
+        </details>
+
         {formatIgnoredBulkUploadSummary(ignoredFilesTotal) ? (
           <Text size={1} muted>
             {formatIgnoredBulkUploadSummary(ignoredFilesTotal)}
@@ -763,11 +670,14 @@ export function BulkUploadView({
 
         {rows.length > 0 ? (
           <Stack gap={3}>
+            <Text size={1} muted>
+              Upload publishes the selected items. Photos missing GPS need a pin before they appear on the map.
+            </Text>
             <Flex align="center" justify="space-between" gap={3} wrap="wrap">
               <Flex align="center" gap={2} style={{minWidth: 0, flex: '1 1 12rem'}}>
                 {running || reading ? <Spinner muted /> : null}
                 <Text size={1} muted>
-                  {running ? `${sent} of ${sent + inFlight} uploaded` : `${complete.length} ready to upload`}
+                  {running ? `${sent} of ${sent + inFlight} uploaded` : `Ready to upload: ${uploadSummary || '0 files'}`}
                   {!running && excludedShort ? ` · ${excludedShort} short flight${excludedShort === 1 ? '' : 's'} excluded` : ''}
                   {!running && incomplete ? ` · ${incomplete} need details` : ''}
                   {counts['no-location'] ? ` · ${counts['no-location']} need a location` : ''}
@@ -792,7 +702,7 @@ export function BulkUploadView({
                   />
                 ) : null}
                 <Button
-                  text={uploadLabel}
+                  text="Upload to map"
                   tone="positive"
                   fontSize={1}
                   disabled={running || reading || incomplete > 0 || complete.length === 0}
@@ -804,6 +714,8 @@ export function BulkUploadView({
             <Card border radius={2} overflow="hidden">
               <Stack>
                 {rows.map((row, index) => {
+                  const type = row.kind === 'route' ? 'track' : row.kind
+                  const docId = row.docId
                   const missing = missingDetails(row)
                   const badge: Status | 'needs-details' = row.status === 'ready' && missing ? 'needs-details' : row.status
                   return (
@@ -902,19 +814,27 @@ export function BulkUploadView({
                               }}
                             />
                           ) : null}
-                          {row.docId &&
-                          (row.status === 'no-location' || row.status === 'no-gps' || row.status === 'duplicate') ? (
+                          {docId ? (
                             <Button
-                              text="Open"
+                              text={row.status === 'no-location' ? 'Place on map' : 'Edit'}
                               mode="ghost"
                               fontSize={1}
                               padding={2}
-                              onClick={() =>
-                                openDocument(
-                                  row.docId!,
-                                  row.kind === 'route' ? 'track' : row.kind === 'flight' ? 'flight' : 'photo',
-                                )
-                              }
+                              disabled={running}
+                              onClick={() => openDocument(docId, type)}
+                            />
+                          ) : null}
+                          {docId && row.status === 'done' ? (
+                            <Button
+                              as="a"
+                              href={mapItemHref(type, docId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              text="View on map"
+                              iconRight={LaunchIcon}
+                              mode="bleed"
+                              fontSize={1}
+                              padding={2}
                             />
                           ) : null}
                           {row.kind === 'flight' &&
@@ -937,6 +857,6 @@ export function BulkUploadView({
           </Stack>
         ) : null}
       </Stack>
-    </Box>
+    </section>
   )
 }

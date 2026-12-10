@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: '/studio/bulk-upload', destination: '/studio/hub', permanent: false },
+      { source: '/admin/bulk-upload', destination: '/studio/hub', permanent: false },
       { source: '/admin', destination: '/studio', permanent: false },
       { source: '/admin/:path*', destination: '/studio/:path*', permanent: false },
     ]
