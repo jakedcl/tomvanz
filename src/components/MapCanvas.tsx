@@ -14,7 +14,7 @@ import {
   type BunchMember,
 } from '@/lib/map-bunch'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
-import {droneRegistry, flightDroneColor, pinDroneColor} from '@/lib/pilot'
+import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {trackColor} from '@/lib/track-color'
 import {domMarkerHeadingDeg} from '@/lib/flyover/craft-models'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
@@ -75,9 +75,8 @@ type Props = {
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
-function pinSvg(accent?: string) {
-  const fill = accent ?? '#111'
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" fill="${fill}" stroke="white" stroke-width="2"/></svg>`
+function pinSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" fill="#111" stroke="white" stroke-width="2"/></svg>`
 }
 
 function selectionPoint(data: MapData, selected: SelectedItem): [number, number] | null {
@@ -503,16 +502,6 @@ export function MapCanvas({
       const el = marker.getElement()
       el.dataset.active = el.dataset.id === activeIdRef.current ? 'true' : 'false'
       el.dataset.selected = el.dataset.id === openPhotoId ? 'true' : 'false'
-      const inner = el.querySelector('.tv-pin') as HTMLElement | null
-      const accent = el.dataset.droneColor
-      if (!inner || !accent) return
-      const active = el.dataset.active === 'true'
-      if (el.dataset.hasThumb === 'true') {
-        inner.style.border = `2px solid ${accent}`
-        inner.style.boxShadow = active
-          ? `0 0 0 2px #fff, 0 0 0 4px ${accent}, 0 2px 10px rgba(0,0,0,0.38)`
-          : '0 1px 4px rgba(0,0,0,0.28)'
-      }
     })
   }, [selected, highlightId, data])
 
@@ -859,7 +848,6 @@ function renderPins(
     if (markersRef.current.has(pin._id)) return
 
     const thumb = pin.photo?.asset ? urlFor(pin.photo).width(80).height(80).fit('crop').url() : ''
-    const droneAccent = pin.isDrone ? pinDroneColor(pin, ctx.data.flights, droneRegistry(ctx.data.drones)) : undefined
     const el = document.createElement('button')
     el.type = 'button'
     el.dataset.kind = 'pin'
@@ -867,7 +855,6 @@ function renderPins(
     el.dataset.active = ctx.getActiveId() === pin._id ? 'true' : 'false'
     el.dataset.selected = ctx.getSelectedId() === pin._id ? 'true' : 'false'
     el.setAttribute('aria-label', pin.title?.trim() || 'Photo')
-    if (droneAccent) el.dataset.droneColor = droneAccent
     // Later pins sit on top, exactly as when every marker was added in order.
     el.style.zIndex = String(index)
     // The button only positions the marker; the visible photo sits in an inner layer so the
@@ -878,13 +865,12 @@ function renderPins(
     el.style.border = '0'
     el.style.background = 'transparent'
     if (thumb) {
-      el.dataset.hasThumb = 'true'
       el.style.width = '28px'
       el.style.height = '28px'
       inner.style.width = '100%'
       inner.style.height = '100%'
       inner.style.boxSizing = 'border-box'
-      inner.style.border = droneAccent ? `2px solid ${droneAccent}` : '1px solid white'
+      inner.style.border = '1px solid white'
       inner.style.borderRadius = '2px'
       inner.style.boxShadow = '0 1px 4px rgba(0,0,0,0.28)'
       inner.style.backgroundImage = `url(${thumb})`
@@ -892,7 +878,7 @@ function renderPins(
       inner.style.backgroundPosition = 'center'
       inner.style.backgroundColor = '#111'
     } else {
-      inner.innerHTML = pinSvg(droneAccent)
+      inner.innerHTML = pinSvg()
       el.style.lineHeight = '0'
     }
     el.appendChild(inner)
