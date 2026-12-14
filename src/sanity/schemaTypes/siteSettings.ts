@@ -15,8 +15,7 @@ export const siteSettings = defineType({
     defineField({
       name: 'drones',
       title: 'Drones',
-      description:
-        'Each row maps a pilot to a drone model and optional aircraft serial from DJI flight logs. Empty list uses built-in defaults in the site code.',
+      description: 'Who flies which drone. Flights are matched by serial first, then by model.',
       type: 'array',
       of: [
         defineArrayMember({
