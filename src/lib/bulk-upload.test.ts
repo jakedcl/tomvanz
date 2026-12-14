@@ -12,6 +12,7 @@ import {
   flightFromUpload,
   formatIgnoredBulkUploadSummary,
   guessActivity,
+  guessActivityFromFileName,
   isFlightLogFile,
   isGpxFile,
   isShortFlightDuration,
@@ -234,9 +235,18 @@ describe('GPX routes', () => {
     expect(guessActivity('Road Biking')).toBe('bike')
     expect(guessActivity('hiking')).toBe('hike')
     expect(guessActivity('Walk')).toBe('hike')
-    expect(guessActivity('running')).toBeUndefined()
+    expect(guessActivity('running')).toBe('run')
+    expect(guessActivity('trail jog')).toBe('run')
+    expect(guessActivity('Afternoon Ride')).toBe('bike')
     expect(guessActivity('1')).toBeUndefined()
     expect(guessActivity(undefined)).toBeUndefined()
+  })
+
+  it('guesses run from a GPX file name token', () => {
+    expect(guessActivityFromFileName('CLOVE RUN.gpx')).toBe('run')
+    expect(guessActivityFromFileName('Run_to_ADK_Loj.gpx')).toBe('run')
+    expect(guessActivityFromFileName('brunch-loop.gpx')).toBeUndefined()
+    expect(guessActivityFromFileName('bike-ride.gpx')).toBeUndefined()
   })
 
   it('ignores bogus dates', () => {

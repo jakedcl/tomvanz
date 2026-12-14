@@ -23,7 +23,7 @@ import {
   formatSpeedMph,
   maxSpeedMphFromSeries,
 } from '@/lib/flight-display'
-import {trackColor} from '@/lib/track-color'
+import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {photoLink} from '@/lib/photo-link'
 import {
   droneRegistry,
@@ -69,6 +69,7 @@ type CardModel = {
 function activityLabel(activity: string) {
   if (activity === 'bike') return 'Bike'
   if (activity === 'hike') return 'Hike'
+  if (activity === 'run') return 'Run'
   return 'Track'
 }
 
@@ -118,7 +119,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
       imageAlt: sanityImageAlt(track.photo, track.title),
       accent: trackColor(track.activity),
       isPhoto: false,
-      dashed: track.activity === 'hike',
+      dashed: footRouteDashed(track.activity),
     }
   }
 

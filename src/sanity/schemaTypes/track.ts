@@ -20,6 +20,7 @@ export const track = defineType({
         list: [
           {title: 'Bike', value: 'bike'},
           {title: 'Hike', value: 'hike'},
+          {title: 'Run', value: 'run'},
           {title: 'Other', value: 'other'},
         ],
         layout: 'radio',

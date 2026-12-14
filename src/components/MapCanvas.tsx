@@ -15,7 +15,7 @@ import {
 } from '@/lib/map-bunch'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {droneRegistry, flightDroneColor} from '@/lib/pilot'
-import {trackColor} from '@/lib/track-color'
+import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {domMarkerHeadingDeg} from '@/lib/flyover/craft-models'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 import {createFlyover, type FlyoverHandle} from './flyover/flyover-map'
@@ -727,7 +727,7 @@ function syncMap(
       paint: {
         'line-color': color,
         'line-width': 2.5,
-        'line-dasharray': track.activity === 'hike' ? [2, 1.4] : [1, 0],
+        'line-dasharray': footRouteDashed(track.activity) ? [2, 1.4] : [1, 0],
       },
     })
     for (const [lng, lat] of coords) {
