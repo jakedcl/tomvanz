@@ -7,7 +7,6 @@ import {ElevationChart} from './ElevationChart'
 import {FlightAltitudeChart} from './FlightAltitudeChart'
 import {ReplayControls} from './ReplayControls'
 import {PhotoShape} from './shapes'
-import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {formatFeet, type RouteScrubPoint} from '@/lib/elevation'
 import {formatMiles} from '@/lib/geo'
 import type {FlightSeriesSample} from '@/lib/flight-log'
@@ -28,7 +27,9 @@ import {trackColor} from '@/lib/track-color'
 import {photoLink} from '@/lib/photo-link'
 import {
   droneRegistry,
+  flightDroneColor,
   photoAircraftLabel,
+  pinDroneColor,
   pilotAircraftLabel,
   resolveFlightPilot,
 } from '@/lib/pilot'
@@ -94,7 +95,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
       body: null,
       image: null,
       imageAlt: flight.title,
-      accent: FLIGHT_PATH_COLOR,
+      accent: flightDroneColor(flight, registry),
       isPhoto: false,
       dashed: false,
     }
@@ -132,7 +133,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
     body: pin.note ?? null,
     image: pin.photo?.asset ? pin.photo : null,
     imageAlt: sanityImageAlt(pin.photo, pin.title),
-    accent: '#111',
+    accent: pin.isDrone ? pinDroneColor(pin, data.flights, registry) : '#111',
     isPhoto: true,
     dashed: false,
   }
@@ -563,6 +564,7 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
             key={flight._id}
             flightId={flight._id}
             durationSeconds={flight.durationSeconds}
+            color={card.accent}
             onScrub={onFlightScrub}
             series={flightSeries}
             replay={replay}

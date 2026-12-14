@@ -4,6 +4,7 @@ import {useEffect, useRef} from 'react'
 import {CloseIcon} from './CloseIcon'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
+import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {formatMapDate} from '@/lib/format-map-date'
 import {trackColor} from '@/lib/track-color'
 import type {BunchMember} from '@/lib/map-bunch'
@@ -138,9 +139,11 @@ function PileCard({
       </button>
     )
   }
+  const flight = data.flights.find((f) => f._id === member.id)
+  const color = flight ? flightDroneColor(flight, droneRegistry(data.drones)) : FLIGHT_PATH_COLOR
   return (
     <button type="button" onClick={onOpen} aria-label={`Open ${title}`} className={cardClass(active)}>
-      <RouteArt color={FLIGHT_PATH_COLOR} dashed={false} />
+      <RouteArt color={color} dashed={false} />
       <CardCaption
         primary={title}
         secondary={formatMapDate(data.flights.find((f) => f._id === member.id)?.startedAt) ?? undefined}

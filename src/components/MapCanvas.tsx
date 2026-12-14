@@ -14,6 +14,7 @@ import {
   type BunchMember,
 } from '@/lib/map-bunch'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
+import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {trackColor} from '@/lib/track-color'
 import {domMarkerHeadingDeg} from '@/lib/flyover/craft-models'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
@@ -238,14 +239,14 @@ function routeScrubMarkerEl(color: string, heading: number): HTMLDivElement {
   return el
 }
 
-function flightScrubMarkerEl(heading: number): HTMLDivElement {
+function flightScrubMarkerEl(heading: number, color: string): HTMLDivElement {
   const el = document.createElement('div')
   el.style.width = '0'
   el.style.height = '0'
   el.style.pointerEvents = 'none'
   el.innerHTML = `<div style="position:relative;width:44px;height:44px;margin:-22px 0 0 -22px;transform:rotate(${heading}deg)">
-    <div style="position:absolute;left:50%;top:4px;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:22px solid rgba(217,119,6,0.85);filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35))"></div>
-    <div style="position:absolute;left:50%;top:20px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid #d97706"></div>
+    <div style="position:absolute;left:50%;top:4px;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:22px solid color-mix(in srgb, ${color} 85%, transparent);filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35))"></div>
+    <div style="position:absolute;left:50%;top:20px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid ${color}"></div>
   </div>`
   return el
 }
@@ -318,13 +319,19 @@ export function MapCanvas({
       show: (frame) => {
         const map = mapRef.current
         if (!map || !readyRef.current) return
-        const color =
-          frame.kind === 'route'
-            ? trackColor(dataRef.current.tracks.find((t) => t._id === selectedRef.current?.id)?.activity ?? 'other')
-            : '#2563eb'
+        const registry = droneRegistry(dataRef.current.drones)
+        const routeColor = trackColor(
+          dataRef.current.tracks.find((t) => t._id === selectedRef.current?.id)?.activity ?? 'other',
+        )
+        const flight =
+          frame.kind === 'flight'
+            ? dataRef.current.flights.find((f) => f._id === selectedRef.current?.id)
+            : undefined
+        const flightColor = flight ? flightDroneColor(flight, registry) : FLIGHT_PATH_COLOR
+        const color = frame.kind === 'route' ? routeColor : flightColor
         const heading = domMarkerHeadingDeg(frame.course)
         const el =
-          frame.kind === 'flight' ? flightScrubMarkerEl(heading) : routeScrubMarkerEl(color, heading)
+          frame.kind === 'flight' ? flightScrubMarkerEl(heading, flightColor) : routeScrubMarkerEl(color, heading)
         if (!fallbackMarkerRef.current) {
           fallbackMarkerRef.current = new Marker({element: el, anchor: 'center'}).setLngLat([frame.lng, frame.lat]).addTo(map)
           return
@@ -729,10 +736,11 @@ function syncMap(
     }
   }
 
+  const registry = droneRegistry(data.drones)
   for (const flight of data.flights) {
     const coords = lineCoordinates(flight.path)
     if (coords.length < 2) continue
-    const color = FLIGHT_PATH_COLOR
+    const color = flightDroneColor(flight, registry)
     const sourceId = `flight-src-${flight._id}`
     const layerId = `flight-line-${flight._id}`
     const hitId = `flight-hit-${flight._id}`
@@ -751,9 +759,9 @@ function syncMap(
       source: sourceId,
       layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {
-        'line-color': '#ffffff',
-        'line-width': 6,
-        'line-opacity': 0.88,
+        'line-color': '#2a2218',
+        'line-width': 5,
+        'line-opacity': 1,
       },
     })
     map.addLayer({
@@ -774,7 +782,8 @@ function syncMap(
       layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {
         'line-color': color,
-        'line-width': 2.5,
+        'line-width': 3,
+        'line-opacity': 1,
       },
     })
     for (const [lng, lat] of coords) {
