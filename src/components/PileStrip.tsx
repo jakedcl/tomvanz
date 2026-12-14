@@ -6,7 +6,7 @@ import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {formatMapDate} from '@/lib/format-map-date'
-import {trackColor} from '@/lib/track-color'
+import {footRouteDashed, trackColor} from '@/lib/track-color'
 import type {BunchMember} from '@/lib/map-bunch'
 import type {MapData} from '@/lib/sanity/types'
 
@@ -134,7 +134,7 @@ function PileCard({
     const color = trackColor(track?.activity ?? 'other')
     return (
       <button type="button" onClick={onOpen} aria-label={`Open ${title}`} className={cardClass(active)}>
-        <RouteArt color={color} dashed={track?.activity === 'hike'} />
+        <RouteArt color={color} dashed={footRouteDashed(track?.activity ?? 'other')} />
         <CardCaption primary={title} secondary={formatMapDate(track?.startedAt) ?? undefined} />
       </button>
     )

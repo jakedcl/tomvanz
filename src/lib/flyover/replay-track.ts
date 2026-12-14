@@ -13,7 +13,11 @@ export type ReplayPoint = {
   heading?: number
 }
 
-export type RouteActivity = 'bike' | 'hike' | 'other'
+export type RouteActivity = 'bike' | 'hike' | 'run' | 'other'
+
+export function isFootRouteActivity(activity: RouteActivity | string | null | undefined): boolean {
+  return activity === 'hike' || activity === 'run'
+}
 
 export type ReplayTrack = {
   kind: 'flight' | 'route'
@@ -82,7 +86,7 @@ export function flightReplayTrack(series: FlightSeriesSample[] | null | undefine
 }
 
 /** How fast a route is replayed at 1x, by what it is: there are no timestamps, so it moves at a steady pace. */
-export const ROUTE_SPEED_MPS: Record<string, number> = {bike: 7, hike: 1.5, other: 3.5}
+export const ROUTE_SPEED_MPS: Record<string, number> = {bike: 7, hike: 1.5, run: 3.5, other: 3.5}
 
 /** The replay of a route: constant speed along its length. */
 export function routeReplayTrack(coords: [number, number][], activity = 'other'): ReplayTrack | null {
@@ -102,7 +106,7 @@ export function routeReplayTrack(coords: [number, number][], activity = 'other')
   const last = points[points.length - 1]
   if (points.length < 2 || !last || last.t <= 0) return null
   const routeActivity: RouteActivity =
-    activity === 'bike' || activity === 'hike' || activity === 'other' ? activity : 'other'
+    activity === 'bike' || activity === 'hike' || activity === 'run' || activity === 'other' ? activity : 'other'
   return {
     kind: 'route',
     points,
@@ -193,7 +197,7 @@ export const HIKE_REPLAY_SPEEDS: ReplaySpeed[] = [1, 100, 500]
 
 /** The speed choices to offer for what is loaded. */
 export function replaySpeedsFor(kind: 'flight' | 'route' | null, activity?: RouteActivity | null): ReplaySpeed[] {
-  if (kind === 'route' && activity === 'hike') return HIKE_REPLAY_SPEEDS
+  if (kind === 'route' && isFootRouteActivity(activity)) return HIKE_REPLAY_SPEEDS
   return REPLAY_SPEEDS
 }
 
@@ -206,7 +210,7 @@ export function defaultReplaySpeed(
   kind: 'flight' | 'route' = 'flight',
   activity?: RouteActivity | null,
 ): ReplaySpeed {
-  if (kind === 'route' && activity === 'hike') return 100
+  if (kind === 'route' && isFootRouteActivity(activity)) return 100
   for (const speed of REPLAY_SPEEDS) {
     if (durationSeconds / speed <= TARGET_WATCH_SECONDS) return speed
   }

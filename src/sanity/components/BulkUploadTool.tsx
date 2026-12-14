@@ -16,6 +16,7 @@ import {
   formatIgnoredBulkUploadSummary,
   bulkUploadItemsFromFileList,
   guessActivity,
+  guessActivityFromFileName,
   isFlightLogFile,
   isShortFlightDuration,
   isGpxFile,
@@ -541,7 +542,7 @@ export function BulkUploadView({
             patchRow(id, {
               status: 'ready',
               route,
-              activity: guessActivity(gpx.type),
+              activity: guessActivity(gpx.type) ?? guessActivityFromFileName(file.name),
               title,
               note: routeSummary(route),
             })

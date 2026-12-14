@@ -57,6 +57,12 @@ const rich: MapData = {
       activity: 'bike',
       route: {type: 'LineString', coordinates: '[[2,2],[3,3]]'},
     },
+    {
+      _id: 'run1',
+      title: 'Run one',
+      activity: 'run',
+      route: {type: 'LineString', coordinates: '[[4,4],[5,5]]'},
+    },
   ],
   flights: [
     {
@@ -165,14 +171,14 @@ describe('Photos and Routes pills', () => {
   it('Routes alone shows GPX routes and flights, no photos', () => {
     const out = applyMapFilters(rich, pressAll(['routes']))
     expect(out.pins).toEqual([])
-    expect(ids(out.tracks)).toEqual(['bike1', 'hike1'])
+    expect(ids(out.tracks)).toEqual(['bike1', 'hike1', 'run1'])
     expect(ids(out.flights)).toEqual(['f-air2', 'f-mini'])
   })
 
   it('both on shows everything', () => {
     const out = applyMapFilters(rich, pressAll(['photos', 'routes']))
     expect(ids(out.pins)).toEqual(['a', 'b', 'c'])
-    expect(ids(out.tracks)).toEqual(['bike1', 'hike1'])
+    expect(ids(out.tracks)).toEqual(['bike1', 'hike1', 'run1'])
     expect(ids(out.flights)).toEqual(['f-air2', 'f-mini'])
   })
 })
@@ -190,7 +196,7 @@ describe('the two worlds (ground and aerial)', () => {
   it('Aerial photos switch off the ground route pills, and show flights but no GPX routes', () => {
     const state = pressAll(['photos', 'routes', 'aerial'])
     expect(worldOf(state)).toBe('aerial')
-    for (const kind of ['bike', 'hike', 'other'] as const) expect(pillBlockedBy(state, kind)).toBe('Aerial')
+    for (const kind of ['bike', 'hike', 'run', 'other'] as const) expect(pillBlockedBy(state, kind)).toBe('Aerial')
     expect(pillBlockedBy(state, 'flights')).toBeNull()
     const out = applyMapFilters(rich, state)
     expect(ids(out.pins)).toEqual(['b'])
@@ -213,7 +219,7 @@ describe('the two worlds (ground and aerial)', () => {
     expect(pillBlockedBy(state, 'flights')).toBe('Ground')
     const out = applyMapFilters(rich, state)
     expect(ids(out.pins)).toEqual(['a', 'c'])
-    expect(ids(out.tracks)).toEqual(['bike1', 'hike1'])
+    expect(ids(out.tracks)).toEqual(['bike1', 'hike1', 'run1'])
     expect(out.flights).toEqual([])
   })
 
@@ -246,6 +252,12 @@ describe('Routes sub-pills and drone models', () => {
   it('Hikes alone shows only hikes', () => {
     const out = applyMapFilters(rich, pressAll(['routes', 'hike']))
     expect(ids(out.tracks)).toEqual(['hike1'])
+    expect(out.flights).toEqual([])
+  })
+
+  it('Runs alone shows only runs', () => {
+    const out = applyMapFilters(rich, pressAll(['routes', 'run']))
+    expect(ids(out.tracks)).toEqual(['run1'])
     expect(out.flights).toEqual([])
   })
 
@@ -308,7 +320,7 @@ describe('it is impossible to reach a state that makes no sense', () => {
   const actions: ((state: MapFilterState) => MapFilterState)[] = [
     (s) => toggleGroup(s, 'photos'),
     (s) => toggleGroup(s, 'routes'),
-    ...(['aerial', 'ground', 'bike', 'hike', 'other', 'flights'] as const).map(
+    ...(['aerial', 'ground', 'bike', 'hike', 'run', 'other', 'flights'] as const).map(
       (kind) => (s: MapFilterState) => toggleKind(s, kind),
     ),
     (s) => toggleAircraft(s, 'DJI Mini 3'),
@@ -353,7 +365,7 @@ describe('filterOptions', () => {
 
   it('offers only the route kinds that exist, plus Flights and the drone models', () => {
     const options = filterOptions(rich)
-    expect(options.routeKinds.map((pill) => pill.label)).toEqual(['Bike rides', 'Hikes', 'Flights'])
+    expect(options.routeKinds.map((pill) => pill.label)).toEqual(['Bike rides', 'Hikes', 'Runs', 'Flights'])
     expect(options.aircraft.map((model) => model.label)).toEqual(['DJI Air 2S', 'DJI Mini 3'])
     expect(options.hasPhotos).toBe(true)
     expect(options.hasRoutes).toBe(true)

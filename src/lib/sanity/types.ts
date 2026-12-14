@@ -11,7 +11,7 @@ export type Geopoint = {
 export type TrackDoc = {
   _id: string
   title: string
-  activity: 'bike' | 'hike' | 'other'
+  activity: 'bike' | 'hike' | 'run' | 'other'
   startedAt?: string
   route: {
     type: 'LineString'

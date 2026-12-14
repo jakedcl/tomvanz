@@ -5,7 +5,7 @@ import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
 import {droneColorForPilot, FLIGHT_PATH_COLOR} from '@/lib/flight-color'
-import {trackColor} from '@/lib/track-color'
+import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {
   activeFilterCount,
   emptyMapFilters,
@@ -181,7 +181,7 @@ function ResultThumb({item}: {item: ResultItem}) {
             strokeOpacity="0.9"
             strokeWidth="2.6"
             strokeLinecap="round"
-            strokeDasharray={item.activity === 'hike' ? '5 4' : undefined}
+            strokeDasharray={footRouteDashed(item.activity ?? 'other') ? '5 4' : undefined}
           />
           <circle cx="9" cy="31" r="3" fill="white" />
           <circle cx="35" cy="14" r="3" fill="white" />

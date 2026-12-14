@@ -22,7 +22,7 @@ import {
 
 export type World = 'ground' | 'aerial'
 export type PhotoKind = 'aerial' | 'ground'
-export type RouteKind = 'bike' | 'hike' | 'other' | 'flights'
+export type RouteKind = 'bike' | 'hike' | 'run' | 'other' | 'flights'
 export type Group = 'photos' | 'routes'
 
 export type MapFilterState = {
@@ -60,6 +60,7 @@ const WORLD_OF: Record<PhotoKind | RouteKind, World> = {
   ground: 'ground',
   bike: 'ground',
   hike: 'ground',
+  run: 'ground',
   other: 'ground',
   flights: 'aerial',
 }
@@ -69,6 +70,7 @@ const KIND_LABELS: Record<PhotoKind | RouteKind, string> = {
   ground: 'Ground',
   bike: 'Bike rides',
   hike: 'Hikes',
+  run: 'Runs',
   other: 'Other routes',
   flights: 'Flights',
 }
@@ -76,10 +78,11 @@ const KIND_LABELS: Record<PhotoKind | RouteKind, string> = {
 const TRACK_LABELS: Record<string, string> = {
   bike: 'Bike rides',
   hike: 'Hikes',
+  run: 'Runs',
   other: 'Other routes',
 }
 
-const ROUTE_KIND_ORDER: RouteKind[] = ['bike', 'hike', 'other', 'flights']
+const ROUTE_KIND_ORDER: RouteKind[] = ['bike', 'hike', 'run', 'other', 'flights']
 
 const aircraftKey = (model: string) => model.trim().toLowerCase()
 

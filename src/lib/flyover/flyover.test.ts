@@ -202,16 +202,18 @@ describe('replay tracks', () => {
     expect(bearingDegrees(0, 0, -1, 0)).toBeCloseTo(270, 3)
   })
 
-  it('offers 1x/32x/64x for flights and bike routes, and 1x/100x/500x for hikes', () => {
+  it('offers 1x/32x/64x for flights and bike routes, and 1x/100x/500x for hikes and runs', () => {
     expect(replaySpeedsFor('route', 'hike')).toEqual([1, 100, 500])
+    expect(replaySpeedsFor('route', 'run')).toEqual([1, 100, 500])
     expect(replaySpeedsFor('route', 'bike')).toEqual([1, 32, 64])
     expect(replaySpeedsFor('route', 'other')).toEqual([1, 32, 64])
     expect(replaySpeedsFor('flight')).toEqual([1, 32, 64])
     expect(replaySpeedsFor(null)).toEqual([1, 32, 64])
   })
 
-  it('starts hikes at 100x and long bike routes at no more than 32x', () => {
+  it('starts hikes and runs at 100x and long bike routes at no more than 32x', () => {
     expect(defaultReplaySpeed(36000, 'route', 'hike')).toBe(100)
+    expect(defaultReplaySpeed(36000, 'route', 'run')).toBe(100)
     expect(defaultReplaySpeed(36000, 'route', 'bike')).toBe(32)
   })
 
@@ -274,9 +276,14 @@ describe('neon trail colours', () => {
 
   it('is brighter than the route’s own line colour', () => {
     const light = (hex: string) => Math.max(...hue(hex))
-    for (const activity of ['hike', 'bike', 'other'] as const) {
+    for (const activity of ['hike', 'run', 'bike', 'other'] as const) {
       expect(light(neonTrailColor(activity))).toBeGreaterThan(light(trackColor(activity)))
     }
+  })
+
+  it('uses purple for a run', () => {
+    expect(trackColor('run')).toBe('#8e44ad')
+    expect(neonTrailColor('run')).toBe('#d46bff')
   })
 })
 
@@ -744,6 +751,7 @@ describe('craft models', () => {
   it('maps route activity to a visual', () => {
     expect(craftVisualForRouteActivity('bike')).toBe('bike')
     expect(craftVisualForRouteActivity('hike')).toBe('hike')
+    expect(craftVisualForRouteActivity('run')).toBe('hike')
     expect(CRAFT_MODELS.hike.url).toBe('/flyover/hike.glb')
     expect(CRAFT_MODELS.hike.yawMode).toBe('nose-x')
     expect(CRAFT_MODELS.hike.referenceLengthM).toBe(1.72)

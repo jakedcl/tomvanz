@@ -94,7 +94,7 @@ export type Track = {
   _updatedAt: string;
   _rev: string;
   title?: string;
-  activity?: "bike" | "hike" | "other";
+  activity?: "bike" | "hike" | "run" | "other";
   photo?: {
     asset?: SanityImageAssetReference;
     media?: unknown;
@@ -299,7 +299,7 @@ export type MapQueryResult = {
   tracks: Array<{
     _id: string;
     title: string | null;
-    activity: "bike" | "hike" | "other" | null;
+    activity: "bike" | "hike" | "run" | "other" | null;
     startedAt: string | null;
     distanceMeters: number | null;
     route: {

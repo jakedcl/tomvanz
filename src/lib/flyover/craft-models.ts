@@ -72,7 +72,7 @@ export const CRAFT_MODELS: Record<CraftVisual, CraftModelDef> = {
 
 export function craftVisualForRouteActivity(activity: string | undefined): CraftVisual {
   if (activity === 'bike') return 'bike'
-  if (activity === 'hike') return 'hike'
+  if (activity === 'hike' || activity === 'run') return 'hike'
   return 'other'
 }
 

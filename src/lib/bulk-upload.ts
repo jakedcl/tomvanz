@@ -53,11 +53,12 @@ export async function runPool<T>(items: T[], limit: number, worker: (item: T) =>
 
 // ---- Routes (GPX files) ----
 
-export type Activity = 'bike' | 'hike' | 'other'
+export type Activity = 'bike' | 'hike' | 'run' | 'other'
 
 export const ACTIVITIES: {value: Activity; label: string}[] = [
   {value: 'bike', label: 'Bike'},
   {value: 'hike', label: 'Hike'},
+  {value: 'run', label: 'Run'},
   {value: 'other', label: 'Other'},
 ]
 
@@ -328,7 +329,15 @@ export function titleFromFileName(name: string): string {
 export function guessActivity(type: string | undefined): Activity | undefined {
   if (!type) return undefined
   if (/bik|cycl|ride/i.test(type)) return 'bike'
+  if (/run|jog/i.test(type)) return 'run'
   if (/hik|walk|trek/i.test(type)) return 'hike'
+  return undefined
+}
+
+/** "run" as its own token in a GPX file name (not e.g. brunch). */
+export function guessActivityFromFileName(name: string): Activity | undefined {
+  const base = name.replace(/\.[^.]+$/, '')
+  if (/(?:^|[^a-zA-Z])run(?:[^a-zA-Z]|$)/i.test(base)) return 'run'
   return undefined
 }
 
