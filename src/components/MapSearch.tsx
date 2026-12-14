@@ -13,6 +13,7 @@ import {
   toggleAircraft,
   toggleGroup,
   toggleKind,
+  togglePilot,
   type FilterOptions,
   type MapFilterState,
   type PhotoKind,
@@ -301,6 +302,18 @@ function PillRow({
                   pill.kind === 'flights' ? (
                     <div key="flights" data-group="flights" className="flex items-center gap-1.5">
                       {subPill(pill.kind, pill.label)}
+                      {hasFlights
+                        ? options.pilots.map((pilot) => (
+                            <Chip
+                              key={pilot.value}
+                              sub
+                              active={state.pilots.includes(pilot.value)}
+                              onClick={() => onChange(togglePilot(state, pilot.value))}
+                            >
+                              {pilot.label}
+                            </Chip>
+                          ))
+                        : null}
                       {hasFlights
                         ? options.aircraft.map((model) => (
                             <Chip

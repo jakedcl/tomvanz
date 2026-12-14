@@ -199,6 +199,7 @@ describe('DJI flight logs', () => {
       distanceMeters: 1200,
       maxHeightMeters: 90,
       aircraft: 'DJI Mini 3',
+      aircraftSerial: '687XP3S002076E',
       displayCoordinates: '[[-74,40]]',
       series: '[]',
       videoSegments: [],
@@ -210,6 +211,7 @@ describe('DJI flight logs', () => {
     expect(doc.title).toBe('Emerson Hill')
     expect(doc.log.asset._ref).toBe('file-abc-txt')
     expect(doc.distanceMeters).toBe(1200)
+    expect(doc.aircraftSerial).toBe('687XP3S002076E')
   })
 })
 

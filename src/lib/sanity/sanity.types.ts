@@ -15,6 +15,22 @@
 export declare const internalGroqTypeReferenceTo: unique symbol;
 
 // Source: schema.json
+export type SiteSettings = {
+  _id: string;
+  _type: "siteSettings";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  name?: string;
+  drones?: Array<{
+    pilot?: string;
+    model?: string;
+    serial?: string;
+    _type: "droneEntry";
+    _key: string;
+  }>;
+};
+
 export type SanityImageAssetReference = {
   _ref: string;
   _type: "reference";
@@ -254,6 +270,7 @@ export type Slug = {
 };
 
 export type AllSanitySchemaTypes =
+  | SiteSettings
   | SanityImageAssetReference
   | FlightReference
   | TrackReference
@@ -275,9 +292,10 @@ export type AllSanitySchemaTypes =
 
 // Source: src/lib/sanity/queries.ts
 // Variable: mapQuery
-// Query: {  "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),  "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {    _id,    title,    activity,    startedAt,    distanceMeters,    "route": {      "type": "LineString",      "coordinates": coalesce(displayCoordinates, route.coordinates)    },    photo  },  "flights": *[_type == "flight" && defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true)] | order(startedAt desc) {    _id,    title,    startedAt,    place,    durationSeconds,    distanceMeters,    maxHeightMeters,    aircraft,    "path": {      "type": "LineString",      "coordinates": displayCoordinates    }  },  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {    _id,    legacyId,    "title": coalesce(title, ""),    note,    location,    "photo": image,    "flightId": flight._ref,    "routeId": route._ref,    "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)  }}
+// Query: {  "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),  "drones": coalesce(*[_type == "siteSettings"][0].drones, []){    pilot,    model,    serial  },  "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {    _id,    title,    activity,    startedAt,    distanceMeters,    "route": {      "type": "LineString",      "coordinates": coalesce(displayCoordinates, route.coordinates)    },    photo  },  "flights": *[_type == "flight" && defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true)] | order(startedAt desc) {    _id,    title,    startedAt,    place,    durationSeconds,    distanceMeters,    maxHeightMeters,    aircraft,    aircraftSerial,    "path": {      "type": "LineString",      "coordinates": displayCoordinates    }  },  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {    _id,    legacyId,    "title": coalesce(title, ""),    note,    location,    "photo": image,    "flightId": flight._ref,    "routeId": route._ref,    cameraModel,    "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)  }}
 export type MapQueryResult = {
-  name: "Tom Vanz";
+  name: string | "Tom Vanz";
+  drones: null;
   tracks: Array<{
     _id: string;
     title: string | null;
@@ -306,6 +324,7 @@ export type MapQueryResult = {
     distanceMeters: number | null;
     maxHeightMeters: number | null;
     aircraft: string | null;
+    aircraftSerial: string | null;
     path: {
       type: "LineString";
       coordinates: string;
@@ -332,6 +351,7 @@ export type MapQueryResult = {
     };
     flightId: string | null;
     routeId: string | null;
+    cameraModel: string | null;
     isDrone: boolean | false;
   }>;
 };
@@ -395,7 +415,7 @@ export type MapHubPublishedQueryResult = Array<
 // Query TypeMap
 declare global {
   interface SanityQueries {
-    '{\n  "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),\n  "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {\n    _id,\n    title,\n    activity,\n    startedAt,\n    distanceMeters,\n    "route": {\n      "type": "LineString",\n      "coordinates": coalesce(displayCoordinates, route.coordinates)\n    },\n    photo\n  },\n  "flights": *[_type == "flight" && defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true)] | order(startedAt desc) {\n    _id,\n    title,\n    startedAt,\n    place,\n    durationSeconds,\n    distanceMeters,\n    maxHeightMeters,\n    aircraft,\n    "path": {\n      "type": "LineString",\n      "coordinates": displayCoordinates\n    }\n  },\n  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {\n    _id,\n    legacyId,\n    "title": coalesce(title, ""),\n    note,\n    location,\n    "photo": image,\n    "flightId": flight._ref,\n    "routeId": route._ref,\n    "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)\n  }\n}': MapQueryResult;
+    '{\n  "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),\n  "drones": coalesce(*[_type == "siteSettings"][0].drones, []){\n    pilot,\n    model,\n    serial\n  },\n  "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {\n    _id,\n    title,\n    activity,\n    startedAt,\n    distanceMeters,\n    "route": {\n      "type": "LineString",\n      "coordinates": coalesce(displayCoordinates, route.coordinates)\n    },\n    photo\n  },\n  "flights": *[_type == "flight" && defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true)] | order(startedAt desc) {\n    _id,\n    title,\n    startedAt,\n    place,\n    durationSeconds,\n    distanceMeters,\n    maxHeightMeters,\n    aircraft,\n    aircraftSerial,\n    "path": {\n      "type": "LineString",\n      "coordinates": displayCoordinates\n    }\n  },\n  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {\n    _id,\n    legacyId,\n    "title": coalesce(title, ""),\n    note,\n    location,\n    "photo": image,\n    "flightId": flight._ref,\n    "routeId": route._ref,\n    cameraModel,\n    "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)\n  }\n}': MapQueryResult;
     '{\n  "recent": *[_type in ["photo", "track", "flight"]] | order(_createdAt desc, _id asc)[0...6] {\n    _id,\n    _type,\n    _createdAt,\n    "isDraft": _originalId in path("drafts.**"),\n    "title": coalesce(title, select(_type == "photo" => image.asset->originalFilename)),\n    "image": select(_type == "photo" => image.asset->url, _type == "track" => photo.asset->url)\n  },\n  "missingLocation": count(*[_type == "photo" && defined(image.asset) &&\n    (!defined(location.lat) || !defined(location.lng))]),\n  "reviewMatches": count(*[_type == "photo" && defined(linkReview) && linkReview != "" && !defined(flight._ref)])\n}': MapHubQueryResult;
     '*[_id in $ids] {\n  _id,\n  "onMap": select(\n    _type == "photo" => defined(location.lat) && defined(location.lng) && defined(image.asset),\n    _type == "track" => defined(route.coordinates),\n    _type == "flight" => defined(displayCoordinates) && displayCoordinates != "[]" && coalesce(includeOnMap, true),\n    false\n  )\n}': MapHubPublishedQueryResult;
   }

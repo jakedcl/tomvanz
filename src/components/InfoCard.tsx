@@ -26,6 +26,12 @@ import {
 } from '@/lib/flight-display'
 import {trackColor} from '@/lib/track-color'
 import {photoLink} from '@/lib/photo-link'
+import {
+  droneRegistry,
+  photoAircraftLabel,
+  pilotAircraftLabel,
+  resolveFlightPilot,
+} from '@/lib/pilot'
 
 type Props = {
   data: MapData
@@ -66,6 +72,7 @@ function activityLabel(activity: string) {
 }
 
 function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
+  const registry = droneRegistry(data.drones)
   if (selected.kind === 'flight') {
     const flight = data.flights.find((item) => item._id === selected.id)
     if (!flight) return null
@@ -77,7 +84,8 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
     const duration = formatDurationSeconds(flight.durationSeconds) ?? undefined
     const maxHt =
       flight.maxHeightMeters != null ? formatFeet(flight.maxHeightMeters * 3.28084) : null
-    const stats = [when, flight.place, duration, miles, maxHt ? `${maxHt} max` : null, flight.aircraft]
+    const pilotLine = pilotAircraftLabel(resolveFlightPilot(flight, registry), flight.aircraft)
+    const stats = [when, flight.place, duration, miles, maxHt ? `${maxHt} max` : null, pilotLine]
       .filter((item): item is string => Boolean(item))
     return {
       title: flight.title,
@@ -116,10 +124,11 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
   const pin = data.pins.find((item) => item._id === selected.id)
   if (!pin) return null
   const when = formatMapDate(pin.at) ?? undefined
+  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, data.flights, registry) : undefined
   return {
     title: pin.title,
     eyebrow: pin.isDrone ? 'Aerial' : 'Photo',
-    stats: when ? [when] : [],
+    stats: [when, aircraftLine].filter((item): item is string => Boolean(item)),
     body: pin.note ?? null,
     image: pin.photo?.asset ? pin.photo : null,
     imageAlt: sanityImageAlt(pin.photo, pin.title),

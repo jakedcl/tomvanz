@@ -1,3 +1,5 @@
+import type {DroneRegistryEntry} from '@/lib/pilot'
+
 /** GROQ result type for {@link mapQuery} (from Sanity TypeGen). */
 export type {MapQueryResult} from './sanity.types'
 
@@ -71,6 +73,7 @@ export type PinDoc = {
   /** The flight or route this photo was taken during or along (linked at upload). */
   flightId?: string | null
   routeId?: string | null
+  cameraModel?: string
   location: Geopoint
   photo?: {
     asset?: {_ref: string}
@@ -87,6 +90,7 @@ export type FlightDoc = {
   distanceMeters?: number
   maxHeightMeters?: number
   aircraft?: string
+  aircraftSerial?: string
   path: {
     type: 'LineString'
     coordinates: string | Array<Geopoint | [number, number]>
@@ -95,6 +99,8 @@ export type FlightDoc = {
 
 export type MapData = {
   name: string
+  /** From site settings; empty uses {@link DEFAULT_DRONE_REGISTRY}. */
+  drones?: DroneRegistryEntry[]
   tracks: TrackDoc[]
   flights: FlightDoc[]
   pins: PinDoc[]
