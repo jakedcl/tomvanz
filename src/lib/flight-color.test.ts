@@ -1,10 +1,18 @@
 import {describe, expect, it} from 'vitest'
 
+import {ciede2000} from './ciede2000'
 import {droneColorForPilot, FLIGHT_PATH_COLOR, PILOT_DRONE_COLORS} from './flight-color'
 import {DEFAULT_DRONE_REGISTRY, flightDroneColor, pinDroneColor, resolveFlightPilot} from './pilot'
 import type {FlightDoc, PinDoc} from './sanity/types'
 
 describe('droneColorForPilot', () => {
+  it('keeps pilot shades at least ΔE00 20 apart', () => {
+    const {tom, john, jake} = PILOT_DRONE_COLORS
+    expect(ciede2000(tom, john)).toBeGreaterThanOrEqual(20)
+    expect(ciede2000(tom, jake)).toBeGreaterThanOrEqual(20)
+    expect(ciede2000(john, jake)).toBeGreaterThanOrEqual(20)
+  })
+
   it('maps known pilots to distinct shades', () => {
     expect(droneColorForPilot('Tom')).toBe(PILOT_DRONE_COLORS.tom)
     expect(droneColorForPilot('John')).toBe(PILOT_DRONE_COLORS.john)

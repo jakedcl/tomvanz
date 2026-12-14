@@ -770,9 +770,9 @@ function syncMap(
       source: sourceId,
       layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {
-        'line-color': '#ffffff',
-        'line-width': 6,
-        'line-opacity': 0.88,
+        'line-color': '#2a2218',
+        'line-width': 5,
+        'line-opacity': 1,
       },
     })
     map.addLayer({
@@ -793,7 +793,8 @@ function syncMap(
       layout: {'line-join': 'round', 'line-cap': 'round'},
       paint: {
         'line-color': color,
-        'line-width': 2.5,
+        'line-width': 3,
+        'line-opacity': 1,
       },
     })
     for (const [lng, lat] of coords) {
