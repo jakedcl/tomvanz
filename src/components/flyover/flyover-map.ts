@@ -1,5 +1,6 @@
 import type {Map as MapLibreMap} from 'maplibre-gl'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
+import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {neonTrailColor, trackColor} from '@/lib/track-color'
 import {lineCoordinates, type FlightDoc, type MapData, type SelectedItem} from '@/lib/sanity/types'
 import {GROUND_CLEARANCE_METERS} from '@/lib/flyover/altitude'
@@ -118,6 +119,14 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   const selectedFlightId = () => {
     const selected = deps.getSelected()
     return selected?.kind === 'flight' ? selected.id : null
+  }
+
+  const selectedFlightColor = () => {
+    const id = selectedFlightId()
+    if (!id) return FLIGHT_PATH_COLOR
+    const flight = deps.getData().flights.find((item) => item._id === id)
+    if (!flight) return FLIGHT_PATH_COLOR
+    return flightDroneColor(flight, droneRegistry(deps.getData().drones))
   }
 
   function flightsInView(): FlightDoc[] {
@@ -295,7 +304,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
         altitude: ground,
         ground,
         onGround: true,
-        color: FLIGHT_PATH_COLOR,
+        color: selectedFlightColor(),
         opacity: 1,
         bearing: craftBearing,
         pitch: 0,
@@ -315,7 +324,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       altitude,
       ground,
       onGround: false,
-      color: FLIGHT_PATH_COLOR,
+      color: selectedFlightColor(),
       opacity: 1,
       bearing: craftBearing,
       pitch: 0,

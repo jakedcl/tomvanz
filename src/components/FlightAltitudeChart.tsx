@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 
 import type {FlightSeriesSample} from '@/lib/flight-log'
+import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {formatDurationSeconds} from '@/lib/format-duration'
 import {formatFeet} from '@/lib/elevation'
 import type {ReplayController} from '@/lib/flyover/replay-controller'
@@ -12,6 +13,7 @@ type Props = {
   flightId: string
   /** Document duration — chart footer matches the card chip. */
   durationSeconds?: number
+  color?: string
   onScrub: (sample: FlightSeriesSample | null) => void
   /** When the parent already fetched series, skip a second request. */
   series?: FlightSeriesSample[] | null
@@ -26,7 +28,14 @@ function metersToFeet(m: number) {
   return m * 3.28084
 }
 
-export function FlightAltitudeChart({flightId, durationSeconds, onScrub, series, replay}: Props) {
+export function FlightAltitudeChart({
+  flightId,
+  durationSeconds,
+  color = FLIGHT_PATH_COLOR,
+  onScrub,
+  series,
+  replay,
+}: Props) {
   const replayFrame = useReplayCursor(replay)
   const [fetched, setFetched] = useState<FlightSeriesSample[] | null>(null)
   const [done, setDone] = useState(series !== undefined)
@@ -131,7 +140,7 @@ export function FlightAltitudeChart({flightId, durationSeconds, onScrub, series,
           onScrub(null)
         }}
       >
-        <polyline points={line} fill="none" stroke="#d97706" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         {cursorT != null ? (
           <line
             x1={((cursorT - tMin) / tSpan) * W}

@@ -1,7 +1,9 @@
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
 import {
   droneRegistry,
+  flightDroneColor,
   photoAircraftLabel,
+  pinDroneColor,
   pilotAircraftLabel,
   pilotKey,
   resolveFlightPilot,
@@ -352,6 +354,8 @@ export type ResultItem = {
   photo: PinDoc['photo']
   miles: number | null
   activity?: TrackDoc['activity']
+  /** Drone (orange) category shade for flights and aerial photos. */
+  accent?: string
 }
 
 /** Everything that passed the filters as one list: routes and flights newest first, then undated photos A–Z. */
@@ -368,6 +372,7 @@ export function resultList(shown: MapData, miles: (track: TrackDoc) => number | 
       date: pin.at,
       photo: pin.photo,
       miles: null,
+      accent: pin.isDrone ? pinDroneColor(pin, shown.flights, registry) : undefined,
     })),
     ...shown.tracks.map<ResultItem>((track) => ({
       kind: 'track',
@@ -391,6 +396,7 @@ export function resultList(shown: MapData, miles: (track: TrackDoc) => number | 
         date: flight.startedAt,
         photo: undefined,
         miles: flight.distanceMeters != null ? flight.distanceMeters / 1609.344 : null,
+        accent: flightDroneColor(flight, registry),
       }
     }),
   ]

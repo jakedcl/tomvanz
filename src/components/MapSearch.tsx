@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from 'react'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
-import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
+import {droneColorForPilot, FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {trackColor} from '@/lib/track-color'
 import {
   activeFilterCount,
@@ -140,14 +140,16 @@ function ResultThumb({item}: {item: ResultItem}) {
         src={urlFor(item.photo).width(112).height(112).fit('crop').url()}
         alt={sanityImageAlt(item.photo, item.title)}
         className="h-11 w-11 shrink-0 rounded-lg object-cover"
+        style={item.accent ? {boxShadow: `0 0 0 2px #fff, 0 0 0 3px ${item.accent}`} : undefined}
       />
     )
   }
+  const droneAccent = item.accent ?? (item.kind === 'flight' ? FLIGHT_PATH_COLOR : undefined)
   if (item.kind === 'flight') {
     return (
       <div
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
-        style={{background: `linear-gradient(160deg, ${FLIGHT_PATH_COLOR} 0%, #1a1a1a 85%)`}}
+        style={{background: `linear-gradient(160deg, ${droneAccent} 0%, #1a1a1a 85%)`}}
         aria-hidden
       >
         <svg viewBox="0 0 44 44" className="h-full w-full">
@@ -184,6 +186,17 @@ function ResultThumb({item}: {item: ResultItem}) {
           <circle cx="9" cy="31" r="3" fill="white" />
           <circle cx="35" cy="14" r="3" fill="white" />
         </svg>
+      </div>
+    )
+  }
+  if (item.accent) {
+    return (
+      <div
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-neutral-900 ring-2 ring-inset ring-white/30"
+        style={{color: item.accent, boxShadow: `inset 0 0 0 2px ${item.accent}`}}
+        aria-hidden
+      >
+        <PhotoShape className="h-5 w-5 text-current" />
       </div>
     )
   }
@@ -308,6 +321,7 @@ function PillRow({
                               key={pilot.value}
                               sub
                               active={state.pilots.includes(pilot.value)}
+                              accentColor={droneColorForPilot(pilot.label)}
                               onClick={() => onChange(togglePilot(state, pilot.value))}
                             >
                               {pilot.label}
@@ -346,6 +360,7 @@ function Chip({
   sub = false,
   disabled = false,
   title,
+  accentColor,
 }: {
   active: boolean
   onClick: () => void
@@ -354,11 +369,17 @@ function Chip({
   sub?: boolean
   disabled?: boolean
   title?: string
+  /** Pilot drone shade when this pill is active. */
+  accentColor?: string
 }) {
   const look = active
-    ? 'bg-black text-white'
+    ? accentColor
+      ? 'text-white'
+      : 'bg-black text-white'
     : sub
-      ? 'bg-white text-black/70 ring-1 ring-inset ring-black/15'
+      ? accentColor
+        ? 'bg-white text-black/70 ring-1 ring-inset ring-black/15'
+        : 'bg-white text-black/70 ring-1 ring-inset ring-black/15'
       : 'bg-black/[0.06] text-black/70'
   return (
     <button
@@ -367,6 +388,13 @@ function Chip({
       aria-pressed={active}
       disabled={disabled}
       title={title}
+      style={
+        active && accentColor
+          ? {backgroundColor: accentColor}
+          : !active && accentColor
+            ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
+            : undefined
+      }
       className={`shrink-0 whitespace-nowrap rounded-full font-medium ${
         sub ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]'
       } ${look} ${disabled ? 'cursor-not-allowed opacity-35' : ''}`}

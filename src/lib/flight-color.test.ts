@@ -1,0 +1,40 @@
+import {describe, expect, it} from 'vitest'
+
+import {droneColorForPilot, FLIGHT_PATH_COLOR, PILOT_DRONE_COLORS} from './flight-color'
+import {DEFAULT_DRONE_REGISTRY, flightDroneColor, pinDroneColor, resolveFlightPilot} from './pilot'
+import type {FlightDoc, PinDoc} from './sanity/types'
+
+describe('droneColorForPilot', () => {
+  it('maps known pilots to distinct shades', () => {
+    expect(droneColorForPilot('Tom')).toBe(PILOT_DRONE_COLORS.tom)
+    expect(droneColorForPilot('John')).toBe(PILOT_DRONE_COLORS.john)
+    expect(droneColorForPilot('Jake')).toBe(PILOT_DRONE_COLORS.jake)
+  })
+
+  it('uses Tom’s orange for unknown or missing pilots', () => {
+    expect(droneColorForPilot(undefined)).toBe(FLIGHT_PATH_COLOR)
+    expect(droneColorForPilot('')).toBe(FLIGHT_PATH_COLOR)
+  })
+
+  it('matches flight and pin resolution to the same shade', () => {
+    const registry = DEFAULT_DRONE_REGISTRY
+    const johnFlight: FlightDoc = {
+      _id: 'f',
+      title: 'x',
+      aircraft: 'DJI Mini 3',
+      aircraftSerial: '687XP3S002076E',
+      path: {type: 'LineString', coordinates: '[[0,0]]'},
+    }
+    expect(flightDroneColor(johnFlight, registry)).toBe(PILOT_DRONE_COLORS.john)
+    expect(resolveFlightPilot(johnFlight, registry)).toBe('John')
+
+    const jakePin: PinDoc = {
+      _id: 'p',
+      title: '',
+      isDrone: true,
+      cameraModel: 'FC2103',
+      location: {lat: 0, lng: 0},
+    }
+    expect(pinDroneColor(jakePin, [], registry)).toBe(PILOT_DRONE_COLORS.jake)
+  })
+})

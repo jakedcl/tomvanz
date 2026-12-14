@@ -1,4 +1,5 @@
 import {aircraftFromCameraModel} from './dji-camera'
+import {droneColorForPilot} from './flight-color'
 import type {FlightDoc, PinDoc} from './sanity/types'
 
 export type DroneRegistryEntry = {
@@ -100,4 +101,19 @@ export function photoAircraftLabel(
   const flight = pin.flightId ? flights.find((item) => item._id === pin.flightId) : undefined
   const aircraft = flight?.aircraft?.trim() || aircraftFromCameraModel(pin.cameraModel)
   return pilotAircraftLabel(resolvePhotoPilot(pin, flights, registry), aircraft)
+}
+
+export function flightDroneColor(
+  flight: Pick<FlightDoc, 'aircraft' | 'aircraftSerial'>,
+  registry: DroneRegistryEntry[],
+): string {
+  return droneColorForPilot(resolveFlightPilot(flight, registry))
+}
+
+export function pinDroneColor(
+  pin: Pick<PinDoc, 'isDrone' | 'flightId' | 'cameraModel'>,
+  flights: FlightDoc[],
+  registry: DroneRegistryEntry[],
+): string {
+  return droneColorForPilot(resolvePhotoPilot(pin, flights, registry))
 }
