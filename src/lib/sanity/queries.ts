@@ -2,6 +2,11 @@ import {defineQuery} from 'next-sanity'
 
 export const mapQuery = defineQuery(`{
   "name": coalesce(*[_type == "siteSettings"][0].name, "Tom Vanz"),
+  "drones": coalesce(*[_type == "siteSettings"][0].drones, []){
+    pilot,
+    model,
+    serial
+  },
   "tracks": *[_type == "track" && defined(route.coordinates)] | order(startedAt desc) {
     _id,
     title,
@@ -23,6 +28,7 @@ export const mapQuery = defineQuery(`{
     distanceMeters,
     maxHeightMeters,
     aircraft,
+    aircraftSerial,
     "path": {
       "type": "LineString",
       "coordinates": displayCoordinates
@@ -37,6 +43,7 @@ export const mapQuery = defineQuery(`{
     "photo": image,
     "flightId": flight._ref,
     "routeId": route._ref,
+    cameraModel,
     "isDrone": coalesce(drone, image.asset->originalFilename match "DJI_*", false)
   }
 }`)

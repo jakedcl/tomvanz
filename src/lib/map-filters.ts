@@ -1,4 +1,12 @@
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
+import {
+  droneRegistry,
+  photoAircraftLabel,
+  pilotAircraftLabel,
+  pilotKey,
+  resolveFlightPilot,
+  resolvePhotoPilot,
+} from './pilot'
 
 /*
  * How the filters think
@@ -27,6 +35,8 @@ export type MapFilterState = {
   routeKinds: RouteKind[]
   /** Drone models, only while the Flights sub-pill is on. Lower-cased. Empty means every model. */
   aircraft: string[]
+  /** Pilots, only while the Flights sub-pill is on. Lower-cased. Empty means every pilot. */
+  pilots: string[]
 }
 
 export const emptyMapFilters: MapFilterState = {
@@ -36,10 +46,12 @@ export const emptyMapFilters: MapFilterState = {
   photoKinds: [],
   routeKinds: [],
   aircraft: [],
+  pilots: [],
 }
 
 export type Pill = {kind: PhotoKind | RouteKind; label: string}
 export type AircraftPill = {value: string; label: string}
+export type PilotPill = {value: string; label: string}
 
 const WORLD_OF: Record<PhotoKind | RouteKind, World> = {
   aerial: 'aerial',
@@ -69,6 +81,10 @@ const ROUTE_KIND_ORDER: RouteKind[] = ['bike', 'hike', 'other', 'flights']
 
 const aircraftKey = (model: string) => model.trim().toLowerCase()
 
+function registryOf(data: MapData) {
+  return droneRegistry(data.drones)
+}
+
 function dateOf(value?: string): number | null {
   if (!value) return null
   const time = new Date(value).getTime()
@@ -77,6 +93,7 @@ function dateOf(value?: string): number | null {
 
 /** The pills that actually exist in the data, so the panel only offers real choices. */
 export function filterOptions(data: MapData) {
+  const registry = registryOf(data)
   const hasAerialPhotos = data.pins.some((pin) => pin.isDrone)
   const hasGroundPhotos = data.pins.some((pin) => !pin.isDrone)
   // "Aerial" / "Ground" only help when there are both kinds of photo to tell apart.
@@ -105,12 +122,27 @@ export function filterOptions(data: MapData) {
     .map(([value, label]) => ({value, label}))
     .sort((a, b) => a.label.localeCompare(b.label))
 
+  const pilotLabels = new Map<string, string>()
+  for (const flight of data.flights) {
+    const pilot = resolveFlightPilot(flight, registry)
+    if (pilot) pilotLabels.set(pilotKey(pilot), pilot)
+  }
+  for (const pin of data.pins) {
+    if (!pin.isDrone) continue
+    const pilot = resolvePhotoPilot(pin, data.flights, registry)
+    if (pilot) pilotLabels.set(pilotKey(pilot), pilot)
+  }
+  const pilots: PilotPill[] = [...pilotLabels.entries()]
+    .map(([value, label]) => ({value, label}))
+    .sort((a, b) => a.label.localeCompare(b.label))
+
   return {
     hasPhotos: data.pins.length > 0,
     hasRoutes: data.tracks.length > 0 || data.flights.length > 0,
     photoKinds,
     routeKinds,
     aircraft,
+    pilots,
   }
 }
 
@@ -143,8 +175,10 @@ export function normalizeMapFilters(state: MapFilterState): MapFilterState {
     photoKinds = photoKinds.filter((kind) => WORLD_OF[kind] === 'ground')
     routeKinds = routeKinds.filter((kind) => WORLD_OF[kind] === 'ground')
   }
-  const aircraft = routeKinds.includes('flights') ? [...new Set(state.aircraft)] : []
-  return {...state, photoKinds, routeKinds, aircraft}
+  const flightsOn = routeKinds.includes('flights')
+  const aircraft = flightsOn ? [...new Set(state.aircraft)] : []
+  const pilots = flightsOn ? [...new Set(state.pilots)] : []
+  return {...state, photoKinds, routeKinds, aircraft, pilots}
 }
 
 /** The Photos or Routes pill. Turning it off also turns off the pills that hang off it. */
@@ -174,6 +208,13 @@ export function toggleAircraft(state: MapFilterState, model: string): MapFilterS
   return normalizeMapFilters({...state, aircraft})
 }
 
+/** A pilot, shown while Flights is on. */
+export function togglePilot(state: MapFilterState, pilot: string): MapFilterState {
+  const key = pilotKey(pilot)
+  const pilots = state.pilots.includes(key) ? state.pilots.filter((item) => item !== key) : [...state.pilots, key]
+  return normalizeMapFilters({...state, pilots})
+}
+
 /** True when a pill is on. Search text is not a filter: it never hides anything on the map. */
 export function filtersActive(state: MapFilterState) {
   return activeFilterCount(state) > 0
@@ -186,7 +227,8 @@ export function activeFilterCount(state: MapFilterState) {
     (state.routes ? 1 : 0) +
     state.photoKinds.length +
     state.routeKinds.length +
-    state.aircraft.length
+    state.aircraft.length +
+    state.pilots.length
   )
 }
 
@@ -200,11 +242,16 @@ function matchesQuery(query: string, ...fields: (string | undefined)[]) {
 const showsPhotos = (state: MapFilterState) => state.photos || !state.routes
 const showsRoutes = (state: MapFilterState) => state.routes || !state.photos
 
-function pinOk(state: MapFilterState, world: World | null, pin: PinDoc) {
+function pinOk(state: MapFilterState, world: World | null, pin: PinDoc, data: MapData) {
   if (!showsPhotos(state)) return false
   const kind: PhotoKind = pin.isDrone ? 'aerial' : 'ground'
-  if (state.photoKinds.length > 0) return state.photoKinds.includes(kind)
-  return world === null || WORLD_OF[kind] === world
+  if (state.photoKinds.length > 0 && !state.photoKinds.includes(kind)) return false
+  if (state.photoKinds.length === 0 && world !== null && WORLD_OF[kind] !== world) return false
+  if (state.routeKinds.includes('flights') && state.pilots.length > 0 && pin.isDrone) {
+    const pilot = resolvePhotoPilot(pin, data.flights, registryOf(data))
+    if (!pilot || !state.pilots.includes(pilotKey(pilot))) return false
+  }
+  return true
 }
 
 function trackOk(state: MapFilterState, world: World | null, track: TrackDoc) {
@@ -213,12 +260,18 @@ function trackOk(state: MapFilterState, world: World | null, track: TrackDoc) {
   return world === null || world === 'ground'
 }
 
-function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc) {
+function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc, registry: ReturnType<typeof registryOf>) {
   if (!showsRoutes(state)) return false
   if (state.routeKinds.length > 0) {
     if (!state.routeKinds.includes('flights')) return false
-    if (state.aircraft.length === 0) return true
-    return Boolean(flight.aircraft && state.aircraft.includes(aircraftKey(flight.aircraft)))
+    if (state.aircraft.length > 0) {
+      if (!flight.aircraft || !state.aircraft.includes(aircraftKey(flight.aircraft))) return false
+    }
+    if (state.pilots.length > 0) {
+      const pilot = resolveFlightPilot(flight, registry)
+      if (!pilot || !state.pilots.includes(pilotKey(pilot))) return false
+    }
+    return true
   }
   return world === null || world === 'aerial'
 }
@@ -231,22 +284,40 @@ export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
   const state = normalizeMapFilters(input)
   if (!filtersActive(state) && !state.query.trim()) return data
   const world = worldOf(state)
+  const registry = registryOf(data)
   return {
     ...data,
     pins: data.pins.filter(
       (pin) =>
-        pinOk(state, world, pin) &&
-        matchesQuery(state.query, pin.title, pin.note, pin.isDrone ? 'drone' : undefined),
+        pinOk(state, world, pin, data) &&
+        matchesQuery(
+          state.query,
+          pin.title,
+          pin.note,
+          pin.isDrone ? 'drone' : undefined,
+          pin.isDrone ? resolvePhotoPilot(pin, data.flights, registry) : undefined,
+        ),
     ),
     tracks: data.tracks.filter(
       (track) =>
         trackOk(state, world, track) && matchesQuery(state.query, track.title, TRACK_LABELS[track.activity]),
     ),
-    flights: data.flights.filter(
-      (flight) =>
-        flightOk(state, world, flight) &&
-        matchesQuery(state.query, flight.title, flight.place, flight.aircraft, 'flight', 'drone'),
-    ),
+    flights: data.flights.filter((flight) => {
+      const pilot = resolveFlightPilot(flight, registry)
+      return (
+        flightOk(state, world, flight, registry) &&
+        matchesQuery(
+          state.query,
+          flight.title,
+          flight.place,
+          flight.aircraft,
+          pilot,
+          pilotAircraftLabel(pilot, flight.aircraft),
+          'flight',
+          'drone',
+        )
+      )
+    }),
   }
 }
 
@@ -261,7 +332,14 @@ export function visibleOnMap(data: MapData, state: MapFilterState): MapData {
 /** True when two states have the same pills on (whatever the search text is). */
 export function samePills(a: MapFilterState, b: MapFilterState): boolean {
   const pills = (state: MapFilterState) =>
-    JSON.stringify([state.photos, state.routes, state.photoKinds, state.routeKinds, state.aircraft])
+    JSON.stringify([
+      state.photos,
+      state.routes,
+      state.photoKinds,
+      state.routeKinds,
+      state.aircraft,
+      state.pilots,
+    ])
   return pills(a) === pills(b)
 }
 
@@ -278,12 +356,15 @@ export type ResultItem = {
 
 /** Everything that passed the filters as one list: routes and flights newest first, then undated photos A–Z. */
 export function resultList(shown: MapData, miles: (track: TrackDoc) => number | null): ResultItem[] {
+  const registry = registryOf(shown)
   const items: ResultItem[] = [
     ...shown.pins.map<ResultItem>((pin) => ({
       kind: 'pin',
       id: pin._id,
       title: pin.title?.trim() || 'Untitled photo',
-      label: pin.isDrone ? 'Aerial' : 'Photo',
+      label: pin.isDrone
+        ? photoAerialResultLabel(pin, shown.flights, registry)
+        : 'Photo',
       date: pin.at,
       photo: pin.photo,
       miles: null,
@@ -298,15 +379,20 @@ export function resultList(shown: MapData, miles: (track: TrackDoc) => number | 
       miles: miles(track),
       activity: track.activity,
     })),
-    ...shown.flights.map<ResultItem>((flight) => ({
-      kind: 'flight',
-      id: flight._id,
-      title: flight.title?.trim() || 'Untitled flight',
-      label: flight.aircraft?.trim() || 'Flight',
-      date: flight.startedAt,
-      photo: undefined,
-      miles: flight.distanceMeters != null ? flight.distanceMeters / 1609.344 : null,
-    })),
+    ...shown.flights.map<ResultItem>((flight) => {
+      const pilot = resolveFlightPilot(flight, registry)
+      const label =
+        pilotAircraftLabel(pilot, flight.aircraft) ?? flight.aircraft?.trim() ?? 'Flight'
+      return {
+        kind: 'flight',
+        id: flight._id,
+        title: flight.title?.trim() || 'Untitled flight',
+        label,
+        date: flight.startedAt,
+        photo: undefined,
+        miles: flight.distanceMeters != null ? flight.distanceMeters / 1609.344 : null,
+      }
+    }),
   ]
   const time = (item: ResultItem) => dateOf(item.date)
   return items.sort((a, b) => {
@@ -317,6 +403,14 @@ export function resultList(shown: MapData, miles: (track: TrackDoc) => number | 
     if (tb == null) return -1
     return tb - ta
   })
+}
+
+function photoAerialResultLabel(
+  pin: PinDoc,
+  flights: FlightDoc[],
+  registry: ReturnType<typeof registryOf>,
+): string {
+  return photoAircraftLabel(pin, flights, registry) ?? 'Aerial'
 }
 
 export function trackCoords(track: TrackDoc) {

@@ -13,6 +13,7 @@ import {
   toggleAircraft,
   toggleGroup,
   toggleKind,
+  togglePilot,
   visibleOnMap,
   worldOf,
   type MapFilterState,
@@ -80,7 +81,10 @@ function pressAll(steps: (string | [string, string])[], start: MapFilterState = 
   let state = start
   for (const step of steps) {
     if (step === 'photos' || step === 'routes') state = toggleGroup(state, step)
-    else if (Array.isArray(step)) state = toggleAircraft(state, step[1])
+    else if (Array.isArray(step)) {
+      if (step[0] === 'pilot') state = togglePilot(state, step[1])
+      else state = toggleAircraft(state, step[1])
+    }
     else state = toggleKind(state, step as PhotoKind | RouteKind)
   }
   return state
@@ -258,6 +262,35 @@ describe('Routes sub-pills and drone models', () => {
     expect(withModel.aircraft).toEqual(['dji mini 3'])
     expect(toggleKind(withModel, 'flights').aircraft).toEqual([])
     expect(toggleGroup(withModel, 'routes').aircraft).toEqual([])
+    const withPilot = pressAll(['routes', 'flights', ['pilot', 'Tom']])
+    expect(withPilot.pilots).toEqual(['tom'])
+    expect(toggleKind(withPilot, 'flights').pilots).toEqual([])
+  })
+
+  it('a pilot narrows flights and matching aerial photos', () => {
+    const richWithSerial = {
+      ...rich,
+      flights: [
+        {...rich.flights[0]!, aircraftSerial: '687XN8R002051Q'},
+        rich.flights[1]!,
+      ],
+      pins: [
+        ...rich.pins,
+        {
+          _id: 'tom-drone',
+          title: 'Tom shot',
+          isDrone: true,
+          flightId: 'f-mini',
+          location: {lat: 44.1, lng: -74},
+        },
+      ],
+    }
+    const tomOnly = applyMapFilters(
+      richWithSerial,
+      pressAll(['photos', 'routes', 'flights', ['pilot', 'Tom']]),
+    )
+    expect(ids(tomOnly.flights)).toEqual(['f-mini'])
+    expect(tomOnly.pins.map((p) => p._id)).toEqual(['tom-drone'])
   })
 
   it('turning Photos or Routes off clears the pills that hang off it', () => {
@@ -279,6 +312,7 @@ describe('it is impossible to reach a state that makes no sense', () => {
       (kind) => (s: MapFilterState) => toggleKind(s, kind),
     ),
     (s) => toggleAircraft(s, 'DJI Mini 3'),
+    (s) => togglePilot(s, 'Tom'),
   ]
 
   it('after every possible series of up to 5 presses, the rules still hold', () => {
@@ -288,7 +322,10 @@ describe('it is impossible to reach a state that makes no sense', () => {
       expect(worlds.size).toBeLessThanOrEqual(1)
       if (!state.photos) expect(state.photoKinds).toEqual([])
       if (!state.routes) expect(state.routeKinds).toEqual([])
-      if (!state.routeKinds.includes('flights')) expect(state.aircraft).toEqual([])
+      if (!state.routeKinds.includes('flights')) {
+        expect(state.aircraft).toEqual([])
+        expect(state.pilots).toEqual([])
+      }
       expect(normalizeMapFilters(state)).toEqual(state)
       checked += 1
       if (depth === 0) return

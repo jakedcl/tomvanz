@@ -1,6 +1,7 @@
 /** DJI internal camera codes → aircraft label (matches flight log `aircraft` strings). */
 export const DJI_CAMERA_MODEL_TO_AIRCRAFT: Record<string, string> = {
   FC3682: 'DJI Mini 3',
+  FC7203: 'DJI Mini SE',
   FC2103: 'DJI Mavic Air',
   FC3411: 'DJI Air 2S',
 }
