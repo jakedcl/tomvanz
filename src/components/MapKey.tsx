@@ -75,7 +75,7 @@ function MapKeyMobile() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className={`tv-glass-1 flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-[12px] font-semibold text-white ${
+        className={`tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-3 text-[12px] font-semibold text-white ${
           open ? 'invisible' : ''
         }`}
       >
