@@ -52,13 +52,12 @@ export function stateFromMainChip(chip: MainChip, options: FilterOptions, query 
       routeKinds: ['flights'],
     })
   }
-  const kinds = groundKindsForData(options)
   return normalizeMapFilters({
     ...emptyMapFilters,
     query,
     photos: false,
     routes: true,
-    routeKinds: kinds.length > 0 ? kinds : [...GROUND_ROUTE_KINDS],
+    routeKinds: [],
   })
 }
 
@@ -69,11 +68,7 @@ export function toggleMapSubChip(
   options: FilterOptions,
 ): MapFilterState {
   const next = toggleKind(state, kind)
-  const normalized = normalizeMapFilters(next)
-  if (mainChipFromState(state) === 'routes' && normalized.routes && normalized.routeKinds.length === 0) {
-    return stateFromMainChip('all', options, state.query)
-  }
-  return normalized
+  return normalizeMapFilters(next)
 }
 
 export function toggleMapAircraft(state: MapFilterState, model: string): MapFilterState {
@@ -114,9 +109,12 @@ export function stripPhotoPins(data: MapData, shown: MapData): PinDoc[] {
   }
   return shown.pins.filter((pin) => {
     if (!pin.photo?.asset) return false
-    if (pin.flightId && coverPhotoForFlight(data, pin.flightId)) {
-      const coverId = coveredPhotoIdForFlight(data, pin.flightId)
-      if (coverId === pin._id) return false
+    if (pin.flightId) {
+      const flightInStrip = shown.flights.some((f) => f._id === pin.flightId)
+      if (flightInStrip && coverPhotoForFlight(data, pin.flightId)) {
+        const coverId = coveredPhotoIdForFlight(data, pin.flightId)
+        if (coverId === pin._id) return false
+      }
     }
     if (pin.routeId) {
       const track = shown.tracks.find((t) => t._id === pin.routeId)

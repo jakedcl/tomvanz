@@ -12,6 +12,9 @@ export const PILOT_DRONE_COLORS = {
 
 export const DEFAULT_DRONE_COLOR = FLIGHT_PATH_COLOR
 
+/** Flights and photos with no resolved pilot (not Tom's default orange). */
+export const UNASSIGNED_DRONE_COLOR = '#a8a29e'
+
 export function droneColorForPilot(pilot: string | undefined): string {
   const key = pilot?.trim().toLowerCase()
   if (key === 'john') return PILOT_DRONE_COLORS.john

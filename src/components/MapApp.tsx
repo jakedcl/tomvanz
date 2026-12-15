@@ -16,7 +16,7 @@ import {useMounted} from '@/lib/use-mounted'
 import {ReplayController} from '@/lib/flyover/replay-controller'
 import {useReplayState} from './ReplayControls'
 import {trackMiles} from '@/lib/track-mileage'
-import {latestStripItems, mainChipFromState} from '@/lib/map-chip-filters'
+import {latestStripItems} from '@/lib/map-chip-filters'
 import {
   applyMapFilters,
   emptyMapFilters,
@@ -76,6 +76,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     () => resultList(applyMapFilters(allData, mapFilters), (track) => trackMiles(track)),
     [allData, mapFilters],
   )
+  const selectedStillVisible = useMemo(() => {
+    if (!selected) return false
+    if (selected.kind === 'track') return data.tracks.some((item) => item._id === selected.id)
+    if (selected.kind === 'flight') return data.flights.some((item) => item._id === selected.id)
+    return data.pins.some((item) => item._id === selected.id)
+  }, [selected, data])
+  const card = selectedStillVisible ? selected : null
   const [pileMembers, setPileMembers] = useState<BunchMember[] | null>(null)
   const [pileIndex, setPileIndex] = useState(0)
   const [mapFailed, setMapFailed] = useState(false)
@@ -92,6 +99,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const onChromeBottom = useCallback((px: number) => setChromeBottom(px), [])
   const [controlStackBottom, setControlStackBottom] = useState(0)
   const onControlStackBottom = useCallback((px: number) => setControlStackBottom(px), [])
+  const [mapZoom, setMapZoom] = useState<{zoomIn: () => void; zoomOut: () => void} | null>(null)
+  const returnToListRef = useRef(false)
+  const uiHistoryRef = useRef({selected: null as SelectedItem | null, listOpen: false})
   // The replay of the open flight or route. The panel's controls and charts drive it; the map draws it.
   const [replay] = useState(() => new ReplayController())
   useEffect(() => {
@@ -132,10 +142,16 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   // On a phone, choosing something raises the sheet to show it.
   const select = useCallback((item: SelectedItem | null) => {
     setPileMembers(null)
+    if (item && listOpen) returnToListRef.current = true
+    if (!item) returnToListRef.current = false
     setSelected(item)
     setListOpen(false)
     if (item) setSnap('half')
     else setSnap('peek')
+  }, [listOpen])
+
+  const navigateBack = useCallback(() => {
+    window.history.back()
   }, [])
 
   const openPile = useCallback((members: BunchMember[]) => {
@@ -152,7 +168,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     if (!isDesktop) setSnap('half')
   }, [isDesktop])
 
-  // Keep the address bar pointing at whatever is open, so the link can be shared.
+  useEffect(() => {
+    if (selected && !selectedStillVisible) setSelected(null)
+  }, [selected, selectedStillVisible])
+
+  // Push history entries when layers open so browser / gesture back closes the map UI first.
   useEffect(() => {
     const url = new URL(window.location.href)
     url.searchParams.delete('photo')
@@ -162,8 +182,43 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       const key = selected.kind === 'pin' ? 'photo' : selected.kind === 'flight' ? 'flight' : 'track'
       url.searchParams.set(key, selected.id)
     }
-    window.history.replaceState(window.history.state, '', url)
-  }, [selected])
+    const nextUrl = url.toString()
+    const prev = uiHistoryRef.current
+    const openedDetail = Boolean(selected && !prev.selected)
+    const openedList = Boolean(listOpen && !prev.listOpen && !selected)
+    if (openedDetail || openedList) {
+      window.history.pushState({tvMap: true}, '', nextUrl)
+    } else {
+      window.history.replaceState(window.history.state, '', nextUrl)
+    }
+    uiHistoryRef.current = {selected, listOpen}
+  }, [selected, listOpen])
+
+  useEffect(() => {
+    const onPop = () => {
+      if (selected) {
+        if (returnToListRef.current) {
+          returnToListRef.current = false
+          setSelected(null)
+          setListOpen(true)
+          if (!isDesktop) setSnap('half')
+          uiHistoryRef.current = {selected: null, listOpen: true}
+        } else {
+          setSelected(null)
+          if (!isDesktop) setSnap('peek')
+          uiHistoryRef.current = {selected: null, listOpen: false}
+        }
+        return
+      }
+      if (listOpen) {
+        setListOpen(false)
+        if (!isDesktop) setSnap('peek')
+        uiHistoryRef.current = {selected: null, listOpen: false}
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [selected, listOpen, isDesktop])
 
   const pickResult = useCallback(
     (item: ResultItem) => {
@@ -181,22 +236,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const total = allData.tracks.length + allData.flights.length + allData.pins.length
   const matching = data.tracks.length + data.flights.length + data.pins.length
 
-  const selectedStillVisible = useMemo(() => {
-    if (!selected) return false
-    if (selected.kind === 'track') return data.tracks.some((item) => item._id === selected.id)
-    if (selected.kind === 'flight') return data.flights.some((item) => item._id === selected.id)
-    return data.pins.some((item) => item._id === selected.id)
-  }, [selected, data])
-
-  const card = selectedStillVisible ? selected : null
-
   // What the panel shows: the selected item's details, or the pills and the results list.
   const details = card ? (
     <DetailsPanel
       data={data}
       selected={card}
       sheetBody={!isDesktop}
-      onBack={() => select(null)}
+      onBack={navigateBack}
       replay={replay}
       // Dragging along a profile moves the replay marker there (and pauses it).
       onFlightScrub={(sample) => {
@@ -251,15 +297,16 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       <ResultsList results={results} total={total} onPick={pickResult} variant="panel" />
     )
 
-  const stripItems = useMemo(() => latestStripItems(allData, data), [allData, data])
-  const mainChip = mainChipFromState(pills)
+  const stripFiltered = useMemo(() => applyMapFilters(allData, mapFilters), [allData, mapFilters])
+  const stripItems = useMemo(() => latestStripItems(allData, stripFiltered), [allData, stripFiltered])
   const seeAllCount = results.length
   const desktopListOpen = Boolean(isDesktop && listOpen && !card)
   const desktopPanelOpen = Boolean(isDesktop && card)
   const desktopSideOpen = desktopPanelOpen || desktopListOpen
   const desktopInsetLeft = desktopSideOpen ? 424 : 0
   const searchResultsOpen = searchOpen && mapFilters.query.trim().length > 0
-  const showLatestStrip = !card && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
+  const showLatestStrip =
+    !card && !desktopListOpen && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
   const replayUi = useReplayState(replay)
   const topChromeInset = chromeHeight
   const replayInSheet = !isDesktop && Boolean(card) && (snap === 'half' || snap === 'full')
@@ -310,6 +357,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             replay={replay}
             onRequestThreeD={changeThreeD}
             onUserPan={lowerSheet}
+            showNavigationZoom={!isDesktop}
+            onRegisterZoom={setMapZoom}
           />
         )}
         {!mapFailed && loadFailed ? (
@@ -407,12 +456,14 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         onHeightChange={onChromeHeight}
         onChromeBottom={onChromeBottom}
         onControlStackBottom={onControlStackBottom}
+        onZoomIn={mapZoom ? () => mapZoom.zoomIn() : undefined}
+        onZoomOut={mapZoom ? () => mapZoom.zoomOut() : undefined}
+        showDesktopZoom={isDesktop}
       />
 
       <LatestStrip
         items={stripItems}
         totalCount={seeAllCount}
-        seeAllLabel={mainChip === 'flights' ? String(allData.flights.length) : undefined}
         onOpen={select}
         onSeeAll={openFullList}
         hidden={!showLatestStrip}
@@ -424,7 +475,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           {desktopPanelOpen ? (
             details
           ) : desktopListOpen ? (
-            <DesktopListPanel onClose={() => setListOpen(false)}>{listBody}</DesktopListPanel>
+            <DesktopListPanel onClose={navigateBack}>{listBody}</DesktopListPanel>
           ) : null}
         </MapDetailPanel>
       ) : null}
@@ -442,7 +493,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
                 selected={card}
                 replay={replay}
                 onPlay={startReplay}
-                onBack={() => select(null)}
+                onBack={navigateBack}
                 hideReplayControl={snap === 'peek'}
               />
             ) : null

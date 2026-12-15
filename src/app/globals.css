@@ -384,6 +384,24 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
 }
 
 @media (min-width: 768px) {
+  [data-map-ui] .maplibregl-ctrl-bottom-left {
+    left: auto !important;
+    right: 16px !important;
+    top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 200px) + 4px) !important;
+    bottom: auto !important;
+  }
+
+  [data-map-ui] .maplibregl-ctrl-attrib-button {
+    background: rgba(20, 20, 22, 0.78) !important;
+    backdrop-filter: blur(20px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    color: #fff !important;
+    height: 44px !important;
+    width: 44px !important;
+  }
+
   .maplibregl-ctrl-bottom-right {
     right: 16px !important;
     top: 70px;

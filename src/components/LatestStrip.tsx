@@ -1,5 +1,6 @@
 'use client'
 
+import {useRef, type WheelEvent} from 'react'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMapDate} from '@/lib/format-map-date'
 import {droneColorForPilot} from '@/lib/flight-color'
@@ -79,9 +80,18 @@ function pilotDotColor(data: MapData, item: StripItem): string {
 }
 
 export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, hidden, data}: Props) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null)
+
   if (hidden || (items.length === 0 && totalCount === 0)) return null
 
   const seeAllText = seeAllLabel ?? String(totalCount)
+
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current
+    if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+    el.scrollLeft += event.deltaY
+    event.preventDefault()
+  }
 
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
@@ -96,6 +106,8 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
         </button>
       </div>
       <div
+        ref={scrollerRef}
+        onWheel={onWheel}
         className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
         style={{
           maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
@@ -129,6 +141,8 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
                     src={thumb}
                     alt={cover ? sanityImageAlt(cover, titleOf(item)) : titleOf(item)}
                     className="h-full w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
                   />
                 ) : null}
                 <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">

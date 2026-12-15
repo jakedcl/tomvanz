@@ -25,6 +25,9 @@ type Props = {
   onHeightChange: (px: number) => void
   /** Distance from the map container top to the bottom of this chrome (phone full sheet). */
   onChromeBottom?: (px: number) => void
+  onZoomIn?: () => void
+  onZoomOut?: () => void
+  showDesktopZoom?: boolean
   /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
   onControlStackBottom?: (px: number) => void
 }
@@ -47,6 +50,9 @@ export function MapChrome({
   chromeReduced,
   onHeightChange,
   onChromeBottom,
+  onZoomIn,
+  onZoomOut,
+  showDesktopZoom,
   onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -122,7 +128,14 @@ export function MapChrome({
         )}
         <div className="flex-1" />
         <div ref={stackRef} className="pointer-events-auto">
-          <MapControlStack threeD={threeD} onChangeThreeD={onChangeThreeD} hideZoom={hideZoom} />
+          <MapControlStack
+            threeD={threeD}
+            onChangeThreeD={onChangeThreeD}
+            hideZoom={hideZoom}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            showDesktopZoom={showDesktopZoom}
+          />
         </div>
       </div>
     </div>

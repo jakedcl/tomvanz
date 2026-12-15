@@ -75,20 +75,38 @@ describe('stateFromMainChip', () => {
     expect(next.photos).toBe(false)
   })
 
-  it('clearing every route sub-chip goes back to all', () => {
+  it('routes chip starts with no sub-chips selected', () => {
+    const state = stateFromMainChip('routes', options)
+    expect(state.routeKinds).toEqual([])
+    expect(mainChipFromState(state)).toBe('routes')
+  })
+
+  it('clearing every route sub-chip stays on routes', () => {
     let state = stateFromMainChip('routes', options)
-    for (const kind of ['hike', 'bike', 'run', 'other'] as const) {
-      if (state.routeKinds.includes(kind)) {
-        state = toggleMapSubChip(state, kind, options)
-      }
-    }
-    expect(mainChipFromState(state)).toBe('all')
+    state = toggleMapSubChip(state, 'hike', options)
+    state = toggleMapSubChip(state, 'hike', options)
+    expect(mainChipFromState(state)).toBe('routes')
+    expect(state.routeKinds).toEqual([])
   })
 })
 
 describe('coverPhotoForFlight', () => {
   it('uses first linked pin with an asset', () => {
     expect(coverPhotoForFlight(data, 'f1')?.asset?._ref).toBe('img-cover')
+  })
+})
+
+describe('stripPhotoPins', () => {
+  it('keeps a flight cover photo when that flight is filtered off the strip', () => {
+    const shown = {
+      ...data,
+      flights: [],
+      pins: data.pins,
+    }
+    const pins = latestStripItems(data, shown)
+      .filter((i) => i.kind === 'pin')
+      .map((i) => i.id)
+    expect(pins).toContain('p-cover')
   })
 })
 

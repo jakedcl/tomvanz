@@ -81,16 +81,18 @@ export function MainFilterChips({
   onChange,
   filterGroups,
   className = '',
-}: FilterProps & {filterGroups: FilterOptions; className?: string}) {
+  mobileGlass,
+}: FilterProps & {filterGroups: FilterOptions; className?: string; mobileGlass?: boolean}) {
   const active = mainChipFromState(state)
   return (
-    <div className={`flex flex-wrap items-center gap-1 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-2 md:gap-1 ${className}`}>
       {MAIN_CHIPS.map((chip) => (
         <Chip
           key={chip.id}
           active={active === chip.id}
           onClick={() => onChange(stateFromMainChip(chip.id, filterGroups, state.query))}
           large
+          glass={mobileGlass}
         >
           {chip.label}
         </Chip>
@@ -136,8 +138,8 @@ export function FilterChipRow({
   return (
     <div className="pointer-events-auto flex flex-col gap-2">
       {showMain ? (
-        <div className="tv-chip-row flex flex-wrap gap-2 rounded-2xl p-1 md:bg-transparent md:p-0">
-          <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} />
+        <div className="flex flex-wrap gap-2 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
+          <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} mobileGlass />
         </div>
       ) : null}
       {hasFlights ? (
@@ -524,6 +526,7 @@ function Chip({
   disabled = false,
   title,
   accentColor,
+  glass,
 }: {
   active: boolean
   onClick: () => void
@@ -533,6 +536,7 @@ function Chip({
   disabled?: boolean
   title?: string
   accentColor?: string
+  glass?: boolean
 }) {
   const look = active
     ? accentColor
@@ -540,8 +544,16 @@ function Chip({
       : 'bg-white text-[#111]'
     : sub
       ? 'bg-white/10 text-white/90 ring-1 ring-inset ring-white/20'
-      : 'bg-white/10 text-white/90'
-  const height = large ? 'min-h-11 md:min-h-12 px-4 text-[15px]' : sub ? 'min-h-11 px-3 text-[13px]' : 'min-h-11 px-4 text-[15px]'
+      : glass
+        ? 'tv-glass-1 text-white/90'
+        : 'bg-white/10 text-white/90'
+  const height = large
+    ? glass
+      ? 'min-h-11 px-3.5 text-[13px] md:min-h-12 md:px-4 md:text-[15px]'
+      : 'min-h-11 md:min-h-12 px-4 text-[15px]'
+    : sub
+      ? 'min-h-11 px-3 text-[13px]'
+      : 'min-h-11 px-4 text-[15px]'
   return (
     <button
       type="button"

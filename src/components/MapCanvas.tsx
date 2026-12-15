@@ -78,6 +78,9 @@ type Props = {
   topChromeInset?: number
   /** Skip the map popup when the phone sheet already shows this photo. */
   suppressPinPopup?: boolean
+  /** When false (desktop), zoom is driven from {@link onRegisterZoom} instead of MapLibre controls. */
+  showNavigationZoom?: boolean
+  onRegisterZoom?: (api: {zoomIn: () => void; zoomOut: () => void} | null) => void
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
@@ -282,6 +285,8 @@ export function MapCanvas({
   onUserPan,
   topChromeInset = 0,
   suppressPinPopup = false,
+  showNavigationZoom = true,
+  onRegisterZoom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -392,7 +397,13 @@ export function MapCanvas({
     }
 
     mapRef.current = map
-    map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    if (showNavigationZoom) {
+      map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    }
+    onRegisterZoom?.({
+      zoomIn: () => map.zoomIn({duration: 280}),
+      zoomOut: () => map.zoomOut({duration: 280}),
+    })
     map.on('error', (event) => {
       // A tile that fails to download (imagery or elevation) is usually a passing hiccup at the
       // tile server. MapLibre just leaves a gap and retries, so it must not take down the map.
@@ -486,6 +497,7 @@ export function MapCanvas({
     })
 
     return () => {
+      onRegisterZoom?.(null)
       resizeObserver.disconnect()
       flyoverRef.current?.dispose()
       flyoverRef.current = null
@@ -495,7 +507,7 @@ export function MapCanvas({
       map.remove()
       mapRef.current = null
     }
-  }, [fallbackMarker])
+  }, [fallbackMarker, onRegisterZoom, showNavigationZoom])
 
   const firstThreeD = useRef(true)
   useEffect(() => {

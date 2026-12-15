@@ -1,5 +1,5 @@
 import {aircraftFromCameraModel} from './dji-camera'
-import {droneColorForPilot} from './flight-color'
+import {droneColorForPilot, UNASSIGNED_DRONE_COLOR} from './flight-color'
 import type {FlightDoc, PinDoc} from './sanity/types'
 
 export type DroneRegistryEntry = {
@@ -107,7 +107,8 @@ export function flightDroneColor(
   flight: Pick<FlightDoc, 'aircraft' | 'aircraftSerial'>,
   registry: DroneRegistryEntry[],
 ): string {
-  return droneColorForPilot(resolveFlightPilot(flight, registry))
+  const pilot = resolveFlightPilot(flight, registry)
+  return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
 }
 
 export function pinDroneColor(

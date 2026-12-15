@@ -34,7 +34,9 @@ function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
   return (
     <aside
       aria-label="Map key"
-      className={`tv-glass-1 tv-panel-in max-w-[min(280px,calc(100vw-32px))] rounded-2xl p-4 ${mobile ? 'absolute left-4 top-[calc(72px+env(safe-area-inset-top))] z-20' : ''}`}
+      className={`tv-glass-1 tv-panel-in max-w-[min(280px,calc(100vw-32px))] rounded-2xl p-4 ${
+        mobile ? 'absolute left-0 top-[calc(100%+8px)] z-50' : ''
+      }`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">Key</p>
@@ -67,16 +69,22 @@ function MapKeyMobile() {
   const [open, setOpen] = useState(false)
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
-      >
-        Key
-      </button>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
+        >
+          Key
+        </button>
+      </div>
     )
   }
-  return <KeyPanel mobile onClose={() => setOpen(false)} />
+  return (
+    <div className="relative">
+      <KeyPanel mobile onClose={() => setOpen(false)} />
+    </div>
+  )
 }
 
 /** Desktop: always expanded (no client-only state). Mobile: collapsed “Key” button first. */

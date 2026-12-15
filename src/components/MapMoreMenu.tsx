@@ -42,6 +42,14 @@ export function MapMoreMenu() {
           >
             Video compressor
           </Link>
+          <Link
+            role="menuitem"
+            href="/admin"
+            className="flex min-h-11 items-center px-4 text-[15px] text-white hover:bg-white/10"
+            onClick={() => setMenuOpen(false)}
+          >
+            Admin
+          </Link>
         </div>
       ) : null}
     </div>

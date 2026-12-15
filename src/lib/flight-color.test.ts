@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {ciede2000} from './ciede2000'
-import {droneColorForPilot, FLIGHT_PATH_COLOR, PILOT_DRONE_COLORS} from './flight-color'
+import {droneColorForPilot, FLIGHT_PATH_COLOR, PILOT_DRONE_COLORS, UNASSIGNED_DRONE_COLOR} from './flight-color'
 import {DEFAULT_DRONE_REGISTRY, flightDroneColor, pinDroneColor, resolveFlightPilot} from './pilot'
 import type {FlightDoc, PinDoc} from './sanity/types'
 
@@ -44,5 +44,16 @@ describe('droneColorForPilot', () => {
       location: {lat: 0, lng: 0},
     }
     expect(pinDroneColor(jakePin, [], registry)).toBe(PILOT_DRONE_COLORS.jake)
+  })
+
+  it('draws unassigned flights in neutral gray', () => {
+    const unassigned: FlightDoc = {
+      _id: 'u',
+      title: 'x',
+      aircraft: 'DJI Air 2S',
+      aircraftSerial: '3YT7L6Q003F05K',
+      path: {type: 'LineString', coordinates: '[[0,0]]'},
+    }
+    expect(flightDroneColor(unassigned, DEFAULT_DRONE_REGISTRY)).toBe(UNASSIGNED_DRONE_COLOR)
   })
 })
