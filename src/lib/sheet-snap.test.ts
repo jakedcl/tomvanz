@@ -13,12 +13,12 @@ import {
   toggleSnap,
 } from './sheet-snap'
 
-const heights = snapHeights(800, 0) // peek 84, half 400, full 784
+const heights = snapHeights(800, 0) // peek 128, half 352, full 784
 
 describe('snapHeights', () => {
   it('has a peek, a half and an almost-full height, in order', () => {
     expect(heights.peek).toBe(PEEK_CONTENT_PX)
-    expect(heights.half).toBe(400)
+    expect(heights.half).toBe(352)
     expect(heights.full).toBe(800 - 16)
     expect(heights.peek).toBeLessThan(heights.half)
     expect(heights.half).toBeLessThan(heights.full)
@@ -32,6 +32,15 @@ describe('snapHeights', () => {
     const short = snapHeights(300, 0)
     expect(short.peek).toBeLessThan(short.half)
     expect(short.half).toBeLessThan(short.full)
+  })
+
+  it('tucks full under top chrome without changing peek or half', () => {
+    const inset = 140
+    const withChrome = snapHeights(800, 0, inset)
+    expect(withChrome.peek).toBe(heights.peek)
+    expect(withChrome.half).toBe(heights.half)
+    expect(withChrome.full).toBe(800 - inset)
+    expect(withChrome.full).toBeLessThan(heights.full)
   })
 })
 
@@ -53,10 +62,10 @@ describe('toggleSnap and stepSnap', () => {
 
 describe('settleSnap', () => {
   it('lands on the nearest height when let go slowly', () => {
-    expect(settleSnap({height: 120, velocity: 0, heights, from: 'peek'})).toBe('peek')
-    expect(settleSnap({height: 300, velocity: 0, heights, from: 'peek'})).toBe('half')
+    expect(settleSnap({height: 320, velocity: 0, heights, from: 'peek'})).toBe('half')
+    expect(settleSnap({height: 360, velocity: 0, heights, from: 'peek'})).toBe('half')
     expect(settleSnap({height: 600, velocity: 0, heights, from: 'half'})).toBe('full')
-    expect(settleSnap({height: 250, velocity: 0, heights, from: 'half'})).toBe('half')
+    expect(settleSnap({height: 320, velocity: 0, heights, from: 'half'})).toBe('half')
     expect(settleSnap({height: 200, velocity: 0, heights, from: 'half'})).toBe('peek')
   })
 
@@ -70,13 +79,13 @@ describe('settleSnap', () => {
   })
 
   it('a fast swipe up jumps a level, even from a short drag', () => {
-    expect(settleSnap({height: 100, velocity: FLICK_VELOCITY + 100, heights, from: 'peek'})).toBe('half')
+    expect(settleSnap({height: 180, velocity: FLICK_VELOCITY + 100, heights, from: 'peek'})).toBe('half')
     expect(settleSnap({height: 420, velocity: FLICK_VELOCITY + 100, heights, from: 'half'})).toBe('full')
   })
 
   it('a fast swipe down jumps a level', () => {
     expect(settleSnap({height: 700, velocity: -(FLICK_VELOCITY + 100), heights, from: 'full'})).toBe('half')
-    expect(settleSnap({height: 380, velocity: -(FLICK_VELOCITY + 100), heights, from: 'half'})).toBe('peek')
+    expect(settleSnap({height: 300, velocity: -(FLICK_VELOCITY + 100), heights, from: 'half'})).toBe('peek')
   })
 
   it('a fast swipe past the ends stays at the end', () => {
@@ -179,7 +188,7 @@ describe('keyboardLayout', () => {
     expect(layout.bottom).toBe(200)
   })
 
-  it('keeps at least the search bar showing even in a tiny window', () => {
-    expect(keyboardLayout({...base, viewportHeight: 150}).height).toBeGreaterThanOrEqual(PEEK_CONTENT_PX)
+  it('uses whatever room is left in a tiny window', () => {
+    expect(keyboardLayout({...base, viewportHeight: 150}).height).toBe(54)
   })
 })

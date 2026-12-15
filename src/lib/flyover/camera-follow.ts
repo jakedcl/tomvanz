@@ -19,8 +19,8 @@ export function easeBearing(current: number, target: number, dtSeconds: number, 
  * The follow camera: close behind and a little above the marker, looking along its path. At this tilt the camera
  * sits about 200 m back (a flight) or 230 m (a route) at mid latitudes; each zoom level halves that distance.
  */
-export const FOLLOW_PITCH = 66
-export const FOLLOW_ZOOM: Record<'flight' | 'route', number> = {flight: 18.4, route: 18.2}
+export const FOLLOW_PITCH = 62
+export const FOLLOW_ZOOM: Record<'flight' | 'route', number> = {flight: 17.15, route: 17.0}
 
 export type CameraPose = {
   lng: number

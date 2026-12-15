@@ -19,6 +19,7 @@ type Props = {
   series?: FlightSeriesSample[] | null
   /** The replay of this flight: its position is drawn as a cursor, and its moment fills the readout. */
   replay?: ReplayController
+  compact?: boolean
 }
 
 const W = 300
@@ -35,6 +36,7 @@ export function FlightAltitudeChart({
   onScrub,
   series,
   replay,
+  compact = false,
 }: Props) {
   const replayFrame = useReplayCursor(replay)
   const [fetched, setFetched] = useState<FlightSeriesSample[] | null>(null)
@@ -123,7 +125,7 @@ export function FlightAltitudeChart({
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-[52px] w-full cursor-crosshair touch-none"
+        className={`${compact ? 'h-[40px]' : 'h-[52px]'} w-full cursor-crosshair touch-none`}
         role="img"
         aria-label="Flight altitude over time"
         onPointerDown={(e) => {

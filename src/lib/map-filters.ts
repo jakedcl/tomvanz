@@ -278,6 +278,8 @@ function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc,
     }
     return true
   }
+  // Routes chip alone (no Flights sub-pill): ground GPX only.
+  if (state.routes && !state.photos) return false
   return world === null || world === 'aerial'
 }
 
@@ -362,7 +364,12 @@ export type ResultItem = {
 }
 
 /** Everything that passed the filters as one list: routes and flights newest first, then undated photos A–Z. */
-export function resultList(shown: MapData, miles: (track: TrackDoc) => number | null): ResultItem[] {
+export function resultList(
+  shown: MapData,
+  miles: (track: TrackDoc) => number | null,
+  /** Full flight list for pilot / aircraft labels (unaffected by pill filters). */
+  flightsForPilot: FlightDoc[] = shown.flights,
+): ResultItem[] {
   const registry = registryOf(shown)
   const items: ResultItem[] = [
     ...shown.pins.map<ResultItem>((pin) => ({
@@ -370,12 +377,12 @@ export function resultList(shown: MapData, miles: (track: TrackDoc) => number | 
       id: pin._id,
       title: pin.title?.trim() || 'Untitled photo',
       label: pin.isDrone
-        ? photoAerialResultLabel(pin, shown.flights, registry)
+        ? photoAerialResultLabel(pin, flightsForPilot, registry)
         : 'Photo',
       date: pin.at,
       photo: pin.photo,
       miles: null,
-      accent: pin.isDrone ? pinDroneColor(pin, shown.flights, registry) : undefined,
+      accent: pin.isDrone ? pinDroneColor(pin, flightsForPilot, registry) : undefined,
     })),
     ...shown.tracks.map<ResultItem>((track) => ({
       kind: 'track',

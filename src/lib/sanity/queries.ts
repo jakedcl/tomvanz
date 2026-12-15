@@ -34,11 +34,13 @@ export const mapQuery = defineQuery(`{
       "coordinates": displayCoordinates
     }
   },
-  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(_id asc) {
+  "pins": *[_type == "photo" && defined(location.lat) && defined(location.lng) && defined(image.asset)] | order(takenAt desc) {
     _id,
     legacyId,
     "title": coalesce(title, ""),
     note,
+    takenAt,
+    "at": takenAt,
     location,
     "photo": image,
     "flightId": flight._ref,

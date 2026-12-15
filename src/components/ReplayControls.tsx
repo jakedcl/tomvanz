@@ -1,6 +1,7 @@
 'use client'
 
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react'
+import {formatDurationSeconds} from '@/lib/format-duration'
 import {replaySpeedsFor} from '@/lib/flyover/replay-track'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 
@@ -9,6 +10,19 @@ export function useReplayState(replay: ReplayController) {
   const subscribe = useCallback((callback: () => void) => replay.subscribeState(callback), [replay])
   const getState = useCallback(() => replay.getState(), [replay])
   return useSyncExternalStore(subscribe, getState, getState)
+}
+
+/** Playhead position along the loaded track, 0–1. */
+export function useReplayFraction(replay: ReplayController) {
+  const subscribe = useCallback((cb: () => void) => replay.subscribeFrames(() => cb()), [replay])
+  const getFraction = useCallback(() => {
+    const track = replay.getTrack()
+    if (!track || track.durationSeconds <= 0) return 0
+    const sample = replay.getFrame()
+    if (!sample) return 0
+    return Math.min(1, Math.max(0, sample.t / track.durationSeconds))
+  }, [replay])
+  return useSyncExternalStore(subscribe, getFraction, getFraction)
 }
 
 /**
@@ -62,27 +76,69 @@ type Props = {
   replay: ReplayController
   /** Starts playing (and turns 3D on first, since the flyover needs the terrain). */
   onPlay: () => void
+  theme?: 'light' | 'panel'
+  /** Tighter layout for the phone bottom sheet. */
+  compact?: boolean
 }
 
 /** Play or pause, the speed, and (when you've moved the camera yourself) a way to put it back on the marker. */
-export function ReplayControls({replay, onPlay}: Props) {
+export function ReplayControls({replay, onPlay, theme = 'light', compact = false}: Props) {
   const state = useReplayState(replay)
+  const fraction = useReplayFraction(replay)
   if (!state.hasTrack) return null
   const noun = state.kind === 'flight' ? 'flight' : 'route'
   const showRecenter = state.visible && !state.following && !state.reducedMotion
+  const dark = theme === 'panel'
+  const duration = state.durationSeconds
+  const current = fraction * duration
+  const timeLabel = `${formatDurationSeconds(current) ?? '0:00'} / ${formatDurationSeconds(duration) ?? '0:00'}`
+
+  const playSize = compact
+    ? 'min-h-10 gap-1 rounded-full px-2.5 text-[12px]'
+    : 'min-h-11 gap-1.5 rounded-full px-3 text-[13px] md:px-4 md:text-[15px]'
+  const speedHit = compact ? 'min-h-10 min-w-10 px-1.5 text-[11px]' : 'min-h-11 min-w-11 px-2 text-[12px] md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px]'
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-2" role="group" aria-label={`Replay this ${noun}`}>
+    <div
+      className={`px-3 pb-2 ${compact ? 'max-md:px-2.5 max-md:pb-1' : 'max-md:px-2.5 max-md:pb-1.5'}`}
+      role="group"
+      aria-label={`Replay this ${noun}`}
+    >
+      {dark ? (
+        <div className={`flex items-center gap-2 ${compact ? 'mb-1' : 'mb-1.5 md:mb-2 md:gap-3'}`}>
+          <span
+            className={`shrink-0 font-medium tabular-nums text-white/75 ${compact ? 'text-[11px]' : 'text-[12px] md:text-[13px]'}`}
+          >
+            {timeLabel}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.round(fraction * 1000)}
+            onChange={(event) => replay.seekFraction(Number(event.target.value) / 1000)}
+            aria-label="Replay position"
+            className="min-w-0 flex-1 accent-white"
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
       <button
         type="button"
         onClick={() => (state.playing ? replay.pause() : onPlay())}
         aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-        className="flex h-9 items-center gap-1.5 rounded-full bg-black px-3.5 text-[13px] font-semibold text-white"
+        className={`tv-press flex items-center font-semibold ${playSize} ${
+          dark ? 'bg-white text-[#111]' : 'bg-black text-white'
+        }`}
       >
         {state.playing ? <PauseIcon /> : <PlayIcon />}
         {state.playing ? 'Pause' : 'Replay'}
       </button>
-      <div className="flex h-9 items-center rounded-full bg-black/[0.06] p-0.5" role="group" aria-label="Replay speed">
+      <div
+        className={`flex items-center rounded-full p-0.5 ${compact ? 'min-h-10' : 'min-h-11 md:min-h-11'} ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
+        role="group"
+        aria-label="Replay speed"
+      >
         {replaySpeedsFor(state.kind, state.routeActivity).map((speed) => (
           <button
             key={speed}
@@ -90,8 +146,12 @@ export function ReplayControls({replay, onPlay}: Props) {
             onClick={() => replay.setSpeed(speed)}
             aria-pressed={state.speed === speed}
             aria-label={`${speed} times speed`}
-            className={`h-8 min-w-9 rounded-full px-2.5 text-[12px] font-semibold ${
-              state.speed === speed ? 'bg-white text-black shadow-sm' : 'text-black/55'
+            className={`tv-press rounded-full font-semibold ${speedHit} ${
+              state.speed === speed
+                ? 'bg-white text-[#111]'
+                : dark
+                  ? 'text-white/75'
+                  : 'text-black/55'
             }`}
           >
             {speed}×
@@ -103,12 +163,15 @@ export function ReplayControls({replay, onPlay}: Props) {
           type="button"
           onClick={() => replay.recenter()}
           aria-label="Re-center the camera on the marker"
-          className="flex h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 text-[12px] font-semibold text-black/75"
+          className={`tv-press flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold md:px-3 md:text-[13px] ${
+            dark ? 'bg-white/10 text-white/90' : 'bg-black/[0.06] text-black/75'
+          }`}
         >
           <RecenterIcon />
           Re-center
         </button>
       ) : null}
+      </div>
     </div>
   )
 }

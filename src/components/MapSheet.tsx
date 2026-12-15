@@ -1,6 +1,15 @@
 'use client'
 
-import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode} from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import {
   dragHeight,
   estimateVelocity,
@@ -26,21 +35,34 @@ export function MapSheet({
   snap,
   onSnapChange,
   onHeightChange,
-  header,
+  peekHeader,
+  topChromeBottom = 0,
+  fitToContent = false,
   children,
 }: {
   snap: SnapName
   onSnapChange: (snap: SnapName) => void
   /** Tells the map how tall the sheet is when it rests, so it can keep what's selected clear of it. */
   onHeightChange?: (height: number) => void
-  /** The search bar, pinned under the handle. */
-  header: ReactNode
+  /** Detail peek row (title, Replay), pinned under the handle. */
+  peekHeader?: ReactNode
+  /** Phone: keep the full snap below the floating search chrome. */
+  topChromeBottom?: number
+  /** Shrink the half snap to the detail body instead of a fixed fraction of the screen. */
+  fitToContent?: boolean
   children: ReactNode
 }) {
   const sheetRef = useRef<HTMLElement | null>(null)
   const probeRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({container: 0, safe: 0})
-  const heights = snapHeights(size.container || 700, size.safe)
+  const [contentPx, setContentPx] = useState(0)
+  const baseHeights = snapHeights(size.container || 700, size.safe, topChromeBottom)
+  const heights = useMemo(() => {
+    if (!fitToContent || contentPx <= 0) return baseHeights
+    const fitHalf = Math.min(baseHeights.full - 24, Math.max(baseHeights.peek + 8, contentPx))
+    if (fitHalf >= baseHeights.half) return baseHeights
+    return {...baseHeights, half: fitHalf}
+  }, [baseHeights, contentPx, fitToContent])
   // With the on-screen keyboard up, the sheet rises onto it and fills the room above, so the search bar is at the
   // top of what's visible and more results show.
   const [keyboard, setKeyboard] = useState({open: false, bottom: 0, height: 0})
@@ -96,7 +118,7 @@ export function MapSheet({
     }
   }, [])
 
-  const restingHeight = heights[snap]
+  const restingHeight = keyboard.open ? keyboard.height : heights[snap]
   useEffect(() => {
     onHeightChange?.(restingHeight)
   }, [restingHeight, onHeightChange])
@@ -177,6 +199,27 @@ export function MapSheet({
   // Pulling the list down while it is at the top lowers the sheet. (Needs a touch listener that can cancel the
   // scroll, which React's own handlers can't.)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!fitToContent) return
+    const sheet = sheetRef.current
+    const body = bodyRef.current
+    if (!sheet || !body) return
+    const measure = () => {
+      const scroll = body.querySelector<HTMLElement>('[data-sheet-scroll]')
+      const chrome = body.previousElementSibling as HTMLElement | null
+      const chromeH = chrome?.offsetHeight ?? 0
+      const scrollH = scroll?.scrollHeight ?? 0
+      const total = chromeH + scrollH
+      setContentPx((prev) => (Math.abs(prev - total) < 2 ? prev : total))
+    }
+    measure()
+    const ro = new ResizeObserver(() => measure())
+    ro.observe(body)
+    const scroll = body.querySelector<HTMLElement>('[data-sheet-scroll]')
+    if (scroll) ro.observe(scroll)
+    return () => ro.disconnect()
+  }, [fitToContent, children, peekHeader])
+
   useEffect(() => {
     const body = bodyRef.current
     const el = sheetRef.current
@@ -268,7 +311,7 @@ export function MapSheet({
       ref={sheetRef}
       aria-label="Map results"
       style={keyboard.open ? {height: keyboard.height, bottom: keyboard.bottom, paddingBottom: 0} : {height: restingHeight}}
-      className="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[22px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.22)] transition-[height] duration-200 ease-out motion-reduce:transition-none"
+      className="tv-glass-2 tv-sheet absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[1.25rem] pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_rgba(0,0,0,0.45)] transition-[height] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:rounded-t-3xl"
     >
       {/* Measures the home-bar space (zero where there is none). */}
       <div ref={probeRef} aria-hidden className="pointer-events-none absolute h-0 w-0 pb-[env(safe-area-inset-bottom)]" />
@@ -279,25 +322,28 @@ export function MapSheet({
         onPointerUp={(event) => finishDrag(event, false)}
         onPointerCancel={(event) => finishDrag(event, true)}
       >
-        <div className="flex h-7 items-center justify-center">
+        <div className="flex min-h-9 items-center justify-center md:min-h-11">
           <button
             type="button"
             data-sheet-handle
-            aria-label={snap === 'peek' ? 'Open results' : 'Lower results'}
+            aria-label={snap === 'peek' ? 'Open details' : 'Lower details'}
             aria-expanded={snap !== 'peek'}
             onClick={(event) => {
-              // A pointer tap is handled on release (so a drag isn't also a tap); this is for the keyboard.
               if (event.detail === 0) onSnapChange(toggleSnap(snap))
             }}
             onKeyDown={onHandleKeyDown}
-            className="flex h-7 w-24 items-center justify-center rounded-full"
+            className="flex h-9 w-24 items-center justify-center rounded-full md:h-11 md:w-28"
           >
-            <span aria-hidden className="h-1.5 w-11 rounded-full bg-black/20" />
+            <span aria-hidden className="h-1 w-9 rounded-full bg-white/35 md:w-10" />
           </button>
         </div>
-        <div className="flex items-center gap-2 px-4 pb-3">{header}</div>
+        {peekHeader ? <div className="px-3 pb-2 md:px-4 md:pb-3">{peekHeader}</div> : null}
       </div>
-      <div ref={bodyRef} inert={snap === 'peek' && !keyboard.open} className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={bodyRef}
+        inert={snap === 'peek' && !keyboard.open}
+        className={`flex min-h-0 flex-col ${fitToContent ? 'shrink-0' : 'flex-1'}`}
+      >
         {children}
       </div>
     </section>

@@ -9,22 +9,27 @@ export type FitPadding = {
 }
 
 /** Padding so a route/flight line fits in the map area above the bottom detail panel. */
-export function trackFitPadding(mapHeight: number, panelHeight: number): FitPadding {
-  const bottom = Math.max(panelHeight + 20, 56)
+export function trackFitPadding(
+  mapHeight: number,
+  panelHeight: number,
+  desktopInsetLeft = 0,
+  topChromeInset = 0,
+): FitPadding {
+  const bottom = Math.max(panelHeight + 28, 64)
   return {
-    top: Math.min(120, Math.round(mapHeight * 0.1)),
+    top: Math.max(Math.min(100, Math.round(mapHeight * 0.12)), topChromeInset + 16),
     bottom,
-    left: 40,
-    right: 40,
+    left: Math.max(48, desktopInsetLeft + 28),
+    right: 48,
   }
 }
 
 /** Padding when centering a photo pin with the bottom panel open. */
-export function pinViewPadding(panelHeight: number): FitPadding {
+export function pinViewPadding(panelHeight: number, desktopInsetLeft = 0, topChromeInset = 0): FitPadding {
   return {
-    top: 48,
+    top: Math.max(48, topChromeInset + 12),
     bottom: Math.max(panelHeight + 24, 56),
-    left: 32,
+    left: Math.max(32, desktopInsetLeft + 16),
     right: 32,
   }
 }
@@ -50,4 +55,17 @@ export function shouldFlyToSelection(selected: SelectedItem): boolean {
     return selected.fly === true
   }
   return true
+}
+
+/**
+ * Bottom inset used when fitting the map to a selection. On phones the sheet may not have reported its
+ * height yet (search just closed); use at least the snap height we are opening to.
+ */
+export function focusBottomInset(
+  measuredPanelHeight: number,
+  mobileDetailOpen: boolean,
+  snapHeight: number,
+): number {
+  if (!mobileDetailOpen) return measuredPanelHeight
+  return Math.max(measuredPanelHeight, snapHeight)
 }

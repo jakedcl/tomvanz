@@ -449,6 +449,10 @@
             },
             {
               "type": "string",
+              "value": "run"
+            },
+            {
+              "type": "string",
               "value": "other"
             }
           ]

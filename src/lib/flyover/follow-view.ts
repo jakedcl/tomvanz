@@ -13,14 +13,14 @@ export function followView(
     }
     const base = {zoom: FOLLOW_ZOOM.route - 0.2, pitch: 0}
     if (speed === 1) return base
-    if (speed === 32) return {zoom: 16.2, pitch: 0}
-    return {zoom: 15, pitch: 0}
+    if (speed === 32) return {zoom: 15.0, pitch: 0}
+    return {zoom: 14.2, pitch: 0}
   }
   if (kind === 'flight') {
     return {zoom: FOLLOW_ZOOM.flight, pitch: FOLLOW_PITCH}
   }
   const base = {zoom: FOLLOW_ZOOM.route, pitch: FOLLOW_PITCH}
   if (speed === 1) return base
-  if (speed === 32 || speed === 100) return {zoom: 16.4, pitch: 56}
-  return {zoom: 15.2, pitch: 50}
+  if (speed === 32 || speed === 100) return {zoom: 15.2, pitch: 52}
+  return {zoom: 14.4, pitch: 46}
 }

@@ -11,8 +11,8 @@ export type SnapHeights = Record<SnapName, number>
 
 export const SNAP_ORDER: SnapName[] = ['peek', 'half', 'full']
 
-/** The handle and the search bar, without the home-bar space under them. */
-export const PEEK_CONTENT_PX = 84
+/** Peek detail header (kicker, title, summary, Replay), without the home-bar space under them. */
+export const PEEK_CONTENT_PX = 128
 /** How much map is left showing above the sheet when it is fully up. */
 export const FULL_TOP_GAP_PX = 16
 /** Faster than this and a swipe jumps a whole level instead of settling where it landed. */
@@ -24,11 +24,16 @@ export const TAP_SLOP_PX = 6
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** The three resting heights for a screen `containerHeight` tall, with `safeBottom` pixels kept clear for a home bar. */
-export function snapHeights(containerHeight: number, safeBottom = 0): SnapHeights {
+/**
+ * The three resting heights for a screen `containerHeight` tall, with `safeBottom` pixels kept clear for a home bar.
+ * When `topInset` is set (px from the container top to the bottom of the map chrome), `full` stops below it so the
+ * sheet does not slide under the search bar and filters.
+ */
+export function snapHeights(containerHeight: number, safeBottom = 0, topInset = 0): SnapHeights {
   const peek = PEEK_CONTENT_PX + Math.max(0, safeBottom)
-  const full = Math.max(peek + 160, containerHeight - FULL_TOP_GAP_PX)
-  const half = clamp(Math.round(containerHeight * 0.5), peek + 120, full - 100)
+  const topGap = topInset > 0 ? topInset : FULL_TOP_GAP_PX
+  const full = Math.max(peek + 160, containerHeight - topGap)
+  const half = clamp(Math.round(containerHeight * 0.44), peek + 100, full - 100)
   return {peek, half, full}
 }
 
@@ -121,9 +126,12 @@ export function keyboardLayout(params: {
 }): {open: boolean; bottom: number; height: number} {
   const covered = Math.max(0, params.layoutHeight - params.viewportHeight - params.viewportOffsetTop)
   if (covered < KEYBOARD_MIN_PX) return {open: false, bottom: 0, height: 0}
+  const available = Math.max(0, params.containerHeight - covered)
+  let height = Math.min(params.viewportHeight - 4, available)
+  if (available >= PEEK_CONTENT_PX) height = Math.max(PEEK_CONTENT_PX, height)
   return {
     open: true,
     bottom: covered,
-    height: Math.max(PEEK_CONTENT_PX, Math.min(params.viewportHeight - 4, params.containerHeight - covered)),
+    height,
   }
 }

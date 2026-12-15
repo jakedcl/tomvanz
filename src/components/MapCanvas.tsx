@@ -52,6 +52,8 @@ const STYLE: StyleSpecification = {
 
 type Props = {
   data: MapData
+  /** Full flight list for pilot labels on map popups (not pill-filtered). */
+  flightsForPilot?: MapData['flights']
   threeD: boolean
   /** The person tilted the map by hand while 3D was off, so 3D should switch on. */
   onThreeDGesture: () => void
@@ -66,12 +68,21 @@ type Props = {
   onMapError: () => void
   /** Height of the bottom detail panel so routes fit above it. */
   panelHeight?: number
+  /** Desktop floating detail panel width + inset (424 when open). */
+  desktopInsetLeft?: number
   /** The replay of the open flight or route: the marker and the follow camera come from it. */
   replay: ReplayController
   /** Asks for 3D mode on or off (the map puts it back how it was when a replay ends). */
   onRequestThreeD: (on: boolean) => void
   /** The person dragged the map (not a move the app made), e.g. to lower the phone sheet. */
   onUserPan?: () => void
+  /** Floating search/chips height so popups and fits stay below them. */
+  topChromeInset?: number
+  /** Skip the map popup when the phone sheet already shows this photo. */
+  suppressPinPopup?: boolean
+  /** When false (desktop), zoom is driven from {@link onRegisterZoom} instead of MapLibre controls. */
+  showNavigationZoom?: boolean
+  onRegisterZoom?: (api: {zoomIn: () => void; zoomOut: () => void} | null) => void
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
@@ -126,6 +137,8 @@ function focusSelection(
   selected: SelectedItem,
   duration: number,
   panelHeight: number,
+  desktopInsetLeft: number,
+  topChromeInset: number,
 ) {
   if (!shouldFlyToSelection(selected)) return
 
@@ -140,8 +153,8 @@ function focusSelection(
     for (const [lng, lat] of lineCoordinates(line)) bounds.extend([lng, lat])
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
-      padding: trackFitPadding(mapHeight, panelHeight),
-      maxZoom: 15,
+      padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft, topChromeInset),
+      maxZoom: 13.6,
       duration,
     })
     return
@@ -152,17 +165,27 @@ function focusSelection(
     map.easeTo({
       center: point,
       offset: [0, pinDrop(map)],
-      zoom: Math.max(map.getZoom(), 11),
+      zoom: clampZoom(map.getZoom(), 10.8, 13.2),
       duration,
     })
     return
   }
   map.easeTo({
     center: point,
-    zoom: Math.max(map.getZoom(), 11),
-    padding: pinViewPadding(panelHeight),
+    zoom: clampZoom(map.getZoom(), 10.8, 13.2),
+    padding: pinViewPadding(panelHeight, desktopInsetLeft, topChromeInset),
     duration,
   })
+}
+
+function clampZoom(current: number, min: number, max: number) {
+  return Math.min(max, Math.max(current, min))
+}
+
+function flyDurationFor(selected: SelectedItem): number {
+  if (selected.kind === 'pin') return 700
+  if (selected.kind === 'track' || selected.kind === 'flight') return 900
+  return 700
 }
 
 /** How far below the map centre a selected photo sits, leaving room for its card above it. */
@@ -253,6 +276,7 @@ function flightScrubMarkerEl(heading: number, color: string): HTMLDivElement {
 
 export function MapCanvas({
   data,
+  flightsForPilot,
   threeD,
   onThreeDGesture,
   selected,
@@ -261,10 +285,15 @@ export function MapCanvas({
   onPile,
   onMapError,
   panelHeight = 0,
+  desktopInsetLeft = 0,
   pileMembers = null,
   replay,
   onRequestThreeD,
   onUserPan,
+  topChromeInset = 0,
+  suppressPinPopup = false,
+  showNavigationZoom = true,
+  onRegisterZoom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -286,12 +315,17 @@ export function MapCanvas({
   const selectedRef = useRef(selected)
   const onMapErrorRef = useRef(onMapError)
   const dataRef = useRef(data)
+  const flightsForPilotRef = useRef(flightsForPilot ?? data.flights)
   const threeDRef = useRef(threeD)
   const panelHeightRef = useRef(panelHeight)
+  const desktopInsetRef = useRef(desktopInsetLeft)
+  const topChromeInsetRef = useRef(topChromeInset)
 
   useEffect(() => {
     panelHeightRef.current = panelHeight
-  }, [panelHeight])
+    desktopInsetRef.current = desktopInsetLeft
+    topChromeInsetRef.current = topChromeInset
+  }, [panelHeight, desktopInsetLeft, topChromeInset])
 
   useEffect(() => {
     selectedRef.current = selected
@@ -300,11 +334,12 @@ export function MapCanvas({
     onThreeDGestureRef.current = onThreeDGesture
     onMapErrorRef.current = onMapError
     dataRef.current = data
+    flightsForPilotRef.current = flightsForPilot ?? data.flights
     threeDRef.current = threeD
     replayRef.current = replay
     onRequestThreeDRef.current = onRequestThreeD
     onUserPanRef.current = onUserPan
-  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, threeD, replay, onRequestThreeD, onUserPan])
+  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, flightsForPilot, threeD, replay, onRequestThreeD, onUserPan])
 
   const pinCtx = (): PinRenderCtx => ({
     data: dataRef.current,
@@ -371,7 +406,13 @@ export function MapCanvas({
     }
 
     mapRef.current = map
-    map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    if (showNavigationZoom) {
+      map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    }
+    onRegisterZoom?.({
+      zoomIn: () => map.zoomIn({duration: 280}),
+      zoomOut: () => map.zoomOut({duration: 280}),
+    })
     map.on('error', (event) => {
       // A tile that fails to download (imagery or elevation) is usually a passing hiccup at the
       // tile server. MapLibre just leaves a gap and retries, so it must not take down the map.
@@ -431,7 +472,15 @@ export function MapCanvas({
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
       syncMap(map, dataRef.current, pinCtx(), markersRef, true)
       if (selectedRef.current) {
-        focusSelection(map, dataRef.current, selectedRef.current, 0, panelHeightRef.current)
+        focusSelection(
+          map,
+          dataRef.current,
+          selectedRef.current,
+          0,
+          panelHeightRef.current,
+          desktopInsetRef.current,
+          topChromeInsetRef.current,
+        )
       }
       if (threeDRef.current) applyThreeD(map, true, {tilt: true})
       // Start with the credits collapsed to a small (i) button; they still open on tap.
@@ -457,6 +506,7 @@ export function MapCanvas({
     })
 
     return () => {
+      onRegisterZoom?.(null)
       resizeObserver.disconnect()
       flyoverRef.current?.dispose()
       flyoverRef.current = null
@@ -466,7 +516,7 @@ export function MapCanvas({
       map.remove()
       mapRef.current = null
     }
-  }, [fallbackMarker])
+  }, [fallbackMarker, onRegisterZoom, showNavigationZoom])
 
   const firstThreeD = useRef(true)
   useEffect(() => {
@@ -527,8 +577,8 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !selected) return
-    focusSelection(map, data, selected, 500, panelHeight)
-  }, [selected, data, panelHeight])
+    focusSelection(map, data, selected, flyDurationFor(selected), panelHeight, desktopInsetLeft, topChromeInset)
+  }, [selected, data, panelHeight, desktopInsetLeft, topChromeInset])
 
   useEffect(() => {
     const map = mapRef.current
@@ -538,7 +588,7 @@ export function MapCanvas({
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !selected || selected.kind !== 'pin') return
+    if (!map || !selected || selected.kind !== 'pin' || suppressPinPopup) return
     const lngLat = selectionPoint(data, selected)
     if (!lngLat) return
 
@@ -551,6 +601,7 @@ export function MapCanvas({
     root.render(
       <PhotoMapPopupCard
         data={data}
+        flightsForPilot={flightsForPilotRef.current}
         selected={selected}
         onClose={() => onSelectRef.current(null)}
         onOpenItem={(item) => onSelectRef.current(item)}
@@ -578,10 +629,13 @@ export function MapCanvas({
       const card = content.getBoundingClientRect()
       const view = map.getContainer().getBoundingClientRect()
       const margin = 12
+      const topLimit = view.top + topChromeInset + margin
       let dx = 0
+      let dy = 0
       if (card.left < view.left + margin) dx = view.left + margin - card.left
       else if (card.right > view.right - margin) dx = view.right - margin - card.right
-      content.style.translate = `${Math.round(dx)}px 0px`
+      if (card.top < topLimit) dy = topLimit - card.top
+      content.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`
     }
     const popupEl = popup.getElement()
     const canvasContainer = map.getCanvasContainer()
@@ -624,7 +678,7 @@ export function MapCanvas({
       popup.remove()
       queueMicrotask(() => root.unmount())
     }
-  }, [selected, data])
+  }, [selected, data, suppressPinPopup, topChromeInset])
 
   return <div ref={rootRef} className="isolate h-full w-full" />
 }

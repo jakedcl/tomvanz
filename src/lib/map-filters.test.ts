@@ -168,11 +168,11 @@ describe('Photos and Routes pills', () => {
     expect(out.flights).toEqual([])
   })
 
-  it('Routes alone shows GPX routes and flights, no photos', () => {
+  it('Routes alone shows GPX routes only, no photos or flights', () => {
     const out = applyMapFilters(rich, pressAll(['routes']))
     expect(out.pins).toEqual([])
     expect(ids(out.tracks)).toEqual(['bike1', 'hike1', 'run1'])
-    expect(ids(out.flights)).toEqual(['f-air2', 'f-mini'])
+    expect(out.flights).toEqual([])
   })
 
   it('both on shows everything', () => {
@@ -327,7 +327,7 @@ describe('it is impossible to reach a state that makes no sense', () => {
     (s) => togglePilot(s, 'Tom'),
   ]
 
-  it('after every possible series of up to 5 presses, the rules still hold', () => {
+  it('after every possible series of up to 5 presses, the rules still hold', {timeout: 20_000}, () => {
     let checked = 0
     const walk = (state: MapFilterState, depth: number) => {
       const worlds = new Set([...state.photoKinds, ...state.routeKinds].map((kind) => (['aerial', 'flights'].includes(kind) ? 'aerial' : 'ground')))

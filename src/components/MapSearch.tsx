@@ -20,25 +20,181 @@ import {
   type ResultItem,
   type RouteKind,
 } from '@/lib/map-filters'
+import {
+  mainChipFromState,
+  stateFromMainChip,
+  toggleMapAircraft,
+  toggleMapPilot,
+  toggleMapSubChip,
+  type MainChip,
+} from '@/lib/map-chip-filters'
 import {formatMapDate} from '@/lib/format-map-date'
+import {useMediaQuery} from '@/lib/use-media-query'
+import {useMounted} from '@/lib/use-mounted'
 
 type FilterProps = {
   state: MapFilterState
   onChange: (next: MapFilterState) => void
 }
 
+function routeLegendColor(kind: PhotoKind | RouteKind): string | undefined {
+  if (kind === 'bike' || kind === 'hike' || kind === 'run' || kind === 'other') return trackColor(kind)
+  return undefined
+}
+
 /** The search box. (It never filters the map; it only finds things in the results list.) */
-export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
+function SearchIcon() {
   return (
-    <input
-      type="search"
-      value={state.query}
-      onChange={(event) => onChange({...state, query: event.target.value})}
-      onFocus={onFocus}
-      placeholder="Search photos, routes, and flights"
-      aria-label="Search"
-      className="h-11 min-w-0 flex-1 rounded-full bg-black/[0.06] px-4 text-[15px] outline-none placeholder:text-black/40 focus:bg-black/[0.09]"
-    />
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-white/75" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3-3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
+  const mounted = useMounted()
+  const narrow = useMediaQuery('(max-width: 767px)')
+  const placeholder =
+    mounted && narrow ? 'Search' : 'Search photos, routes, and flights'
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <SearchIcon />
+      <input
+        type="search"
+        value={state.query}
+        onChange={(event) => onChange({...state, query: event.target.value})}
+        onFocus={onFocus}
+        placeholder={placeholder}
+        aria-label="Search"
+        className="h-11 min-w-0 flex-1 bg-transparent text-[14px] leading-5 text-white outline-none placeholder:text-white/50 focus:ring-0 md:text-[15px] md:leading-[22px]"
+      />
+    </div>
+  )
+}
+
+const MAIN_CHIPS: {id: MainChip; label: string}[] = [
+  {id: 'all', label: 'All'},
+  {id: 'flights', label: 'Flights'},
+  {id: 'routes', label: 'Routes'},
+  {id: 'photos', label: 'Photos'},
+]
+
+/** The four main chips (inline in the desktop top bar when `inline` is set). */
+export function MainFilterChips({
+  state,
+  onChange,
+  filterGroups,
+  className = '',
+  mobileGlass,
+}: FilterProps & {filterGroups: FilterOptions; className?: string; mobileGlass?: boolean}) {
+  const active = mainChipFromState(state)
+  return (
+    <div className={`flex flex-wrap items-center gap-2 md:gap-1 ${className}`}>
+      {MAIN_CHIPS.map((chip) => (
+        <Chip
+          key={chip.id}
+          active={active === chip.id}
+          onClick={() => onChange(stateFromMainChip(chip.id, filterGroups, state.query))}
+          large
+          glass={mobileGlass}
+        >
+          {chip.label}
+        </Chip>
+      ))}
+    </div>
+  )
+}
+
+/** Top-level filter chips (All / Flights / Routes / Photos) plus a second row of sub-choices. */
+export function FilterChipRow({
+  state,
+  onChange,
+  filterGroups,
+  showMain = true,
+}: FilterProps & {filterGroups: FilterOptions; showMain?: boolean}) {
+  const active = mainChipFromState(state)
+  const hasFlights = active === 'flights'
+  const showPhotoSubs = active === 'photos'
+  const showRouteSubs = active === 'routes'
+  const hasSubs = hasFlights || showPhotoSubs || showRouteSubs
+
+  const subPill = (kind: PhotoKind | RouteKind, label: string) => {
+    const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
+    const blockedBy = chosen ? null : pillBlockedBy(state, kind)
+    return (
+      <Chip
+        key={kind}
+        sub
+        active={chosen}
+        disabled={blockedBy !== null}
+        title={blockedBy ? `Not available with ${blockedBy}` : undefined}
+        accentColor={routeLegendColor(kind)}
+        onClick={() => onChange(toggleMapSubChip(state, kind, filterGroups))}
+      >
+        {label}
+      </Chip>
+    )
+  }
+
+  if (!showMain && !hasSubs && !(activeFilterCount(state) > 0 || state.query.trim())) {
+    return null
+  }
+
+  return (
+    <div className="pointer-events-auto flex flex-col gap-2">
+      {showMain ? (
+        <div className="flex flex-wrap gap-2 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
+          <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} mobileGlass />
+        </div>
+      ) : null}
+      {hasFlights ? (
+        <div className="flex flex-wrap gap-2">
+          {filterGroups.pilots.map((pilot) => (
+            <Chip
+              key={pilot.value}
+              sub
+              active={state.pilots.includes(pilot.value)}
+              accentColor={droneColorForPilot(pilot.label)}
+              onClick={() => onChange(toggleMapPilot(state, pilot.value))}
+            >
+              {pilot.label}
+            </Chip>
+          ))}
+          {filterGroups.aircraft.map((model) => (
+            <Chip
+              key={model.value}
+              sub
+              active={state.aircraft.includes(model.value)}
+              onClick={() => onChange(toggleMapAircraft(state, model.value))}
+            >
+              {model.label}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      {showPhotoSubs ? (
+        <div className="flex flex-wrap gap-2">
+          {filterGroups.photoKinds.map((pill) => subPill(pill.kind, pill.label))}
+        </div>
+      ) : null}
+      {showRouteSubs ? (
+        <div className="flex flex-wrap gap-2">
+          {filterGroups.routeKinds
+            .filter((pill) => pill.kind !== 'flights')
+            .map((pill) => subPill(pill.kind, pill.label))}
+        </div>
+      ) : null}
+      {activeFilterCount(state) > 0 || state.query.trim() ? (
+        <button
+          type="button"
+          onClick={() => onChange(emptyMapFilters)}
+          className="w-fit text-[13px] font-semibold text-white/75 underline underline-offset-2"
+        >
+          Clear filters
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -72,6 +228,7 @@ export function ResultsList({
   listRef,
   countLabel,
   activeKey,
+  variant = 'list',
 }: {
   results: ResultItem[]
   total: number
@@ -81,24 +238,30 @@ export function ResultsList({
   countLabel?: string
   /** The row to mark as the current one, as `${kind}-${id}` (kept in view). */
   activeKey?: string
+  variant?: 'list' | 'panel'
 }) {
+  const dark = variant === 'panel'
   const activeRow = useRef<HTMLLIElement | null>(null)
   useEffect(() => {
     activeRow.current?.scrollIntoView({block: 'nearest'})
   }, [activeKey])
   return (
     <>
-      <p className="px-4 pb-1.5 text-[12px] text-black/45">
+      <p className={`px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}>
         {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
       </p>
       <div
         ref={listRef}
         data-sheet-scroll
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-black/5 pb-[env(safe-area-inset-bottom)]"
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${
+          dark ? '' : 'border-t border-black/5'
+        }`}
       >
         <ul>
           {results.length === 0 ? (
-            <li className="px-4 py-8 text-center text-[14px] text-black/50">Nothing matches that.</li>
+            <li className={`px-4 py-8 text-center text-[15px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
+              Nothing matches that.
+            </li>
           ) : (
             results.map((item) => {
               const date = formatMapDate(item.date)
@@ -107,18 +270,24 @@ export function ResultsList({
                 <li
                   key={`${item.kind}-${item.id}`}
                   ref={`${item.kind}-${item.id}` === activeKey ? activeRow : undefined}
-                  className={`${item.kind}-${item.id}` === activeKey ? 'bg-black/[0.06]' : undefined}
+                  className={`${item.kind}-${item.id}` === activeKey ? (dark ? 'bg-white/10' : 'bg-black/[0.06]') : undefined}
                   aria-current={`${item.kind}-${item.id}` === activeKey ? 'true' : undefined}
                 >
                   <button
                     type="button"
                     onClick={() => onPick(item)}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.04] active:bg-black/[0.07]"
+                    className={`flex min-h-[72px] w-full items-center gap-3 px-4 py-2 text-left ${
+                      dark ? 'hover:bg-white/8 active:bg-white/12' : 'hover:bg-black/[0.04] active:bg-black/[0.07]'
+                    }`}
                   >
-                    <ResultThumb item={item} />
+                    <ResultThumb item={item} large />
                     <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-semibold">{item.title}</span>
-                      <span className="block truncate text-[12px] text-black/50">{meta}</span>
+                      <span className={`block truncate text-[17px] font-semibold leading-6 ${dark ? 'text-white' : ''}`}>
+                        {item.title}
+                      </span>
+                      <span className={`block truncate text-[13px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
+                        {meta}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -132,14 +301,15 @@ export function ResultsList({
 }
 
 /** A photo's thumbnail, or an icon tile when there's no picture (a route's line, or the photo's pin shape). */
-function ResultThumb({item}: {item: ResultItem}) {
+function ResultThumb({item, large}: {item: ResultItem; large?: boolean}) {
+  const size = large ? 'h-14 w-14 rounded-xl' : 'h-11 w-11 rounded-lg'
   if (item.photo?.asset) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={urlFor(item.photo).width(112).height(112).fit('crop').url()}
         alt={sanityImageAlt(item.photo, item.title)}
-        className="h-11 w-11 shrink-0 rounded-lg object-cover"
+        className={`${size} shrink-0 object-cover`}
         style={item.accent ? {boxShadow: `0 0 0 2px #fff, 0 0 0 3px ${item.accent}`} : undefined}
       />
     )
@@ -148,7 +318,7 @@ function ResultThumb({item}: {item: ResultItem}) {
   if (item.kind === 'flight') {
     return (
       <div
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+        className={`flex ${size} shrink-0 items-center justify-center`}
         style={{background: `linear-gradient(160deg, ${droneAccent} 0%, #1a1a1a 85%)`}}
         aria-hidden
       >
@@ -169,7 +339,7 @@ function ResultThumb({item}: {item: ResultItem}) {
     const color = trackColor(item.activity ?? 'other')
     return (
       <div
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+        className={`flex ${size} shrink-0 items-center justify-center`}
         style={{background: `linear-gradient(160deg, ${color} 0%, #1a1a1a 85%)`}}
         aria-hidden
       >
@@ -282,6 +452,7 @@ function PillRow({
         active={chosen}
         disabled={blockedBy !== null}
         title={blockedBy ? `Not available with ${blockedBy}` : undefined}
+        accentColor={routeLegendColor(kind)}
         onClick={() => onChange(toggleKind(state, kind))}
       >
         {label}
@@ -358,29 +529,58 @@ function Chip({
   onClick,
   children,
   sub = false,
+  large = false,
   disabled = false,
   title,
   accentColor,
+  glass,
 }: {
   active: boolean
   onClick: () => void
   children: React.ReactNode
-  /** A sub-pill: a little smaller, outlined when off. */
   sub?: boolean
+  large?: boolean
   disabled?: boolean
   title?: string
-  /** Pilot drone shade when this pill is active. */
   accentColor?: string
+  glass?: boolean
 }) {
   const look = active
     ? accentColor
       ? 'text-white'
-      : 'bg-black text-white'
+      : 'bg-white text-[#111]'
     : sub
-      ? accentColor
-        ? 'bg-white text-black/70 ring-1 ring-inset ring-black/15'
-        : 'bg-white text-black/70 ring-1 ring-inset ring-black/15'
-      : 'bg-black/[0.06] text-black/70'
+      ? 'bg-white/10 text-white/90 ring-1 ring-inset ring-white/20'
+      : glass
+        ? 'tv-glass-1 text-white/90'
+        : 'bg-white/10 text-white/90'
+  const pillSize = large
+    ? glass
+      ? 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
+      : 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
+    : sub
+      ? 'px-2 py-0.5 text-[11px] md:px-2.5 md:py-0.5 md:text-[12px]'
+      : 'px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[14px]'
+  const hit = large ? 'min-h-11 min-w-11 shrink-0 px-0.5' : 'min-h-11 shrink-0 px-0.5'
+  const label =
+    accentColor != null ? (
+      <span className="flex items-center gap-1.5">
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full ring-2 ring-white/90 md:h-2 md:w-2"
+          style={{backgroundColor: accentColor}}
+          aria-hidden
+        />
+        {children}
+      </span>
+    ) : (
+      children
+    )
+  const pillStyle =
+    active && accentColor
+      ? {backgroundColor: accentColor}
+      : !active && accentColor
+        ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
+        : undefined
   return (
     <button
       type="button"
@@ -388,18 +588,16 @@ function Chip({
       aria-pressed={active}
       disabled={disabled}
       title={title}
-      style={
-        active && accentColor
-          ? {backgroundColor: accentColor}
-          : !active && accentColor
-            ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
-            : undefined
-      }
-      className={`shrink-0 whitespace-nowrap rounded-full font-medium ${
-        sub ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]'
-      } ${look} ${disabled ? 'cursor-not-allowed opacity-35' : ''}`}
+      className={`tv-chip tv-press flex items-center justify-center rounded-full ${hit} ${
+        disabled ? 'cursor-not-allowed opacity-35' : ''
+      }`}
     >
-      {children}
+      <span
+        style={pillStyle}
+        className={`flex items-center justify-center whitespace-nowrap rounded-full font-semibold ${pillSize} ${look}`}
+      >
+        {label}
+      </span>
     </button>
   )
 }

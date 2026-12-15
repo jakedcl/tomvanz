@@ -36,6 +36,8 @@ import {
 
 type Props = {
   data: MapData
+  /** Flights used to resolve linked pilots (full list, not pill-filtered). */
+  flightsForPilot?: MapData['flights']
   selected: SelectedItem
   onClose: () => void
   onFlightScrub?: (sample: FlightSeriesSample | null) => void
@@ -49,6 +51,8 @@ type Props = {
   onPlay?: () => void
   /** `panel`: shown inside the sidebar or the sheet (no floating-card frame or close button; the panel has a back control). */
   variant?: 'card' | 'panel'
+  /** Phone sheet: title lives in the sheet header — skip the duplicate block here. */
+  hideHeader?: boolean
 }
 
 type LinkedPhoto = {_id: string; title?: string; photo?: {asset?: {_ref: string}}}
@@ -73,7 +77,7 @@ function activityLabel(activity: string) {
   return 'Track'
 }
 
-function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
+function cardModel(data: MapData, selected: SelectedItem, flightsForPilot: MapData['flights']): CardModel | null {
   const registry = droneRegistry(data.drones)
   if (selected.kind === 'flight') {
     const flight = data.flights.find((item) => item._id === selected.id)
@@ -126,7 +130,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
   const pin = data.pins.find((item) => item._id === selected.id)
   if (!pin) return null
   const when = formatMapDate(pin.at) ?? undefined
-  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, data.flights, registry) : undefined
+  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, flightsForPilot, registry) : undefined
   return {
     title: pin.title,
     eyebrow: pin.isDrone ? 'Aerial' : 'Photo',
@@ -134,7 +138,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
     body: pin.note ?? null,
     image: pin.photo?.asset ? pin.photo : null,
     imageAlt: sanityImageAlt(pin.photo, pin.title),
-    accent: pin.isDrone ? pinDroneColor(pin, data.flights, registry) : '#111',
+    accent: pin.isDrone ? pinDroneColor(pin, flightsForPilot, registry) : '#111',
     isPhoto: true,
     dashed: false,
   }
@@ -216,7 +220,7 @@ function LinkedItemChip({data, selected, onOpenItem, className = ''}: {data: Map
 }
 
 /** Map-anchored popup for a selected photo pin (not the bottom strip). */
-export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) {
+export function PhotoMapPopupCard({data, flightsForPilot, selected, onClose, onOpenItem}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -232,7 +236,8 @@ export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) 
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose, expanded])
 
-  const card = cardModel(data, selected)
+  const flights = flightsForPilot ?? data.flights
+  const card = cardModel(data, selected, flights)
   if (!card || selected.kind !== 'pin') return null
 
   const cover = card.image ? infoCardCoverImage(card.image) : null
@@ -347,7 +352,20 @@ export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) 
   )
 }
 
-export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, onOpenPhoto, onOpenItem, replay, onPlay, variant = 'card'}: Props) {
+export function InfoCard({
+  data,
+  flightsForPilot,
+  selected,
+  onClose,
+  onFlightScrub,
+  onRouteScrub,
+  onOpenPhoto,
+  onOpenItem,
+  replay,
+  onPlay,
+  variant = 'card',
+  hideHeader = false,
+}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkedPhotos, setLinkedPhotos] = useState<LinkedPhoto[]>([])
@@ -357,7 +375,8 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
   const track = selected.kind === 'track' ? data.tracks.find((item) => item._id === selected.id) : undefined
   const flight = selected.kind === 'flight' ? data.flights.find((item) => item._id === selected.id) : undefined
   const routeCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
-  const card = cardModel(data, selected)
+  const flights = flightsForPilot ?? data.flights
+  const card = cardModel(data, selected, flights)
 
   // Give the replay this flight's or route's path once it's known, and take it back when the card goes away.
   const trackActivity = track?.activity
@@ -443,8 +462,8 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
 
   const frame =
     variant === 'panel'
-      ? 'w-full overflow-x-hidden bg-white'
-      : 'tv-card tv-sheet w-full overflow-x-hidden rounded-t-[18px] bg-white shadow-[0_-6px_28px_rgba(0,0,0,0.18)] ring-1 ring-black/5 md:rounded-[18px] md:shadow-[0_16px_48px_rgba(0,0,0,0.22)]'
+      ? 'tv-panel-detail w-full overflow-x-hidden'
+      : 'tv-card tv-sheet w-full overflow-x-hidden rounded-3xl tv-glass-2 shadow-[0_16px_48px_rgba(0,0,0,0.45)] md:shadow-[0_16px_48px_rgba(0,0,0,0.45)]'
 
   const untitled = card.title.trim() === ''
   const headline = untitled ? (card.stats[0] ?? '') : card.title
@@ -462,76 +481,132 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
     ? cover.src
     : null
 
+  const panelPhotoHero =
+    variant === 'panel' && card.isPhoto && cover ? (
+      <div className="relative w-full overflow-hidden bg-neutral-900 max-md:max-h-[min(38dvh,210px)]">
+        <div className="relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cover.src} alt={card.imageAlt} className="h-full w-full object-cover" />
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="tv-press absolute bottom-2 right-2 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm md:bottom-4 md:right-4 md:px-4 md:py-2.5 md:text-[14px]"
+        >
+          View full size
+        </button>
+      </div>
+    ) : null
+
+  const shareButton = (className: string) => (
+    <button
+      type="button"
+      onClick={share}
+      aria-label="Share link"
+      className={className}
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+      </svg>
+    </button>
+  )
+
+  const metaBlock = (
+    <div className={hideHeader ? 'flex items-start gap-2 px-3 pb-1 pt-1.5' : ''}>
+      <div className="min-w-0 flex-1">
+        {detailLine ? (
+          <p
+            className={`text-[11px] leading-snug text-black/60 [overflow-wrap:anywhere] md:text-[12px] ${hideHeader ? '' : 'mt-1'}`}
+          >
+            {detailLine}
+          </p>
+        ) : null}
+        <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1" />
+        {isFlight && (topSpeed != null || modePill) ? (
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            {topSpeed != null ? (
+              <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium text-black/70 md:text-[11px]">
+                {formatSpeedMph(topSpeed)}
+              </span>
+            ) : null}
+            {modePill ? (
+              <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium text-black/70 md:text-[11px]">
+                {modePill}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {card.body ? (
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-black/65 md:text-[12px]">{card.body}</p>
+        ) : null}
+      </div>
+      {hideHeader ? shareButton('tv-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95') : null}
+    </div>
+  )
+
   return (
     <article className={frame}>
-      <div className="flex gap-3 p-3">
-        <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
-          {thumbSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
-          ) : null}
-        </StripThumb>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/45">
-                {card.isPhoto ? <PhotoShape className="h-3 w-3" /> : null}
-                {card.eyebrow}
-              </p>
-              {headline ? (
-                <h2 className="mt-0.5 truncate text-[17px] font-bold leading-tight tracking-tight text-black">
-                  {headline}
-                </h2>
+      {panelPhotoHero}
+      {hideHeader ? null : (
+        <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
+          {variant === 'panel' && card.isPhoto && cover ? null : (
+            <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
+              {thumbSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
               ) : null}
-              {detailLine ? (
-                <p className="mt-1 text-[12px] leading-snug text-black/60 [overflow-wrap:anywhere]">{detailLine}</p>
-              ) : null}
-              <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1.5" />
-              {isFlight && (topSpeed != null || modePill) ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {topSpeed != null ? (
-                    <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-                      {formatSpeedMph(topSpeed)}
-                    </span>
-                  ) : null}
-                  {modePill ? (
-                    <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-                      {modePill}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-              {card.body ? (
-                <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-black/65">{card.body}</p>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 gap-1">
-              <button
-                type="button"
-                onClick={share}
-                aria-label="Share link"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
-              >
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-                </svg>
-              </button>
-              {variant === 'card' ? (
+            </StripThumb>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/45">
+                  {card.isPhoto ? <PhotoShape className="h-3 w-3" /> : null}
+                  {card.eyebrow}
+                </p>
+                {headline ? (
+                  <h2 className="mt-0.5 truncate text-[17px] font-bold leading-tight tracking-tight text-black">
+                    {headline}
+                  </h2>
+                ) : null}
+                {metaBlock}
+              </div>
+              <div className="flex shrink-0 gap-1">
                 <button
                   type="button"
-                  onClick={onClose}
-                  aria-label="Close"
+                  onClick={share}
+                  aria-label="Share link"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
                 >
-                  <CloseIcon className="h-3.5 w-3.5" />
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                    <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                  </svg>
                 </button>
-              ) : null}
+                {variant === 'card' ? (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+      {hideHeader ? metaBlock : null}
       {linkedForSelection.length > 0 ? (
-        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+        <div className="px-3 pb-0.5 pt-0.5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-black/45 md:text-[11px]">
+            {selected.kind === 'flight' ? 'Photos from this flight' : 'Photos from this route'}
+          </p>
+        </div>
+      ) : null}
+      {linkedForSelection.length > 0 ? (
+        <div className="flex gap-1 overflow-x-auto px-3 pb-1.5">
           {linkedForSelection.map((item) => {
             const thumb = item.photo?.asset ? urlFor(item.photo).width(120).height(90).fit('crop').url() : null
             return (
@@ -539,7 +614,7 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
                 key={item._id}
                 type="button"
                 onClick={() => onOpenPhoto?.(item._id)}
-                className="h-12 w-14 shrink-0 overflow-hidden rounded-md ring-1 ring-black/10"
+                className="h-10 w-12 shrink-0 overflow-hidden rounded-md ring-1 ring-black/10 md:h-12 md:w-14"
                 aria-label={item.title?.trim() || 'Linked photo'}
               >
                 {thumb ? (
@@ -553,14 +628,21 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
           })}
         </div>
       ) : null}
-      {replay && onPlay ? <ReplayControls replay={replay} onPlay={onPlay} /> : null}
+      {replay && onPlay && (variant === 'card' || variant === 'panel') ? (
+        <ReplayControls
+          replay={replay}
+          onPlay={onPlay}
+          theme={variant === 'panel' ? 'panel' : 'light'}
+          compact={variant === 'panel' && hideHeader}
+        />
+      ) : null}
       {hasRoute && routeCoords ? (
-        <div className="px-3 pb-2">
+        <div className="px-3 pb-1.5 md:pb-2">
           <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />
         </div>
       ) : null}
       {isFlight && flight && onFlightScrub ? (
-        <div className="px-3 pb-2.5">
+        <div className="px-3 pb-2 md:pb-2.5">
           <FlightAltitudeChart
             key={flight._id}
             flightId={flight._id}
@@ -569,6 +651,7 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
             onScrub={onFlightScrub}
             series={flightSeries}
             replay={replay}
+            compact={hideHeader}
           />
         </div>
       ) : null}
