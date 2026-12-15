@@ -95,6 +95,7 @@ export function MapChrome({
   return (
     <div
       ref={rootRef}
+      data-map-chrome
       className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col gap-2 px-4 md:px-6"
     >
       <MapFloatingBar

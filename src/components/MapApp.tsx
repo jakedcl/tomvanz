@@ -324,7 +324,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet && !searchOpen
   const noticeTop = `calc(${topChromeInset + 16}px + env(safe-area-inset-top))`
   const chromeStyle: Record<string, string> = {}
-  if (!isDesktop && topChromeInset > 0) {
+  if (topChromeInset > 0) {
     chromeStyle['--tv-chrome-bottom'] = `${topChromeInset}px`
   }
   if (isDesktop && controlStackBottom > 0) {

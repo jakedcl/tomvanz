@@ -574,17 +574,9 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
   animation: tv-strip-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Compact Key dropdown: explicit width (not % of the pill wrapper). */
+/* Compact Key dropdown (width/position set in MapKey when open). */
 [data-map-ui] .tv-key-panel-mobile {
   width: min(280px, calc(100vw - 2rem));
-  max-height: min(320px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8rem));
-}
-
-/* Short phones: leave room for the floating replay bar on the right. */
-@media (max-width: 767px) and (max-height: 720px) {
-  [data-map-ui] .tv-key-panel-mobile {
-    width: min(200px, calc(100vw - 5.5rem));
-  }
 }
 
 /* Short wide viewports (phone landscape): keep Latest clear of the right control stack + info. */
@@ -601,16 +593,6 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
 
   [data-map-ui] .tv-key-compact {
     display: block !important;
-  }
-
-  /* Open above the pill so the legend stays on screen above Latest / the strip. */
-  [data-map-ui] .tv-key-panel-mobile {
-    top: auto;
-    bottom: calc(100% + 6px);
-    max-height: min(
-      280px,
-      calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4.5rem)
-    );
   }
 }
 

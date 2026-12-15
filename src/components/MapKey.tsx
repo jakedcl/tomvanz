@@ -1,6 +1,6 @@
 'use client'
 
-import {useState} from 'react'
+import {useCallback, useLayoutEffect, useRef, useState, type CSSProperties} from 'react'
 import {droneColorForPilot} from '@/lib/flight-color'
 import {trackColor} from '@/lib/track-color'
 
@@ -30,13 +30,22 @@ function Swatch({color, label}: {color: string; label: string}) {
   )
 }
 
-function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
+function KeyPanel({
+  mobile,
+  onClose,
+  style,
+}: {
+  mobile?: boolean
+  onClose?: () => void
+  style?: CSSProperties
+}) {
   return (
     <aside
       aria-label="Map key"
+      style={style}
       className={`tv-glass-1 tv-panel-in rounded-2xl p-4 ${
         mobile
-          ? 'tv-key-panel-mobile absolute left-0 top-[calc(100%+6px)] z-20 overflow-y-auto overscroll-contain rounded-xl p-3'
+          ? 'tv-key-panel-mobile z-30 overflow-y-auto overscroll-contain rounded-xl p-3'
           : 'max-w-[min(280px,calc(100vw-32px))]'
       }`}
     >
@@ -46,7 +55,7 @@ function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 hover:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white/75 hover:bg-white/10"
             aria-label="Close key"
           >
             ×
@@ -67,11 +76,101 @@ function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
   )
 }
 
+function chromeBottomPx(): number {
+  const chrome = document.querySelector<HTMLElement>('[data-map-chrome]')
+  return chrome ? chrome.getBoundingClientRect().bottom : 0
+}
+
+function obstacleTopPx(): number {
+  const replay = document.querySelector('.tv-replay-bar')
+  const strip = document.querySelector('.tv-strip')
+  let top = window.innerHeight
+  if (replay) top = Math.min(top, replay.getBoundingClientRect().top)
+  if (strip) top = Math.min(top, strip.getBoundingClientRect().top)
+  return top
+}
+
+function layoutMobileKeyPanel(anchor: DOMRect): CSSProperties {
+  const vv = window.visualViewport
+  const viewTop = vv?.offsetTop ?? 0
+  const viewHeight = vv?.height ?? window.innerHeight
+  const viewBottom = viewTop + viewHeight
+  const chromeFloor = chromeBottomPx()
+  const obstacleTop = obstacleTopPx()
+  const width = Math.min(280, window.innerWidth - 32)
+  const left = Math.max(16, Math.min(anchor.left, window.innerWidth - 32))
+
+  const shortWide = window.matchMedia('(min-width: 768px) and (max-height: 500px)').matches
+  const shortPhone = window.matchMedia('(max-width: 767px) and (max-height: 720px)').matches
+  const panelWidth = shortPhone ? Math.min(200, window.innerWidth - 88) : width
+
+  const minTop = Math.max(viewTop + 8, chromeFloor + 6)
+  const maxBottom = Math.min(viewBottom - 8, obstacleTop - 8)
+  const gap = 6
+
+  const spaceBelow = maxBottom - (anchor.bottom + gap)
+  const spaceAbove = anchor.top - gap - minTop
+  const minScrollPanel = 96
+
+  let top: number
+  let maxHeight: number
+
+  const placeBelow = () => {
+    top = Math.max(anchor.bottom + gap, minTop)
+    maxHeight = Math.max(minScrollPanel, maxBottom - top)
+  }
+  const placeAbove = () => {
+    maxHeight = Math.max(minScrollPanel, Math.min(280, spaceAbove))
+    top = Math.max(minTop, anchor.top - gap - maxHeight)
+    maxHeight = Math.max(minScrollPanel, Math.min(maxHeight, maxBottom - top))
+  }
+
+  // Short-wide and replay/stack layouts: always grow downward under the chrome, never over the top bar.
+  if (shortWide || spaceBelow >= spaceAbove) placeBelow()
+  else placeAbove()
+
+  return {
+    position: 'fixed',
+    left,
+    top: top!,
+    width: panelWidth,
+    maxHeight: maxHeight!,
+  }
+}
+
 function MapKeyMobile() {
   const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLButtonElement>(null)
+  const [panelStyle, setPanelStyle] = useState<CSSProperties | undefined>()
+
+  const measure = useCallback(() => {
+    if (!open || !anchorRef.current) {
+      setPanelStyle(undefined)
+      return
+    }
+    setPanelStyle(layoutMobileKeyPanel(anchorRef.current.getBoundingClientRect()))
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    measure()
+    const afterPaint = requestAnimationFrame(() => measure())
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', measure)
+    vv?.addEventListener('scroll', measure)
+    window.addEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(afterPaint)
+      vv?.removeEventListener('resize', measure)
+      vv?.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [measure, open])
+
   return (
     <div className="relative shrink-0 self-start">
       <button
+        ref={anchorRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
@@ -81,7 +180,7 @@ function MapKeyMobile() {
       >
         Key
       </button>
-      {open ? <KeyPanel mobile onClose={() => setOpen(false)} /> : null}
+      {open && panelStyle ? <KeyPanel mobile style={panelStyle} onClose={() => setOpen(false)} /> : null}
     </div>
   )
 }

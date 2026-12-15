@@ -74,13 +74,13 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
           type="button"
           onClick={() => (state.playing ? replay.pause() : onPlay())}
           aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-          className="tv-press flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-semibold text-[#111] md:h-11 md:gap-2 md:px-4 md:text-[15px]"
+          className="tv-press flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-semibold text-[#111] md:gap-2 md:px-4 md:text-[15px]"
         >
           {state.playing ? <PauseIcon /> : <PlayIcon />}
           {state.playing ? 'Pause' : 'Play'}
         </button>
         <div
-          className="flex h-9 items-center rounded-full bg-white/10 p-0.5 md:h-11"
+          className="flex min-h-11 items-center rounded-full bg-white/10 p-0.5"
           role="group"
           aria-label="Replay speed"
         >
@@ -90,7 +90,7 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
               type="button"
               onClick={() => replay.setSpeed(speed)}
               aria-pressed={state.speed === speed}
-              className={`tv-press h-8 min-w-10 rounded-full px-2 text-[12px] font-semibold md:h-10 md:min-w-12 md:px-2.5 md:text-[13px] ${
+              className={`tv-press min-h-11 min-w-11 rounded-full px-2 text-[12px] font-semibold md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px] ${
                 state.speed === speed ? 'bg-white text-[#111]' : 'text-white/75'
               }`}
             >
@@ -102,7 +102,7 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
           <button
             type="button"
             onClick={() => replay.recenter()}
-            className="tv-press flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12px] font-semibold text-white/90 md:h-11 md:gap-2 md:px-4 md:text-[13px]"
+            className="tv-press flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12px] font-semibold text-white/90 md:gap-2 md:px-4 md:text-[13px]"
           >
             <RecenterIcon />
             Re-center
