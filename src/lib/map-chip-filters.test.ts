@@ -6,7 +6,7 @@ import {
   stateFromMainChip,
   toggleMapSubChip,
 } from './map-chip-filters'
-import {emptyMapFilters, filterOptions} from './map-filters'
+import {applyMapFilters, emptyMapFilters, filterOptions} from './map-filters'
 import type {MapData} from './sanity/types'
 
 const data: MapData = {
@@ -87,6 +87,13 @@ describe('stateFromMainChip', () => {
     state = toggleMapSubChip(state, 'hike', options)
     expect(mainChipFromState(state)).toBe('routes')
     expect(state.routeKinds).toEqual([])
+  })
+
+  it('routes chip filters flights off the map and strip', () => {
+    const state = stateFromMainChip('routes', options)
+    const shown = applyMapFilters(data, state)
+    expect(shown.flights).toEqual([])
+    expect(latestStripItems(data, shown).every((item) => item.kind !== 'flight')).toBe(true)
   })
 })
 

@@ -168,11 +168,11 @@ describe('Photos and Routes pills', () => {
     expect(out.flights).toEqual([])
   })
 
-  it('Routes alone shows GPX routes and flights, no photos', () => {
+  it('Routes alone shows GPX routes only, no photos or flights', () => {
     const out = applyMapFilters(rich, pressAll(['routes']))
     expect(out.pins).toEqual([])
     expect(ids(out.tracks)).toEqual(['bike1', 'hike1', 'run1'])
-    expect(ids(out.flights)).toEqual(['f-air2', 'f-mini'])
+    expect(out.flights).toEqual([])
   })
 
   it('both on shows everything', () => {

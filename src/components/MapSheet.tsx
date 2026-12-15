@@ -1,6 +1,15 @@
 'use client'
 
-import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode} from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import {
   dragHeight,
   estimateVelocity,
@@ -28,6 +37,7 @@ export function MapSheet({
   onHeightChange,
   peekHeader,
   topChromeBottom = 0,
+  fitToContent = false,
   children,
 }: {
   snap: SnapName
@@ -38,12 +48,21 @@ export function MapSheet({
   peekHeader?: ReactNode
   /** Phone: keep the full snap below the floating search chrome. */
   topChromeBottom?: number
+  /** Shrink the half snap to the detail body instead of a fixed fraction of the screen. */
+  fitToContent?: boolean
   children: ReactNode
 }) {
   const sheetRef = useRef<HTMLElement | null>(null)
   const probeRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({container: 0, safe: 0})
-  const heights = snapHeights(size.container || 700, size.safe, topChromeBottom)
+  const [contentPx, setContentPx] = useState(0)
+  const baseHeights = snapHeights(size.container || 700, size.safe, topChromeBottom)
+  const heights = useMemo(() => {
+    if (!fitToContent || contentPx <= 0) return baseHeights
+    const fitHalf = Math.min(baseHeights.full - 24, Math.max(baseHeights.peek + 8, contentPx))
+    if (fitHalf >= baseHeights.half) return baseHeights
+    return {...baseHeights, half: fitHalf}
+  }, [baseHeights, contentPx, fitToContent])
   // With the on-screen keyboard up, the sheet rises onto it and fills the room above, so the search bar is at the
   // top of what's visible and more results show.
   const [keyboard, setKeyboard] = useState({open: false, bottom: 0, height: 0})
@@ -99,7 +118,7 @@ export function MapSheet({
     }
   }, [])
 
-  const restingHeight = heights[snap]
+  const restingHeight = keyboard.open ? keyboard.height : heights[snap]
   useEffect(() => {
     onHeightChange?.(restingHeight)
   }, [restingHeight, onHeightChange])
@@ -180,6 +199,27 @@ export function MapSheet({
   // Pulling the list down while it is at the top lowers the sheet. (Needs a touch listener that can cancel the
   // scroll, which React's own handlers can't.)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!fitToContent) return
+    const sheet = sheetRef.current
+    const body = bodyRef.current
+    if (!sheet || !body) return
+    const measure = () => {
+      const scroll = body.querySelector<HTMLElement>('[data-sheet-scroll]')
+      const chrome = body.previousElementSibling as HTMLElement | null
+      const chromeH = chrome?.offsetHeight ?? 0
+      const scrollH = scroll?.scrollHeight ?? 0
+      const total = chromeH + scrollH
+      setContentPx((prev) => (Math.abs(prev - total) < 2 ? prev : total))
+    }
+    measure()
+    const ro = new ResizeObserver(() => measure())
+    ro.observe(body)
+    const scroll = body.querySelector<HTMLElement>('[data-sheet-scroll]')
+    if (scroll) ro.observe(scroll)
+    return () => ro.disconnect()
+  }, [fitToContent, children, peekHeader])
+
   useEffect(() => {
     const body = bodyRef.current
     const el = sheetRef.current
@@ -299,7 +339,11 @@ export function MapSheet({
         </div>
         {peekHeader ? <div className="px-3 pb-2 md:px-4 md:pb-3">{peekHeader}</div> : null}
       </div>
-      <div ref={bodyRef} inert={snap === 'peek' && !keyboard.open} className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={bodyRef}
+        inert={snap === 'peek' && !keyboard.open}
+        className={`flex min-h-0 flex-col ${fitToContent ? 'shrink-0' : 'flex-1'}`}
+      >
         {children}
       </div>
     </section>

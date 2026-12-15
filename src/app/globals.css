@@ -582,6 +582,36 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
   }
 }
 
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-map-ui] .tv-strip-card {
+    width: 6.5rem;
+  }
+
+  [data-map-ui] .tv-strip-card-media {
+    aspect-ratio: auto;
+    height: 7rem;
+  }
+
+  [data-map-ui] .tv-strip-card .absolute.inset-x-0.bottom-0 {
+    padding: 0.5rem;
+  }
+
+  [data-map-ui] .tv-strip-card-title {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  [data-map-ui] .tv-strip-card-meta {
+    font-size: 11px;
+  }
+
+  [data-map-ui] .tv-strip-card .absolute.left-2.top-2 {
+    font-size: 10px;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tv-strip > * {
     animation: none;

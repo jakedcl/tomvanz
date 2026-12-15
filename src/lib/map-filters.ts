@@ -278,6 +278,8 @@ function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc,
     }
     return true
   }
+  // Routes chip alone (no Flights sub-pill): ground GPX only.
+  if (state.routes && !state.photos) return false
   return world === null || world === 'aerial'
 }
 

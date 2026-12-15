@@ -140,9 +140,9 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
               key={`${item.kind}-${item.id}`}
               type="button"
               onClick={() => onOpen(toSelected(item))}
-              className="tv-press w-[124px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[140px] md:rounded-2xl"
+              className="tv-strip-card tv-press w-[124px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[140px] md:rounded-2xl"
             >
-              <div className="relative aspect-[4/5] w-full bg-neutral-900">
+              <div className="tv-strip-card-media relative aspect-[4/5] w-full bg-neutral-900">
                 {thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -159,9 +159,17 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
                 </span>
                 <div className="tv-photo-caption pointer-events-none absolute inset-0" />
                 <div className="absolute inset-x-0 bottom-0 p-3">
-                  <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">{titleOf(item)}</p>
-                  {pilot ? <p className="mt-0.5 line-clamp-1 text-[12px] font-medium text-white/75">{pilot}</p> : null}
-                  {meta ? <p className="mt-0.5 text-[12px] font-medium text-white/75">{meta}</p> : null}
+                  <p className="tv-strip-card-title line-clamp-2 text-[15px] font-semibold leading-snug text-white">
+                    {titleOf(item)}
+                  </p>
+                  {pilot ? (
+                    <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[12px] font-medium text-white/75">
+                      {pilot}
+                    </p>
+                  ) : null}
+                  {meta ? (
+                    <p className="tv-strip-card-meta mt-0.5 text-[12px] font-medium text-white/75">{meta}</p>
+                  ) : null}
                 </div>
               </div>
             </button>

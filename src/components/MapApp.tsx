@@ -517,6 +517,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           onSnapChange={setSnap}
           onHeightChange={onPanelHeight}
           topChromeBottom={chromeBottom}
+          fitToContent={Boolean(card && !searchOpen)}
           peekHeader={
             card && !searchOpen ? (
               <SheetPeekHeader
