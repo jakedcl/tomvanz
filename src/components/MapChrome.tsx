@@ -27,6 +27,7 @@ type Props = {
   onZoomIn?: () => void
   onZoomOut?: () => void
   showDesktopZoom?: boolean
+  onToggleAttribution?: () => void
   /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
   onControlStackBottom?: (px: number) => void
 }
@@ -52,6 +53,7 @@ export function MapChrome({
   onZoomIn,
   onZoomOut,
   showDesktopZoom,
+  onToggleAttribution,
   onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -124,6 +126,7 @@ export function MapChrome({
             onZoomIn={onZoomIn}
             onZoomOut={onZoomOut}
             showDesktopZoom={showDesktopZoom}
+            onToggleAttribution={onToggleAttribution}
           />
         </div>
       </div>

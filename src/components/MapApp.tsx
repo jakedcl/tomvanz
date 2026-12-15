@@ -119,6 +119,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [controlStackBottom, setControlStackBottom] = useState(0)
   const onControlStackBottom = useCallback((px: number) => setControlStackBottom(px), [])
   const [mapZoom, setMapZoom] = useState<{zoomIn: () => void; zoomOut: () => void} | null>(null)
+  const [mapAttribution, setMapAttribution] = useState<{toggle: () => void} | null>(null)
   const [viewportBounds, setViewportBounds] = useState<ViewportBounds | null>(null)
   const onViewportChange = useCallback((bounds: ViewportBounds) => setViewportBounds(bounds), [])
   const returnToListRef = useRef(false)
@@ -346,7 +347,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   if (topChromeInset > 0) {
     chromeStyle['--tv-chrome-bottom'] = `${topChromeInset}px`
   }
-  if (isDesktop && controlStackBottom > 0) {
+  if (controlStackBottom > 0) {
     chromeStyle['--tv-zoom-top'] = `${controlStackBottom}px`
   }
 
@@ -403,6 +404,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             onUserPan={lowerSheet}
             showNavigationZoom={!isDesktop}
             onRegisterZoom={setMapZoom}
+            onRegisterAttribution={setMapAttribution}
             onViewportChange={onViewportChange}
           />
         )}
@@ -505,6 +507,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         onZoomIn={mapZoom ? () => mapZoom.zoomIn() : undefined}
         onZoomOut={mapZoom ? () => mapZoom.zoomOut() : undefined}
         showDesktopZoom={isDesktop}
+        onToggleAttribution={mapAttribution ? () => mapAttribution.toggle() : undefined}
       />
 
       <MapStrip
