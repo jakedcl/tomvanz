@@ -278,8 +278,8 @@ function toSelected(item: StripItem): SelectedItem {
   return {kind: 'track', id: item.id, fly: true}
 }
 
-type LatestProps = {
-  mode: 'latest'
+type ViewportProps = {
+  mode: 'viewport'
   items: StripItem[]
   totalCount: number
   seeAllLabel?: string
@@ -287,6 +287,8 @@ type LatestProps = {
   onOpen: (item: SelectedItem) => void
   onSeeAll: () => void
   hidden?: boolean
+  /** Filters match items elsewhere, but none intersect the current map view. */
+  emptyInView?: boolean
 }
 
 type PileProps = {
@@ -300,19 +302,20 @@ type PileProps = {
   bottomOffset?: number
 }
 
-export type MapStripProps = LatestProps | PileProps
+export type MapStripProps = ViewportProps | PileProps
 
-function LatestMapStrip({
+function ViewportMapStrip({
   items,
   totalCount,
   seeAllLabel,
   onOpen,
   onSeeAll,
   hidden,
+  emptyInView,
   data,
-}: LatestProps) {
+}: ViewportProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null)
-  if (hidden || (items.length === 0 && totalCount === 0)) return null
+  if (hidden) return null
   const seeAllText = seeAllLabel ?? String(totalCount)
   const onWheel = (event: WheelEvent<HTMLDivElement>) => {
     const el = scrollerRef.current
@@ -324,7 +327,7 @@ function LatestMapStrip({
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
       <div className="pointer-events-auto mb-2 flex items-center justify-between gap-3 px-4 md:px-6">
         <span className="flex min-h-11 items-center text-[12px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[13px]">
-          Latest
+          In this area
         </span>
         <button
           type="button"
@@ -334,23 +337,32 @@ function LatestMapStrip({
           See all {seeAllText} ›
         </button>
       </div>
-      <div
-        ref={scrollerRef}
-        onWheel={onWheel}
-        className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
-        style={{
-          maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
-        }}
-      >
-        {items.map((item) => (
-          <StripCard
-            key={`${item.kind}-${item.id}`}
-            content={stripItemToCard(data, item)}
-            onOpen={() => onOpen(toSelected(item))}
-            ariaLabel={`Open ${titleOfStripItem(item)}`}
-          />
-        ))}
-      </div>
+      {emptyInView ? (
+        <p
+          role="status"
+          className="pointer-events-auto px-4 pb-2 text-[13px] font-medium text-white/75 md:px-6 md:text-[14px]"
+        >
+          Nothing in this part of the map. Pan or zoom to explore, or open the full list.
+        </p>
+      ) : (
+        <div
+          ref={scrollerRef}
+          onWheel={onWheel}
+          className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
+          style={{
+            maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
+          }}
+        >
+          {items.map((item) => (
+            <StripCard
+              key={`${item.kind}-${item.id}`}
+              content={stripItemToCard(data, item)}
+              onOpen={() => onOpen(toSelected(item))}
+              ariaLabel={`Open ${titleOfStripItem(item)}`}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -421,6 +433,6 @@ function PileMapStrip({
 }
 
 export function MapStrip(props: MapStripProps) {
-  if (props.mode === 'latest') return <LatestMapStrip {...props} />
+  if (props.mode === 'viewport') return <ViewportMapStrip {...props} />
   return <PileMapStrip {...props} />
 }

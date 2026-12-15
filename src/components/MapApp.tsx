@@ -16,7 +16,7 @@ import {useMounted} from '@/lib/use-mounted'
 import {ReplayController} from '@/lib/flyover/replay-controller'
 import {useReplayState} from './ReplayControls'
 import {trackMiles} from '@/lib/track-mileage'
-import {latestStripItems} from '@/lib/map-chip-filters'
+import {viewportStripItems, type ViewportBounds} from '@/lib/map-viewport-strip'
 import {
   applyMapFilters,
   emptyMapFilters,
@@ -119,6 +119,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [controlStackBottom, setControlStackBottom] = useState(0)
   const onControlStackBottom = useCallback((px: number) => setControlStackBottom(px), [])
   const [mapZoom, setMapZoom] = useState<{zoomIn: () => void; zoomOut: () => void} | null>(null)
+  const [viewportBounds, setViewportBounds] = useState<ViewportBounds | null>(null)
+  const onViewportChange = useCallback((bounds: ViewportBounds) => setViewportBounds(bounds), [])
   const returnToListRef = useRef(false)
   const uiHistoryRef = useRef({selected: null as SelectedItem | null, listOpen: false})
   // The replay of the open flight or route. The panel's controls and charts drive it; the map draws it.
@@ -316,15 +318,24 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     )
 
   const stripFiltered = useMemo(() => applyMapFilters(allData, mapFilters), [allData, mapFilters])
-  const stripItems = useMemo(() => latestStripItems(allData, stripFiltered), [allData, stripFiltered])
+  const stripItems = useMemo(() => {
+    if (!viewportBounds) return []
+    return viewportStripItems(allData, stripFiltered, viewportBounds, results)
+  }, [allData, stripFiltered, viewportBounds, results])
   const seeAllCount = results.length
+  const stripEmptyInView = Boolean(viewportBounds && stripItems.length === 0 && seeAllCount > 0)
   const desktopListOpen = Boolean(isDesktop && listOpen && !card)
   const desktopPanelOpen = Boolean(isDesktop && card)
   const desktopSideOpen = desktopPanelOpen || desktopListOpen
   const desktopInsetLeft = desktopSideOpen ? 392 : 0
   const searchResultsOpen = searchOpen && mapFilters.query.trim().length > 0
-  const showLatestStrip =
-    !card && !desktopListOpen && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
+  const showViewportStrip =
+    Boolean(viewportBounds) &&
+    seeAllCount > 0 &&
+    !card &&
+    !desktopListOpen &&
+    !(pileMembers && pileMembers.length > 1) &&
+    !searchResultsOpen
   const replayUi = useReplayState(replay)
   const topChromeInset = chromeHeight
   const replayInSheet = !isDesktop && Boolean(card) && (snap === 'half' || snap === 'full')
@@ -392,6 +403,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             onUserPan={lowerSheet}
             showNavigationZoom={!isDesktop}
             onRegisterZoom={setMapZoom}
+            onViewportChange={onViewportChange}
           />
         )}
         {!mapFailed && loadFailed ? (
@@ -496,12 +508,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       />
 
       <MapStrip
-        mode="latest"
+        mode="viewport"
         items={stripItems}
         totalCount={seeAllCount}
+        emptyInView={stripEmptyInView}
         onOpen={select}
         onSeeAll={openFullList}
-        hidden={!showLatestStrip}
+        hidden={!showViewportStrip}
         data={allData}
       />
 
