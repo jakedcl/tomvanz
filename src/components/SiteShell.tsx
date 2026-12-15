@@ -9,7 +9,8 @@ type Props = {
   children: React.ReactNode
 }
 
-const MAP_PATHS = new Set(['/', '/map'])
+// Vercel prerenders "/" with the route segment "index", so the server sees "/index".
+const MAP_PATHS = new Set(['/', '/index', '/map'])
 
 export function SiteShell({name, children}: Props) {
   const pathname = usePathname()
