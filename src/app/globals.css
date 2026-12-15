@@ -269,6 +269,67 @@ button {
   background: transparent !important;
 }
 
+/* Map chrome controls (custom stack + MapLibre zoom / attribution). */
+.tv-map-ctrl-stack {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.tv-map-ctrl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.tv-map-ctrl-stack > .tv-map-ctrl-btn:first-child {
+  border-top: 0;
+}
+
+.tv-map-ctrl-btn-active {
+  background: rgba(255, 255, 255, 0.95);
+  color: #111;
+}
+
+[data-map-ui] .maplibregl-ctrl-group {
+  background: rgba(20, 20, 22, 0.78) !important;
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 1rem !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-map-ui] .maplibregl-ctrl-group {
+    backdrop-filter: none;
+    background: rgba(24, 24, 26, 0.96) !important;
+  }
+}
+
+[data-map-ui] .maplibregl-ctrl-group button {
+  width: 44px !important;
+  height: 44px !important;
+  background: transparent !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+[data-map-ui] .maplibregl-ctrl-group button:first-child {
+  border-top: 0 !important;
+}
+
+[data-map-ui] .maplibregl-ctrl-group button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
 [data-map-ui] .maplibregl-ctrl-attrib-button {
   display: flex !important;
   align-items: center !important;
@@ -278,7 +339,7 @@ button {
   background-image: none !important;
   backdrop-filter: blur(20px) saturate(1.5);
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 9999px !important;
+  border-radius: 1rem !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
   color: #fff !important;
   font-style: normal !important;

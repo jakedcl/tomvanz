@@ -632,7 +632,7 @@ export function InfoCard({
         <ReplayControls
           replay={replay}
           onPlay={onPlay}
-          theme={variant === 'panel' ? 'panel' : 'light'}
+          variant={variant === 'panel' ? 'panel' : 'light'}
           compact={variant === 'panel' && hideHeader}
         />
       ) : null}

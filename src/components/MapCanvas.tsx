@@ -24,6 +24,7 @@ import {PhotoMapPopupCard} from './InfoCard'
 import {lineCoordinates, type MapData, SelectedItem} from '@/lib/sanity/types'
 import type {StyleSpecification} from 'maplibre-gl'
 import {applyThreeD, DEM_SOURCE_ID} from '@/lib/map-three-d'
+import {viewportBoundsFromLngLat, type ViewportBounds} from '@/lib/map-viewport-strip'
 
 const ESRI_ATTRIBUTION =
   'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
@@ -83,6 +84,8 @@ type Props = {
   /** When false (desktop), zoom is driven from {@link onRegisterZoom} instead of MapLibre controls. */
   showNavigationZoom?: boolean
   onRegisterZoom?: (api: {zoomIn: () => void; zoomOut: () => void} | null) => void
+  /** Current geographic bounds of the map view (for the bottom strip). */
+  onViewportChange?: (bounds: ViewportBounds) => void
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
@@ -294,6 +297,7 @@ export function MapCanvas({
   suppressPinPopup = false,
   showNavigationZoom = true,
   onRegisterZoom,
+  onViewportChange,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -307,6 +311,7 @@ export function MapCanvas({
   const onSelectRef = useRef(onSelect)
   const onPileRef = useRef(onPile)
   const onThreeDGestureRef = useRef(onThreeDGesture)
+  const onViewportChangeRef = useRef(onViewportChange)
   /** Set while 3D is being switched on by a tilt gesture, so the toggle doesn't also snap the camera. */
   const gestureEnabledRef = useRef(false)
   const activeIdRef = useRef<string | null>(null)
@@ -339,7 +344,8 @@ export function MapCanvas({
     replayRef.current = replay
     onRequestThreeDRef.current = onRequestThreeD
     onUserPanRef.current = onUserPan
-  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, flightsForPilot, threeD, replay, onRequestThreeD, onUserPan])
+    onViewportChangeRef.current = onViewportChange
+  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, flightsForPilot, threeD, replay, onRequestThreeD, onUserPan, onViewportChange])
 
   const pinCtx = (): PinRenderCtx => ({
     data: dataRef.current,
@@ -406,6 +412,10 @@ export function MapCanvas({
     }
 
     mapRef.current = map
+    const reportViewport = () => {
+      if (!readyRef.current) return
+      onViewportChangeRef.current?.(viewportBoundsFromLngLat(map.getBounds()))
+    }
     if (showNavigationZoom) {
       map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
     }
@@ -487,8 +497,12 @@ export function MapCanvas({
       const attrib = node.querySelector('.maplibregl-ctrl-attrib')
       attrib?.classList.remove('maplibregl-compact-show')
       attrib?.removeAttribute('open')
+      reportViewport()
     })
-    map.on('moveend', () => renderPins(map, pinCtx(), markersRef, false))
+    map.on('moveend', () => {
+      renderPins(map, pinCtx(), markersRef, false)
+      reportViewport()
+    })
     // A drag with a hand (not a move the app made) means the person is looking around.
     map.on('dragstart', (event) => {
       if (event.originalEvent) onUserPanRef.current?.()

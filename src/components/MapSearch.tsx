@@ -1,6 +1,6 @@
 'use client'
 
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef} from 'react'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
@@ -10,10 +10,6 @@ import {
   activeFilterCount,
   emptyMapFilters,
   pillBlockedBy,
-  toggleAircraft,
-  toggleGroup,
-  toggleKind,
-  togglePilot,
   type FilterOptions,
   type MapFilterState,
   type PhotoKind,
@@ -90,7 +86,7 @@ export function MainFilterChips({
 }: FilterProps & {filterGroups: FilterOptions; className?: string; mobileGlass?: boolean}) {
   const active = mainChipFromState(state)
   return (
-    <div className={`flex flex-wrap items-center gap-2 md:gap-1 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 md:gap-x-1 md:gap-y-1 ${className}`}>
       {MAIN_CHIPS.map((chip) => (
         <Chip
           key={chip.id}
@@ -142,14 +138,14 @@ export function FilterChipRow({
   }
 
   return (
-    <div className="pointer-events-auto flex flex-col gap-2">
+    <div className="pointer-events-auto flex flex-col gap-1.5">
       {showMain ? (
-        <div className="flex flex-wrap gap-2 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
           <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} mobileGlass />
         </div>
       ) : null}
       {hasFlights ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.pilots.map((pilot) => (
             <Chip
               key={pilot.value}
@@ -174,12 +170,12 @@ export function FilterChipRow({
         </div>
       ) : null}
       {showPhotoSubs ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.photoKinds.map((pill) => subPill(pill.kind, pill.label))}
         </div>
       ) : null}
       {showRouteSubs ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.routeKinds
             .filter((pill) => pill.kind !== 'flights')
             .map((pill) => subPill(pill.kind, pill.label))}
@@ -194,28 +190,6 @@ export function FilterChipRow({
           Clear filters
         </button>
       ) : null}
-    </div>
-  )
-}
-
-/** The filter pills (and Clear). These are what filter the map. */
-export function FilterPills({state, onChange, filterGroups}: FilterProps & {filterGroups: FilterOptions}) {
-  const count = activeFilterCount(state)
-  return (
-    <div className="space-y-2 px-4 pb-3">
-      <PillRow state={state} options={filterGroups} onChange={onChange} />
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span />
-        {count > 0 || state.query.trim() ? (
-          <button
-            type="button"
-            onClick={() => onChange(emptyMapFilters)}
-            className="text-[12px] font-semibold text-black/60 underline underline-offset-2"
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
     </div>
   )
 }
@@ -377,153 +351,6 @@ function ResultThumb({item, large}: {item: ResultItem; large?: boolean}) {
   )
 }
 
-/**
- * One row of pills. A sub-pill appears right after the pill it belongs to (Aerial and Ground after Photos; bike,
- * hike, other and flights after Routes; drone models after Flights), pushing the rest to the right. A pill from
- * the other world than the one chosen is greyed out and can't be pressed. If the row is wider than the panel
- * it scrolls sideways, with a soft fade at an edge that has more.
- */
-function PillRow({
-  state,
-  options,
-  onChange,
-}: {
-  state: MapFilterState
-  options: FilterOptions
-  onChange: (next: MapFilterState) => void
-}) {
-  const scroller = useRef<HTMLDivElement | null>(null)
-  const [edges, setEdges] = useState({left: false, right: false})
-
-  const measure = () => {
-    const el = scroller.current
-    if (!el) return
-    const left = el.scrollLeft > 4
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
-    setEdges((current) => (current.left === left && current.right === right ? current : {left, right}))
-  }
-
-  // Re-measure when the pills or the panel change size.
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    if (el.firstElementChild) observer.observe(el.firstElementChild)
-    return () => observer.disconnect()
-  }, [])
-
-  // A mouse wheel scrolls the row sideways (the row never scrolls up and down anyway).
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const onWheel = (event: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-      event.preventDefault()
-      el.scrollLeft += event.deltaY
-    }
-    el.addEventListener('wheel', onWheel, {passive: false})
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
-
-  // When a group opens, bring it (and its new pills) into view.
-  const hasFlights = state.routes && state.routeKinds.includes('flights')
-  useEffect(() => {
-    const open = [state.photos && 'photos', state.routes && 'routes', hasFlights && 'flights'].filter(Boolean)
-    const last = open[open.length - 1]
-    if (!last) return
-    scroller.current
-      ?.querySelector(`[data-group="${last}"]`)
-      ?.scrollIntoView({behavior: 'smooth', inline: 'nearest', block: 'nearest'})
-  }, [state.photos, state.routes, hasFlights])
-
-  const fade = `linear-gradient(to right, ${edges.left ? 'transparent, black 28px' : 'black, black'}, ${
-    edges.right ? 'black calc(100% - 28px), transparent' : 'black, black'
-  })`
-
-  const subPill = (kind: PhotoKind | RouteKind, label: string) => {
-    const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
-    const blockedBy = chosen ? null : pillBlockedBy(state, kind)
-    return (
-      <Chip
-        key={kind}
-        sub
-        active={chosen}
-        disabled={blockedBy !== null}
-        title={blockedBy ? `Not available with ${blockedBy}` : undefined}
-        accentColor={routeLegendColor(kind)}
-        onClick={() => onChange(toggleKind(state, kind))}
-      >
-        {label}
-      </Chip>
-    )
-  }
-
-  return (
-    <div
-      ref={scroller}
-      onScroll={measure}
-      className="-mx-4 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{maskImage: fade, WebkitMaskImage: fade}}
-    >
-      <div className="flex w-max items-center gap-1.5">
-        {options.hasPhotos ? (
-          <div data-group="photos" className="flex items-center gap-1.5">
-            <Chip active={state.photos} onClick={() => onChange(toggleGroup(state, 'photos'))}>
-              Photos
-            </Chip>
-            {state.photos ? options.photoKinds.map((pill) => subPill(pill.kind, pill.label)) : null}
-          </div>
-        ) : null}
-        {options.hasRoutes ? (
-          <div data-group="routes" className="flex items-center gap-1.5">
-            <Chip active={state.routes} onClick={() => onChange(toggleGroup(state, 'routes'))}>
-              Routes
-            </Chip>
-            {state.routes
-              ? options.routeKinds.map((pill) =>
-                  pill.kind === 'flights' ? (
-                    <div key="flights" data-group="flights" className="flex items-center gap-1.5">
-                      {subPill(pill.kind, pill.label)}
-                      {hasFlights
-                        ? options.pilots.map((pilot) => (
-                            <Chip
-                              key={pilot.value}
-                              sub
-                              active={state.pilots.includes(pilot.value)}
-                              accentColor={droneColorForPilot(pilot.label)}
-                              onClick={() => onChange(togglePilot(state, pilot.value))}
-                            >
-                              {pilot.label}
-                            </Chip>
-                          ))
-                        : null}
-                      {hasFlights
-                        ? options.aircraft.map((model) => (
-                            <Chip
-                              key={model.value}
-                              sub
-                              active={state.aircraft.includes(model.value)}
-                              onClick={() => onChange(toggleAircraft(state, model.value))}
-                            >
-                              {model.label}
-                            </Chip>
-                          ))
-                        : null}
-                    </div>
-                  ) : (
-                    subPill(pill.kind, pill.label)
-                  ),
-                )
-              : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
 function Chip({
   active,
   onClick,
@@ -556,12 +383,12 @@ function Chip({
         : 'bg-white/10 text-white/90'
   const pillSize = large
     ? glass
-      ? 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
-      : 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
+      ? 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
+      : 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
     : sub
-      ? 'px-2 py-0.5 text-[11px] md:px-2.5 md:py-0.5 md:text-[12px]'
-      : 'px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[14px]'
-  const hit = large ? 'min-h-11 min-w-11 shrink-0 px-0.5' : 'min-h-11 shrink-0 px-0.5'
+      ? 'px-2.5 py-1.5 text-[12px] md:px-3 md:py-1.5 md:text-[13px]'
+      : 'px-3 py-1.5 text-[12px] md:px-3.5 md:py-1.5 md:text-[14px]'
+  const hit = large ? 'h-11 min-w-11 shrink-0 px-0' : 'h-11 shrink-0 px-0'
   const label =
     accentColor != null ? (
       <span className="flex items-center gap-1.5">

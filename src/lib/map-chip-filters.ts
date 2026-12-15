@@ -10,6 +10,7 @@ import {
   type PhotoKind,
   type RouteKind,
 } from './map-filters'
+import type {ResultItem} from './map-filters'
 import type {FlightDoc, MapData, PinDoc, TrackDoc} from './sanity/types'
 
 export type MainChip = 'all' | 'flights' | 'routes' | 'photos'
@@ -128,37 +129,53 @@ function coveredPhotoIdForFlight(data: MapData, flightId: string): string | unde
   return data.pins.find((p) => p.flightId === flightId && p.photo?.asset)?._id
 }
 
-export function latestStripItems(data: MapData, shown: MapData): StripItem[] {
+/** Build strip cards from filtered result rows (cover photos and pin dedupe rules). */
+export function stripItemsForResults(allData: MapData, shown: MapData, ordered: ResultItem[]): StripItem[] {
+  const stripPinIds = new Set(stripPhotoPins(allData, shown).map((pin) => pin._id))
   const items: StripItem[] = []
-  for (const flight of shown.flights) {
-    const cover = coverPhotoForFlight(data, flight._id)
-    if (cover?.asset) items.push({kind: 'flight', id: flight._id, flight, cover})
+  for (const row of ordered) {
+    if (row.kind === 'flight') {
+      const flight = shown.flights.find((f) => f._id === row.id)
+      if (!flight) continue
+      const cover = coverPhotoForFlight(allData, flight._id)
+      if (cover?.asset) items.push({kind: 'flight', id: flight._id, flight, cover})
+      continue
+    }
+    if (row.kind === 'track') {
+      const track = shown.tracks.find((t) => t._id === row.id)
+      if (!track) continue
+      const cover = coverPhotoForTrack(track)
+      if (cover?.asset) items.push({kind: 'track', id: track._id, track, cover})
+      continue
+    }
+    if (!stripPinIds.has(row.id)) continue
+    const pin = shown.pins.find((p) => p._id === row.id)
+    if (pin) items.push({kind: 'pin', id: pin._id, pin})
   }
-  for (const track of shown.tracks) {
-    const cover = coverPhotoForTrack(track)
-    if (cover?.asset) items.push({kind: 'track', id: track._id, track, cover})
-  }
-  for (const pin of stripPhotoPins(data, shown)) {
-    items.push({kind: 'pin', id: pin._id, pin})
-  }
-  const dateOf = (iso?: string) => (iso ? new Date(iso).getTime() : null)
-  items.sort((a, b) => {
-    const da =
-      a.kind === 'pin'
-        ? dateOf(a.pin.at)
-        : a.kind === 'flight'
-          ? dateOf(a.flight.startedAt)
-          : dateOf(a.track.startedAt)
-    const db =
-      b.kind === 'pin'
-        ? dateOf(b.pin.at)
-        : b.kind === 'flight'
-          ? dateOf(b.flight.startedAt)
-          : dateOf(b.track.startedAt)
-    if (da == null && db == null) return 0
-    if (da == null) return 1
-    if (db == null) return -1
-    return db - da
-  })
   return items
+}
+
+export function latestStripItems(data: MapData, shown: MapData): StripItem[] {
+  const dateOf = (iso?: string) => (iso ? new Date(iso).getTime() : null)
+  const dated: {kind: 'pin' | 'track' | 'flight'; id: string; at: number | null}[] = [
+    ...shown.flights.map((flight) => ({kind: 'flight' as const, id: flight._id, at: dateOf(flight.startedAt)})),
+    ...shown.tracks.map((track) => ({kind: 'track' as const, id: track._id, at: dateOf(track.startedAt)})),
+    ...stripPhotoPins(data, shown).map((pin) => ({kind: 'pin' as const, id: pin._id, at: dateOf(pin.at)})),
+  ]
+  dated.sort((a, b) => {
+    if (a.at == null && b.at == null) return 0
+    if (a.at == null) return 1
+    if (b.at == null) return -1
+    return b.at - a.at
+  })
+  const rows: ResultItem[] = dated.map((row) => ({
+    kind: row.kind,
+    id: row.id,
+    title: '',
+    label: '',
+    date: undefined,
+    photo: undefined,
+    miles: null,
+  }))
+  return stripItemsForResults(data, shown, rows)
 }
