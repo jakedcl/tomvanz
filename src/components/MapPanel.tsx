@@ -22,23 +22,26 @@ type InfoCardProps = ComponentProps<typeof InfoCard>
  */
 export function DetailsPanel({
   onBack,
+  sheetBody,
   ...card
-}: Omit<InfoCardProps, 'onClose' | 'variant'> & {onBack: () => void}) {
+}: Omit<InfoCardProps, 'onClose' | 'variant'> & {onBack: () => void; sheetBody?: boolean}) {
   return (
     <div className="flex min-h-0 flex-1 flex-col text-white">
-      <div className="flex shrink-0 items-center border-b border-white/10 px-2 py-2">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to map"
-          className="tv-press flex h-11 items-center gap-1 rounded-full pl-2.5 pr-4 text-[15px] font-semibold text-white/90 hover:bg-white/10"
-        >
-          <BackIcon />
-          Close
-        </button>
-      </div>
+      {!sheetBody ? (
+        <div className="flex shrink-0 items-center border-b border-white/10 px-2 py-2">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to map"
+            className="tv-press flex h-11 items-center gap-1 rounded-full pl-2.5 pr-4 text-[15px] font-semibold text-white/90 hover:bg-white/10"
+          >
+            <BackIcon />
+            Close
+          </button>
+        </div>
+      ) : null}
       <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
-        <InfoCard {...card} onClose={onBack} variant="panel" />
+        <InfoCard {...card} onClose={onBack} variant="panel" hideHeader={sheetBody} />
       </div>
     </div>
   )
@@ -50,12 +53,14 @@ export function SheetPeekHeader({
   selected,
   replay,
   onPlay,
+  onBack,
   hideReplayControl,
 }: {
   data: MapData
   selected: SelectedItem
   replay: ReplayController
   onPlay: () => void
+  onBack: () => void
   /** Peek uses the floating ReplayBar for play/pause instead. */
   hideReplayControl?: boolean
 }) {
@@ -67,19 +72,31 @@ export function SheetPeekHeader({
     flight?.title?.trim() || track?.title?.trim() || pin?.title?.trim() || 'Details'
   const kicker =
     selected.kind === 'flight' ? 'Flight' : selected.kind === 'track' ? 'Route' : pin?.isDrone ? 'Aerial' : 'Photo'
-  const summary =
+  const summaryRaw =
     flight?.place?.trim() ||
-    track?.activity ||
+    (track?.activity ? String(track.activity) : '') ||
     pin?.note?.slice(0, 80) ||
     ''
+  const summary =
+    summaryRaw && summaryRaw.trim().toLowerCase() !== title.trim().toLowerCase() ? summaryRaw : ''
   const canReplay = selected.kind !== 'pin' && state.hasTrack
 
   return (
     <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">{kicker}</p>
-        <h2 className="truncate text-[22px] font-semibold leading-7 tracking-tight">{title}</h2>
-        {summary ? <p className="truncate text-[15px] text-white/75">{summary}</p> : null}
+      <div className="flex min-w-0 items-start gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Close details"
+          className="tv-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
+        >
+          <BackIcon />
+        </button>
+        <div className="min-w-0 pt-0.5">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">{kicker}</p>
+          <h2 className="truncate text-[22px] font-semibold leading-7 tracking-tight">{title}</h2>
+          {summary ? <p className="truncate text-[15px] text-white/75">{summary}</p> : null}
+        </div>
       </div>
       {canReplay && !hideReplayControl ? (
         <button

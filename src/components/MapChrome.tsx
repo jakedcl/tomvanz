@@ -20,7 +20,8 @@ type Props = {
   threeD: boolean
   onChangeThreeD: (next: boolean) => void
   hideZoom?: boolean
-  hidden?: boolean
+  /** Hide Key and 3D stack while search results are open. */
+  chromeReduced?: boolean
   onHeightChange: (px: number) => void
   /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
   onControlStackBottom?: (px: number) => void
@@ -41,7 +42,7 @@ export function MapChrome({
   threeD,
   onChangeThreeD,
   hideZoom,
-  hidden,
+  chromeReduced,
   onHeightChange,
   onControlStackBottom,
 }: Props) {
@@ -56,7 +57,7 @@ export function MapChrome({
     const observer = new ResizeObserver(report)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [onHeightChange, searchOpen, state.query, hidden])
+  }, [onHeightChange, searchOpen, state.query, chromeReduced])
 
   useEffect(() => {
     if (!onControlStackBottom) return
@@ -73,15 +74,12 @@ export function MapChrome({
     observer.observe(root)
     observer.observe(stack)
     return () => observer.disconnect()
-  }, [onControlStackBottom, searchOpen, state.query, hidden, centered])
+  }, [onControlStackBottom, searchOpen, state.query, chromeReduced, centered])
 
   return (
     <div
       ref={rootRef}
-      className={`pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col gap-2 px-4 transition-[opacity,transform,visibility] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:px-6 motion-reduce:transition-none ${
-        hidden ? 'invisible -translate-y-3 opacity-0 [&_*]:pointer-events-none' : ''
-      }`}
-      aria-hidden={hidden}
+      className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col gap-2 px-4 md:px-6"
     >
       <MapFloatingBar
         siteName={siteName}
@@ -96,7 +94,12 @@ export function MapChrome({
         centered={centered}
         embedded
       />
-      <div className="pointer-events-none flex items-start justify-between gap-3">
+      <div
+        className={`pointer-events-none flex items-start justify-between gap-3 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
+          chromeReduced ? 'invisible opacity-0 [&_*]:pointer-events-none' : ''
+        }`}
+        aria-hidden={chromeReduced}
+      >
         {centered ? null : (
           <>
             <div className="pointer-events-auto md:hidden">

@@ -342,6 +342,12 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
   }
 }
 
+[data-map-ui][data-search-open='true'] .maplibregl-ctrl-bottom-right,
+[data-map-ui][data-search-open='true'] .maplibregl-ctrl-bottom-left {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .maplibregl-ctrl-bottom-right,
 .maplibregl-ctrl-bottom-left {
   transition: opacity 180ms ease;

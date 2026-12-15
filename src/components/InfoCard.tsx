@@ -49,6 +49,8 @@ type Props = {
   onPlay?: () => void
   /** `panel`: shown inside the sidebar or the sheet (no floating-card frame or close button; the panel has a back control). */
   variant?: 'card' | 'panel'
+  /** Phone sheet: title lives in the sheet header — skip the duplicate block here. */
+  hideHeader?: boolean
 }
 
 type LinkedPhoto = {_id: string; title?: string; photo?: {asset?: {_ref: string}}}
@@ -347,7 +349,7 @@ export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) 
   )
 }
 
-export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, onOpenPhoto, onOpenItem, replay, onPlay, variant = 'card'}: Props) {
+export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, onOpenPhoto, onOpenItem, replay, onPlay, variant = 'card', hideHeader = false}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkedPhotos, setLinkedPhotos] = useState<LinkedPhoto[]>([])
@@ -479,77 +481,101 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
       </div>
     ) : null
 
+  const metaBlock = (
+    <div className={hideHeader ? 'px-3 pt-2' : ''}>
+      {detailLine ? (
+        <p className={`text-[12px] leading-snug text-black/60 [overflow-wrap:anywhere] ${hideHeader ? '' : 'mt-1'}`}>
+          {detailLine}
+        </p>
+      ) : null}
+      <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1.5" />
+      {isFlight && (topSpeed != null || modePill) ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {topSpeed != null ? (
+            <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
+              {formatSpeedMph(topSpeed)}
+            </span>
+          ) : null}
+          {modePill ? (
+            <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
+              {modePill}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {card.body ? (
+        <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-black/65">{card.body}</p>
+      ) : null}
+    </div>
+  )
+
   return (
     <article className={frame}>
       {panelPhotoHero}
-      <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
-        {variant === 'panel' && card.isPhoto && cover ? null : (
-        <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
-          {thumbSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
-          ) : null}
-        </StripThumb>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/45">
-                {card.isPhoto ? <PhotoShape className="h-3 w-3" /> : null}
-                {card.eyebrow}
-              </p>
-              {headline ? (
-                <h2 className="mt-0.5 truncate text-[17px] font-bold leading-tight tracking-tight text-black">
-                  {headline}
-                </h2>
+      {hideHeader ? (
+        <div className="flex items-start justify-end gap-1 px-3 pt-2">
+          <button
+            type="button"
+            onClick={share}
+            aria-label="Share link"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+            </svg>
+          </button>
+        </div>
+      ) : (
+        <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
+          {variant === 'panel' && card.isPhoto && cover ? null : (
+            <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
+              {thumbSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
               ) : null}
-              {detailLine ? (
-                <p className="mt-1 text-[12px] leading-snug text-black/60 [overflow-wrap:anywhere]">{detailLine}</p>
-              ) : null}
-              <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1.5" />
-              {isFlight && (topSpeed != null || modePill) ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {topSpeed != null ? (
-                    <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-                      {formatSpeedMph(topSpeed)}
-                    </span>
-                  ) : null}
-                  {modePill ? (
-                    <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-                      {modePill}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-              {card.body ? (
-                <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-black/65">{card.body}</p>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 gap-1">
-              <button
-                type="button"
-                onClick={share}
-                aria-label="Share link"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
-              >
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-                </svg>
-              </button>
-              {variant === 'card' ? (
+            </StripThumb>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/45">
+                  {card.isPhoto ? <PhotoShape className="h-3 w-3" /> : null}
+                  {card.eyebrow}
+                </p>
+                {headline ? (
+                  <h2 className="mt-0.5 truncate text-[17px] font-bold leading-tight tracking-tight text-black">
+                    {headline}
+                  </h2>
+                ) : null}
+                {metaBlock}
+              </div>
+              <div className="flex shrink-0 gap-1">
                 <button
                   type="button"
-                  onClick={onClose}
-                  aria-label="Close"
+                  onClick={share}
+                  aria-label="Share link"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
                 >
-                  <CloseIcon className="h-3.5 w-3.5" />
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                    <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                  </svg>
                 </button>
-              ) : null}
+                {variant === 'card' ? (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+      {hideHeader ? metaBlock : null}
       {linkedForSelection.length > 0 ? (
         <div className="px-3 pb-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/45">

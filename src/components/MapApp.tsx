@@ -193,6 +193,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     <DetailsPanel
       data={data}
       selected={card}
+      sheetBody={!isDesktop}
       onBack={() => select(null)}
       replay={replay}
       // Dragging along a profile moves the replay marker there (and pauses it).
@@ -253,10 +254,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const seeAllCount = results.length
   const desktopPanelOpen = Boolean(isDesktop && card)
   const desktopInsetLeft = desktopPanelOpen ? 424 : 0
-  const showLatestStrip = !card && !(pileMembers && pileMembers.length > 1)
+  const searchResultsOpen = searchOpen && mapFilters.query.trim().length > 0
+  const showLatestStrip = !card && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
   const replayUi = useReplayState(replay)
-  const hideTopChrome = !isDesktop && snap === 'full' && Boolean(card || listOpen)
-  const topChromeInset = hideTopChrome ? 0 : chromeHeight
+  const topChromeInset = chromeHeight
   const replayInSheet = !isDesktop && Boolean(card) && (snap === 'half' || snap === 'full')
   const showReplayBar = !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet
   const noticeTop = `calc(${topChromeInset + 16}px + env(safe-area-inset-top))`
@@ -275,6 +276,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       className="relative h-full w-full overflow-hidden overscroll-none bg-[#0a0a0b] text-white"
       data-strip={pileMembers && pileMembers.length > 1 && !card ? 'true' : 'false'}
       data-detail-open={card ? 'true' : 'false'}
+      data-search-open={searchResultsOpen ? 'true' : 'false'}
       data-map-ui
       style={Object.keys(chromeStyle).length > 0 ? chromeStyle : undefined}
     >
@@ -396,8 +398,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         centered={desktopPanelOpen}
         threeD={threeD}
         onChangeThreeD={changeThreeD}
-        hideZoom={false}
-        hidden={hideTopChrome}
+        hideZoom={searchResultsOpen}
+        chromeReduced={searchResultsOpen}
         onHeightChange={onChromeHeight}
         onControlStackBottom={onControlStackBottom}
       />
@@ -415,7 +417,23 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       {isDesktop ? <MapDetailPanel open={desktopPanelOpen}>{details}</MapDetailPanel> : null}
 
       {!isDesktop && (card || listSheet) ? (
-        <MapSheet snap={snap} onSnapChange={setSnap} onHeightChange={onPanelHeight} peekHeader={card ? <SheetPeekHeader data={data} selected={card} replay={replay} onPlay={startReplay} hideReplayControl={snap === 'peek'} /> : null}>
+        <MapSheet
+          snap={snap}
+          onSnapChange={setSnap}
+          onHeightChange={onPanelHeight}
+          peekHeader={
+            card ? (
+              <SheetPeekHeader
+                data={data}
+                selected={card}
+                replay={replay}
+                onPlay={startReplay}
+                onBack={() => select(null)}
+                hideReplayControl={snap === 'peek'}
+              />
+            ) : null
+          }
+        >
           {card ? details : listSheet}
         </MapSheet>
       ) : null}

@@ -29,6 +29,8 @@ import {
   type MainChip,
 } from '@/lib/map-chip-filters'
 import {formatMapDate} from '@/lib/format-map-date'
+import {useMediaQuery} from '@/lib/use-media-query'
+import {useMounted} from '@/lib/use-mounted'
 
 type FilterProps = {
   state: MapFilterState
@@ -46,6 +48,10 @@ function SearchIcon() {
 }
 
 export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
+  const mounted = useMounted()
+  const narrow = useMediaQuery('(max-width: 767px)')
+  const placeholder =
+    mounted && narrow ? 'Search' : 'Search photos, routes, and flights'
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <SearchIcon />
@@ -54,7 +60,7 @@ export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: (
         value={state.query}
         onChange={(event) => onChange({...state, query: event.target.value})}
         onFocus={onFocus}
-        placeholder="Search photos, routes, and flights"
+        placeholder={placeholder}
         aria-label="Search"
         className="h-11 min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-white outline-none placeholder:text-white/50 focus:ring-0"
       />
@@ -69,23 +75,42 @@ const MAIN_CHIPS: {id: MainChip; label: string}[] = [
   {id: 'photos', label: 'Photos'},
 ]
 
+/** The four main chips (inline in the desktop top bar when `inline` is set). */
+export function MainFilterChips({
+  state,
+  onChange,
+  filterGroups,
+  className = '',
+}: FilterProps & {filterGroups: FilterOptions; className?: string}) {
+  const active = mainChipFromState(state)
+  return (
+    <div className={`flex flex-wrap items-center gap-1 ${className}`}>
+      {MAIN_CHIPS.map((chip) => (
+        <Chip
+          key={chip.id}
+          active={active === chip.id}
+          onClick={() => onChange(stateFromMainChip(chip.id, filterGroups, state.query))}
+          large
+        >
+          {chip.label}
+        </Chip>
+      ))}
+    </div>
+  )
+}
+
 /** Top-level filter chips (All / Flights / Routes / Photos) plus a second row of sub-choices. */
-export function FilterChipRow({state, onChange, filterGroups}: FilterProps & {filterGroups: FilterOptions}) {
+export function FilterChipRow({
+  state,
+  onChange,
+  filterGroups,
+  showMain = true,
+}: FilterProps & {filterGroups: FilterOptions; showMain?: boolean}) {
   const active = mainChipFromState(state)
   const hasFlights = active === 'flights'
   const showPhotoSubs = active === 'photos'
   const showRouteSubs = active === 'routes'
-
-  const main = (chip: MainChip) => (
-    <Chip
-      key={chip}
-      active={active === chip}
-      onClick={() => onChange(stateFromMainChip(chip, filterGroups, state.query))}
-      large
-    >
-      {MAIN_CHIPS.find((c) => c.id === chip)!.label}
-    </Chip>
-  )
+  const hasSubs = hasFlights || showPhotoSubs || showRouteSubs
 
   const subPill = (kind: PhotoKind | RouteKind, label: string) => {
     const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
@@ -104,9 +129,17 @@ export function FilterChipRow({state, onChange, filterGroups}: FilterProps & {fi
     )
   }
 
+  if (!showMain && !hasSubs && !(activeFilterCount(state) > 0 || state.query.trim())) {
+    return null
+  }
+
   return (
     <div className="pointer-events-auto flex flex-col gap-2">
-      <div className="tv-chip-row flex flex-wrap gap-2 rounded-2xl p-1 md:bg-transparent md:p-0">{MAIN_CHIPS.map((c) => main(c.id))}</div>
+      {showMain ? (
+        <div className="tv-chip-row flex flex-wrap gap-2 rounded-2xl p-1 md:bg-transparent md:p-0">
+          <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} />
+        </div>
+      ) : null}
       {hasFlights ? (
         <div className="flex flex-wrap gap-2">
           {filterGroups.pilots.map((pilot) => (

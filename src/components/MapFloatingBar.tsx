@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import {SearchBar, FilterChipRow, ResultsList} from './MapSearch'
+import {SearchBar, FilterChipRow, MainFilterChips, ResultsList} from './MapSearch'
+import {MapMoreMenu} from './MapMoreMenu'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
 
 type Props = {
@@ -38,23 +39,42 @@ export function MapFloatingBar({
         centered ? 'md:pl-[448px]' : ''
       }`
 
+  const resultsOpen = searchOpen && state.query.trim()
+
   return (
     <div className={outer}>
-      <div className="pointer-events-auto flex w-full max-w-[720px] flex-col gap-2">
-        <div className="tv-glass-1 flex min-h-[52px] items-center gap-2 rounded-2xl px-2 py-1.5 md:min-h-14 md:rounded-full md:px-3">
-          <Link href="/" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-7 w-auto md:h-8" />
-          </Link>
-          <SearchBar
-            state={state}
-            onChange={onChange}
-            onFocus={() => onSearchOpenChange(true)}
-          />
+      <div className="pointer-events-auto flex w-full max-w-[920px] flex-col gap-2">
+        <div className="tv-glass-1 flex min-h-[52px] flex-col gap-2 rounded-2xl px-2 py-1.5 md:min-h-14 md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-2">
+          <div className="flex min-h-11 items-center gap-2 md:contents">
+            <Link
+              href="/"
+              className="flex h-11 shrink-0 items-center justify-center rounded-full px-2 md:px-1"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-7 w-auto md:h-8" />
+            </Link>
+            <SearchBar
+              state={state}
+              onChange={onChange}
+              onFocus={() => onSearchOpenChange(true)}
+            />
+            <MainFilterChips
+              state={state}
+              onChange={onChange}
+              filterGroups={filterGroups}
+              className="hidden shrink-0 md:flex"
+            />
+            <MapMoreMenu />
+          </div>
         </div>
-        <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
+        <div className="hidden md:block">
+          <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
+        </div>
+        <div className="md:hidden">
+          <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
+        </div>
       </div>
-      {searchOpen && state.query.trim() ? (
+      {resultsOpen ? (
         <div className="tv-glass-2 tv-search-panel pointer-events-auto z-30 w-full max-w-[600px] overflow-hidden rounded-3xl">
           <ResultsList
             results={results}
