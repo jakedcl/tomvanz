@@ -154,7 +154,7 @@ function focusSelection(
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
       padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft, topChromeInset),
-      maxZoom: 15,
+      maxZoom: 13.6,
       duration,
     })
     return
@@ -165,17 +165,21 @@ function focusSelection(
     map.easeTo({
       center: point,
       offset: [0, pinDrop(map)],
-      zoom: Math.max(map.getZoom(), 11),
+      zoom: clampZoom(map.getZoom(), 10.8, 13.2),
       duration,
     })
     return
   }
   map.easeTo({
     center: point,
-    zoom: Math.max(map.getZoom(), 11),
+    zoom: clampZoom(map.getZoom(), 10.8, 13.2),
     padding: pinViewPadding(panelHeight, desktopInsetLeft, topChromeInset),
     duration,
   })
+}
+
+function clampZoom(current: number, min: number, max: number) {
+  return Math.min(max, Math.max(current, min))
 }
 
 function flyDurationFor(selected: SelectedItem): number {

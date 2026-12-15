@@ -554,18 +554,19 @@ function Chip({
       : glass
         ? 'tv-glass-1 text-white/90'
         : 'bg-white/10 text-white/90'
-  const size = large
+  const pillSize = large
     ? glass
-      ? 'min-h-11 min-w-11 px-3 py-1 text-[12px] md:min-h-11 md:min-w-0 md:px-4 md:py-1.5 md:text-[15px]'
-      : 'min-h-11 min-w-11 px-3.5 py-1 text-[13px] md:min-h-11 md:min-w-0 md:px-4 md:py-1.5 md:text-[15px]'
+      ? 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
+      : 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
     : sub
-      ? 'min-h-11 px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[13px]'
-      : 'min-h-11 px-3 py-1 text-[13px] md:px-4 md:py-1.5 md:text-[15px]'
+      ? 'px-2 py-0.5 text-[11px] md:px-2.5 md:py-0.5 md:text-[12px]'
+      : 'px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[14px]'
+  const hit = large ? 'min-h-11 min-w-11 shrink-0 px-0.5' : 'min-h-11 shrink-0 px-0.5'
   const label =
     accentColor != null ? (
       <span className="flex items-center gap-1.5">
         <span
-          className="h-2 w-2 shrink-0 rounded-full ring-2 ring-white/90"
+          className="h-1.5 w-1.5 shrink-0 rounded-full ring-2 ring-white/90 md:h-2 md:w-2"
           style={{backgroundColor: accentColor}}
           aria-hidden
         />
@@ -574,6 +575,12 @@ function Chip({
     ) : (
       children
     )
+  const pillStyle =
+    active && accentColor
+      ? {backgroundColor: accentColor}
+      : !active && accentColor
+        ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
+        : undefined
   return (
     <button
       type="button"
@@ -581,18 +588,16 @@ function Chip({
       aria-pressed={active}
       disabled={disabled}
       title={title}
-      style={
-        active && accentColor
-          ? {backgroundColor: accentColor}
-          : !active && accentColor
-            ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
-            : undefined
-      }
-      className={`tv-chip tv-press flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-semibold ${size} ${look} ${
+      className={`tv-chip tv-press flex items-center justify-center rounded-full ${hit} ${
         disabled ? 'cursor-not-allowed opacity-35' : ''
       }`}
     >
-      {label}
+      <span
+        style={pillStyle}
+        className={`flex items-center justify-center whitespace-nowrap rounded-full font-semibold ${pillSize} ${look}`}
+      >
+        {label}
+      </span>
     </button>
   )
 }

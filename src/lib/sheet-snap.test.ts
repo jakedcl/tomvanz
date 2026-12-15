@@ -13,12 +13,12 @@ import {
   toggleSnap,
 } from './sheet-snap'
 
-const heights = snapHeights(800, 0) // peek 148, half 400, full 784
+const heights = snapHeights(800, 0) // peek 128, half 352, full 784
 
 describe('snapHeights', () => {
   it('has a peek, a half and an almost-full height, in order', () => {
     expect(heights.peek).toBe(PEEK_CONTENT_PX)
-    expect(heights.half).toBe(400)
+    expect(heights.half).toBe(352)
     expect(heights.full).toBe(800 - 16)
     expect(heights.peek).toBeLessThan(heights.half)
     expect(heights.half).toBeLessThan(heights.full)
@@ -66,7 +66,7 @@ describe('settleSnap', () => {
     expect(settleSnap({height: 360, velocity: 0, heights, from: 'peek'})).toBe('half')
     expect(settleSnap({height: 600, velocity: 0, heights, from: 'half'})).toBe('full')
     expect(settleSnap({height: 320, velocity: 0, heights, from: 'half'})).toBe('half')
-    expect(settleSnap({height: 260, velocity: 0, heights, from: 'half'})).toBe('peek')
+    expect(settleSnap({height: 200, velocity: 0, heights, from: 'half'})).toBe('peek')
   })
 
   it('carries on a little with a gentle flick', () => {
@@ -85,7 +85,7 @@ describe('settleSnap', () => {
 
   it('a fast swipe down jumps a level', () => {
     expect(settleSnap({height: 700, velocity: -(FLICK_VELOCITY + 100), heights, from: 'full'})).toBe('half')
-    expect(settleSnap({height: 380, velocity: -(FLICK_VELOCITY + 100), heights, from: 'half'})).toBe('peek')
+    expect(settleSnap({height: 300, velocity: -(FLICK_VELOCITY + 100), heights, from: 'half'})).toBe('peek')
   })
 
   it('a fast swipe past the ends stays at the end', () => {

@@ -109,4 +109,4 @@ export type MapData = {
 export type SelectedItem =
   | {kind: 'track'; id: string; lng?: number; lat?: number; fly?: boolean}
   | {kind: 'flight'; id: string; lng?: number; lat?: number; fly?: boolean}
-  | {kind: 'pin'; id: string}
+  | {kind: 'pin'; id: string; fly?: boolean}

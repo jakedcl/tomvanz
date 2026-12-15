@@ -77,10 +77,12 @@ type Props = {
   /** Starts playing (and turns 3D on first, since the flyover needs the terrain). */
   onPlay: () => void
   theme?: 'light' | 'panel'
+  /** Tighter layout for the phone bottom sheet. */
+  compact?: boolean
 }
 
 /** Play or pause, the speed, and (when you've moved the camera yourself) a way to put it back on the marker. */
-export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
+export function ReplayControls({replay, onPlay, theme = 'light', compact = false}: Props) {
   const state = useReplayState(replay)
   const fraction = useReplayFraction(replay)
   if (!state.hasTrack) return null
@@ -91,11 +93,24 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
   const current = fraction * duration
   const timeLabel = `${formatDurationSeconds(current) ?? '0:00'} / ${formatDurationSeconds(duration) ?? '0:00'}`
 
+  const playSize = compact
+    ? 'min-h-10 gap-1 rounded-full px-2.5 text-[12px]'
+    : 'min-h-11 gap-1.5 rounded-full px-3 text-[13px] md:px-4 md:text-[15px]'
+  const speedHit = compact ? 'min-h-10 min-w-10 px-1.5 text-[11px]' : 'min-h-11 min-w-11 px-2 text-[12px] md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px]'
+
   return (
-    <div className="px-3 pb-2 max-md:px-2.5 max-md:pb-1.5" role="group" aria-label={`Replay this ${noun}`}>
+    <div
+      className={`px-3 pb-2 ${compact ? 'max-md:px-2.5 max-md:pb-1' : 'max-md:px-2.5 max-md:pb-1.5'}`}
+      role="group"
+      aria-label={`Replay this ${noun}`}
+    >
       {dark ? (
-        <div className="mb-1.5 flex items-center gap-2 md:mb-2 md:gap-3">
-          <span className="shrink-0 text-[12px] font-medium tabular-nums text-white/75 md:text-[13px]">{timeLabel}</span>
+        <div className={`flex items-center gap-2 ${compact ? 'mb-1' : 'mb-1.5 md:mb-2 md:gap-3'}`}>
+          <span
+            className={`shrink-0 font-medium tabular-nums text-white/75 ${compact ? 'text-[11px]' : 'text-[12px] md:text-[13px]'}`}
+          >
+            {timeLabel}
+          </span>
           <input
             type="range"
             min={0}
@@ -112,7 +127,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
         type="button"
         onClick={() => (state.playing ? replay.pause() : onPlay())}
         aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-        className={`tv-press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold md:px-4 md:text-[15px] ${
+        className={`tv-press flex items-center font-semibold ${playSize} ${
           dark ? 'bg-white text-[#111]' : 'bg-black text-white'
         }`}
       >
@@ -120,7 +135,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
         {state.playing ? 'Pause' : 'Replay'}
       </button>
       <div
-        className={`flex min-h-11 items-center rounded-full p-0.5 md:min-h-11 ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
+        className={`flex items-center rounded-full p-0.5 ${compact ? 'min-h-10' : 'min-h-11 md:min-h-11'} ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
         role="group"
         aria-label="Replay speed"
       >
@@ -131,7 +146,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
             onClick={() => replay.setSpeed(speed)}
             aria-pressed={state.speed === speed}
             aria-label={`${speed} times speed`}
-            className={`tv-press min-h-11 min-w-11 rounded-full px-2 text-[12px] font-semibold md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px] ${
+            className={`tv-press rounded-full font-semibold ${speedHit} ${
               state.speed === speed
                 ? 'bg-white text-[#111]'
                 : dark

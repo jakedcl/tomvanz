@@ -796,15 +796,15 @@ describe('craft models', () => {
   })
 
   it('keeps craft readable on screen at follow zoom', () => {
-    const mpp = (78271.517 * Math.cos((45 * Math.PI) / 180)) / 2 ** 18.4
+    const mpp = (78271.517 * Math.cos((45 * Math.PI) / 180)) / 2 ** 17.15
     const px = craftScreenPx(mpp, CRAFT_MODELS.flight)
     expect(px).toBeGreaterThan(48)
     expect(px).toBeLessThan(80)
     expect(craftScaleMultiplier(mpp, CRAFT_MODELS.flight)).toBeGreaterThan(1)
   })
 
-  it('sizes the hiker 70–90 px tall at 32× route follow (zoom 16.4)', () => {
-    const mpp = (78271.517 * Math.cos((42.1 * Math.PI) / 180)) / 2 ** 16.4
+  it('sizes the hiker 70–90 px tall at 32× route follow (zoom 15.2)', () => {
+    const mpp = (78271.517 * Math.cos((42.1 * Math.PI) / 180)) / 2 ** 15.2
     const apparent = craftApparentScreenPx(mpp, CRAFT_MODELS.hike)
     expect(apparent).toBeGreaterThanOrEqual(70)
     expect(apparent).toBeLessThanOrEqual(90)

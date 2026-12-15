@@ -116,11 +116,11 @@ export function SheetPeekHeader({
           <BackIcon />
         </button>
         <div className="min-w-0 pt-0.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75 md:text-[12px]">{kicker}</p>
-          <h2 className="truncate text-[18px] font-semibold leading-6 tracking-tight md:text-[22px] md:leading-7">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-white/75 md:text-[11px]">{kicker}</p>
+          <h2 className="truncate text-[16px] font-semibold leading-5 tracking-tight md:text-[20px] md:leading-6">
             {title}
           </h2>
-          {summary ? <p className="truncate text-[13px] text-white/75 md:text-[15px]">{summary}</p> : null}
+          {summary ? <p className="truncate text-[12px] text-white/75 md:text-[14px]">{summary}</p> : null}
         </div>
       </div>
       {canReplay && !hideReplayControl ? (

@@ -483,66 +483,71 @@ export function InfoCard({
 
   const panelPhotoHero =
     variant === 'panel' && card.isPhoto && cover ? (
-      <div className="relative w-full overflow-hidden bg-neutral-900">
-        <div className="relative aspect-[4/3] w-full">
+      <div className="relative w-full overflow-hidden bg-neutral-900 max-md:max-h-[min(38dvh,210px)]">
+        <div className="relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={cover.src} alt={card.imageAlt} className="h-full w-full object-cover" />
         </div>
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="tv-press absolute bottom-4 right-4 rounded-full bg-black/55 px-4 py-2.5 text-[14px] font-semibold text-white backdrop-blur-sm"
+          className="tv-press absolute bottom-2 right-2 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm md:bottom-4 md:right-4 md:px-4 md:py-2.5 md:text-[14px]"
         >
           View full size
         </button>
       </div>
     ) : null
 
+  const shareButton = (className: string) => (
+    <button
+      type="button"
+      onClick={share}
+      aria-label="Share link"
+      className={className}
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+      </svg>
+    </button>
+  )
+
   const metaBlock = (
-    <div className={hideHeader ? 'px-3 pt-2' : ''}>
-      {detailLine ? (
-        <p className={`text-[12px] leading-snug text-black/60 [overflow-wrap:anywhere] ${hideHeader ? '' : 'mt-1'}`}>
-          {detailLine}
-        </p>
-      ) : null}
-      <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1.5" />
-      {isFlight && (topSpeed != null || modePill) ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {topSpeed != null ? (
-            <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-              {formatSpeedMph(topSpeed)}
-            </span>
-          ) : null}
-          {modePill ? (
-            <span className="shrink-0 rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-              {modePill}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      {card.body ? (
-        <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-black/65">{card.body}</p>
-      ) : null}
+    <div className={hideHeader ? 'flex items-start gap-2 px-3 pb-1 pt-1.5' : ''}>
+      <div className="min-w-0 flex-1">
+        {detailLine ? (
+          <p
+            className={`text-[11px] leading-snug text-black/60 [overflow-wrap:anywhere] md:text-[12px] ${hideHeader ? '' : 'mt-1'}`}
+          >
+            {detailLine}
+          </p>
+        ) : null}
+        <LinkedItemChip data={data} selected={selected} onOpenItem={onOpenItem} className="mt-1" />
+        {isFlight && (topSpeed != null || modePill) ? (
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            {topSpeed != null ? (
+              <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium text-black/70 md:text-[11px]">
+                {formatSpeedMph(topSpeed)}
+              </span>
+            ) : null}
+            {modePill ? (
+              <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium text-black/70 md:text-[11px]">
+                {modePill}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {card.body ? (
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-black/65 md:text-[12px]">{card.body}</p>
+        ) : null}
+      </div>
+      {hideHeader ? shareButton('tv-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95') : null}
     </div>
   )
 
   return (
     <article className={frame}>
       {panelPhotoHero}
-      {hideHeader ? (
-        <div className="flex items-start justify-end gap-1 px-3 pt-2">
-          <button
-            type="button"
-            onClick={share}
-            aria-label="Share link"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.06] text-black/70 active:scale-95"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <path d="M12 3v12M12 3l-4 4M12 3l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-            </svg>
-          </button>
-        </div>
-      ) : (
+      {hideHeader ? null : (
         <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
           {variant === 'panel' && card.isPhoto && cover ? null : (
             <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
@@ -594,14 +599,14 @@ export function InfoCard({
       )}
       {hideHeader ? metaBlock : null}
       {linkedForSelection.length > 0 ? (
-        <div className="px-3 pb-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/45">
+        <div className="px-3 pb-0.5 pt-0.5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-black/45 md:text-[11px]">
             {selected.kind === 'flight' ? 'Photos from this flight' : 'Photos from this route'}
           </p>
         </div>
       ) : null}
       {linkedForSelection.length > 0 ? (
-        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+        <div className="flex gap-1 overflow-x-auto px-3 pb-1.5">
           {linkedForSelection.map((item) => {
             const thumb = item.photo?.asset ? urlFor(item.photo).width(120).height(90).fit('crop').url() : null
             return (
@@ -609,7 +614,7 @@ export function InfoCard({
                 key={item._id}
                 type="button"
                 onClick={() => onOpenPhoto?.(item._id)}
-                className="h-12 w-14 shrink-0 overflow-hidden rounded-md ring-1 ring-black/10"
+                className="h-10 w-12 shrink-0 overflow-hidden rounded-md ring-1 ring-black/10 md:h-12 md:w-14"
                 aria-label={item.title?.trim() || 'Linked photo'}
               >
                 {thumb ? (
@@ -624,15 +629,20 @@ export function InfoCard({
         </div>
       ) : null}
       {replay && onPlay && (variant === 'card' || variant === 'panel') ? (
-        <ReplayControls replay={replay} onPlay={onPlay} theme={variant === 'panel' ? 'panel' : 'light'} />
+        <ReplayControls
+          replay={replay}
+          onPlay={onPlay}
+          theme={variant === 'panel' ? 'panel' : 'light'}
+          compact={variant === 'panel' && hideHeader}
+        />
       ) : null}
       {hasRoute && routeCoords ? (
-        <div className="px-3 pb-2">
+        <div className="px-3 pb-1.5 md:pb-2">
           <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />
         </div>
       ) : null}
       {isFlight && flight && onFlightScrub ? (
-        <div className="px-3 pb-2.5">
+        <div className="px-3 pb-2 md:pb-2.5">
           <FlightAltitudeChart
             key={flight._id}
             flightId={flight._id}
@@ -641,6 +651,7 @@ export function InfoCard({
             onScrub={onFlightScrub}
             series={flightSeries}
             replay={replay}
+            compact={hideHeader}
           />
         </div>
       ) : null}

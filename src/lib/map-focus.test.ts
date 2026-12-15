@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {pinViewPadding, shouldFlyToSelection, trackFitPadding} from './map-focus'
+import {focusBottomInset, pinViewPadding, shouldFlyToSelection, trackFitPadding} from './map-focus'
 
 describe('trackFitPadding', () => {
   it('reserves at least the panel height plus margin at the bottom', () => {
@@ -10,13 +10,21 @@ describe('trackFitPadding', () => {
   })
 
   it('uses a sensible minimum when no panel is open', () => {
-    expect(trackFitPadding(600, 0).bottom).toBe(56)
+    expect(trackFitPadding(600, 0).bottom).toBe(64)
   })
 })
 
 describe('pinViewPadding', () => {
   it('lifts the pin above the panel', () => {
     expect(pinViewPadding(320).bottom).toBeGreaterThanOrEqual(344)
+  })
+})
+
+describe('focusBottomInset', () => {
+  it('uses the snap height when the measured panel is still zero', () => {
+    expect(focusBottomInset(0, true, 360)).toBe(360)
+    expect(focusBottomInset(380, true, 360)).toBe(380)
+    expect(focusBottomInset(0, false, 360)).toBe(0)
   })
 })
 

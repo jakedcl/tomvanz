@@ -10,7 +10,8 @@ import {MapChrome} from './MapChrome'
 import {LatestStrip} from './LatestStrip'
 import {MapDetailPanel} from './MapDetailPanel'
 import {ReplayBar} from './ReplayBar'
-import type {SnapName} from '@/lib/sheet-snap'
+import {focusBottomInset} from '@/lib/map-focus'
+import {snapHeights, type SnapName} from '@/lib/sheet-snap'
 import {useMediaQuery} from '@/lib/use-media-query'
 import {useMounted} from '@/lib/use-mounted'
 import {ReplayController} from '@/lib/flyover/replay-controller'
@@ -103,6 +104,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [panelHeight, setPanelHeight] = useState(0)
   const onPanelHeight = useCallback((height: number) => setPanelHeight(height), [])
+  const [layoutHeight, setLayoutHeight] = useState(0)
+  useEffect(() => {
+    const read = () => setLayoutHeight(window.innerHeight)
+    read()
+    window.addEventListener('resize', read)
+    return () => window.removeEventListener('resize', read)
+  }, [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [chromeHeight, setChromeHeight] = useState(0)
@@ -230,9 +238,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
 
   const pickResult = useCallback(
     (item: ResultItem) => {
+      setSearchOpen(false)
       select(
         item.kind === 'pin'
-          ? {kind: 'pin', id: item.id}
+          ? {kind: 'pin', id: item.id, fly: true}
           : item.kind === 'flight'
             ? {kind: 'flight', id: item.id, fly: true}
             : {kind: 'track', id: item.id, fly: true},
@@ -313,7 +322,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const desktopListOpen = Boolean(isDesktop && listOpen && !card)
   const desktopPanelOpen = Boolean(isDesktop && card)
   const desktopSideOpen = desktopPanelOpen || desktopListOpen
-  const desktopInsetLeft = desktopSideOpen ? 424 : 0
+  const desktopInsetLeft = desktopSideOpen ? 392 : 0
   const searchResultsOpen = searchOpen && mapFilters.query.trim().length > 0
   const showLatestStrip =
     !card && !desktopListOpen && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
@@ -334,6 +343,14 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const listSheet = listOpen && !card ? listBody : null
   const mobileSheetVisible = !isDesktop && ((card && !searchOpen) || Boolean(listSheet))
   const sheetInset = mobileSheetVisible ? panelHeight : 0
+  const mobileSnapHeights = useMemo(
+    () => snapHeights(layoutHeight || 844, 0, chromeBottom),
+    [layoutHeight, chromeBottom],
+  )
+  const mapFitBottomInset =
+    !isDesktop && card && !searchOpen
+      ? focusBottomInset(sheetInset, true, mobileSnapHeights[snap])
+      : sheetInset
 
   return (
     <div
@@ -364,7 +381,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             pileMembers={pileMembers}
             onMapError={() => setMapFailed(true)}
             // On a phone the sheet covers the bottom of the map; keep what's selected clear of it.
-            panelHeight={!isDesktop ? sheetInset : 0}
+            panelHeight={!isDesktop ? mapFitBottomInset : 0}
             desktopInsetLeft={desktopInsetLeft}
             topChromeInset={topChromeInset}
             suppressPinPopup={!isDesktop && card?.kind === 'pin' && sheetInset > 0}
