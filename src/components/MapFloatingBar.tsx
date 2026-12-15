@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import {useState} from 'react'
 import {SearchBar, FilterChipRow, MainFilterChips, ResultsList} from './MapSearch'
 import {MapMoreMenu} from './MapMoreMenu'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
@@ -33,6 +34,7 @@ export function MapFloatingBar({
   centered,
   embedded,
 }: Props) {
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const outer = embedded
     ? `flex w-full flex-col items-center gap-2 ${centered ? 'md:pl-[448px]' : ''}`
     : `pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
@@ -64,13 +66,16 @@ export function MapFloatingBar({
               filterGroups={filterGroups}
               className="hidden shrink-0 md:flex"
             />
-            <MapMoreMenu />
+            <MapMoreMenu onOpenChange={setMoreMenuOpen} />
           </div>
         </div>
         <div className="hidden md:block">
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
         </div>
-        <div className="relative z-0 md:hidden">
+        <div
+          className={`relative z-0 md:hidden ${moreMenuOpen ? 'pointer-events-none' : ''}`}
+          aria-hidden={moreMenuOpen}
+        >
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
         </div>
       </div>
