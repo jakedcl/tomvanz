@@ -1,0 +1,426 @@
+'use client'
+
+import {useEffect, useRef, type WheelEvent} from 'react'
+import {CloseIcon} from './CloseIcon'
+import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
+import {formatMapDate} from '@/lib/format-map-date'
+import {droneColorForPilot, FLIGHT_PATH_COLOR, UNASSIGNED_DRONE_COLOR} from '@/lib/flight-color'
+import {
+  droneRegistry,
+  flightDroneColor,
+  pilotAircraftLabel,
+  photoAircraftLabel,
+  pinDroneColor,
+  resolveFlightPilot,
+  resolvePhotoPilot,
+} from '@/lib/pilot'
+import {footRouteDashed, trackColor} from '@/lib/track-color'
+import type {StripItem} from '@/lib/map-chip-filters'
+import type {BunchMember} from '@/lib/map-bunch'
+import type {MapData, SelectedItem} from '@/lib/sanity/types'
+
+const TRACK_BADGE: Record<string, string> = {
+  bike: 'Bike ride',
+  hike: 'Hike',
+  run: 'Run',
+  other: 'Route',
+}
+
+type CardLayout = 'portrait' | 'landscape'
+
+type StripCardContent = {
+  layout: CardLayout
+  title: string
+  thumbUrl?: string | null
+  thumbAlt: string
+  badge?: {label: string; dotColor: string}
+  captionPrimary?: string
+  captionSecondary?: string
+  metaLine?: string
+  routeArt?: {color: string; dashed: boolean}
+  active?: boolean
+}
+
+function RouteArt({color, dashed}: {color: string; dashed: boolean}) {
+  return (
+    <div className="absolute inset-0" style={{background: `linear-gradient(160deg, ${color} 0%, #1a1a1a 78%)`}}>
+      <svg viewBox="0 0 220 150" className="h-full w-full opacity-35" aria-hidden>
+        <path
+          d="M14 108 C48 38, 86 122, 118 58 S176 28, 206 72"
+          fill="none"
+          stroke="white"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={dashed ? '10 8' : undefined}
+        />
+      </svg>
+    </div>
+  )
+}
+
+function StripCard({
+  content,
+  onOpen,
+  ariaLabel,
+}: {
+  content: StripCardContent
+  onOpen: () => void
+  ariaLabel: string
+}) {
+  const {layout, active = true} = content
+  if (layout === 'portrait') {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={ariaLabel}
+        className="tv-strip-card tv-press w-[124px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[140px] md:rounded-2xl"
+      >
+        <div className="tv-strip-card-media relative aspect-[4/5] w-full bg-neutral-900">
+          {content.thumbUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={content.thumbUrl}
+              alt={content.thumbAlt}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : content.routeArt ? (
+            <RouteArt color={content.routeArt.color} dashed={content.routeArt.dashed} />
+          ) : null}
+          {content.badge ? (
+            <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{backgroundColor: content.badge.dotColor}} aria-hidden />
+              {content.badge.label}
+            </span>
+          ) : null}
+          <div className="tv-photo-caption pointer-events-none absolute inset-0" />
+          <div className="absolute inset-x-0 bottom-0 p-3">
+            <p className="tv-strip-card-title line-clamp-2 text-[15px] font-semibold leading-snug text-white">
+              {content.title}
+            </p>
+            {content.metaLine ? (
+              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[12px] font-medium text-white/75">
+                {content.metaLine}
+              </p>
+            ) : null}
+            {content.captionSecondary ? (
+              <p className="tv-strip-card-meta mt-0.5 text-[12px] font-medium text-white/75">{content.captionSecondary}</p>
+            ) : null}
+          </div>
+        </div>
+      </button>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={ariaLabel}
+      className={`relative h-[150px] w-[220px] shrink-0 snap-center overflow-hidden rounded-2xl bg-neutral-800 text-left shadow-[0_10px_30px_rgba(0,0,0,0.35)] ring-1 ring-white/20 transition-transform duration-200 active:scale-[0.98] ${
+        active ? 'scale-100' : 'scale-[0.93] opacity-90'
+      }`}
+    >
+      {content.thumbUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={content.thumbUrl}
+          alt={content.thumbAlt}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : content.routeArt ? (
+        <RouteArt color={content.routeArt.color} dashed={content.routeArt.dashed} />
+      ) : null}
+      {content.captionPrimary || content.captionSecondary ? (
+        <>
+          <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 p-3 text-white">
+            {content.captionPrimary ? (
+              <p className="truncate text-[15px] font-bold leading-tight tracking-tight [text-shadow:0_1px_8px_rgba(0,0,0,0.4)]">
+                {content.captionPrimary}
+              </p>
+            ) : null}
+            {content.captionSecondary ? (
+              <p className="mt-0.5 text-[11px] text-white/75">{content.captionSecondary}</p>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </button>
+  )
+}
+
+function typeBadge(item: StripItem): string {
+  if (item.kind === 'flight') return 'Flight'
+  if (item.kind === 'track') return TRACK_BADGE[item.track.activity] ?? 'Route'
+  return item.pin.isDrone ? 'Aerial' : 'Photo'
+}
+
+function pilotLine(data: MapData, item: StripItem): string | null {
+  const registry = droneRegistry(data.drones)
+  if (item.kind === 'flight') {
+    const pilot = resolveFlightPilot(item.flight, registry)
+    return pilotAircraftLabel(pilot, item.flight.aircraft) ?? null
+  }
+  if (item.kind === 'pin' && item.pin.isDrone) {
+    return photoAircraftLabel(item.pin, data.flights, registry) ?? null
+  }
+  if (item.kind === 'pin') {
+    const pilot = resolvePhotoPilot(item.pin, data.flights, registry)
+    return pilot?.trim() || null
+  }
+  return null
+}
+
+function pilotDotColor(data: MapData, item: StripItem): string {
+  const registry = droneRegistry(data.drones)
+  if (item.kind === 'flight') {
+    const pilot = resolveFlightPilot(item.flight, registry)
+    return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
+  }
+  if (item.kind === 'pin' && item.pin.isDrone) {
+    return pinDroneColor(item.pin, data.flights, registry)
+  }
+  const pilot = item.kind === 'pin' ? resolvePhotoPilot(item.pin, data.flights, registry) : undefined
+  return pilot ? droneColorForPilot(pilot) : 'rgba(255,255,255,0.45)'
+}
+
+function titleOfStripItem(item: StripItem): string {
+  if (item.kind === 'pin') return item.pin.title?.trim() || 'Photo'
+  if (item.kind === 'flight') return item.flight.title?.trim() || 'Flight'
+  return item.track.title?.trim() || 'Route'
+}
+
+function dateOfStripItem(item: StripItem): string | undefined {
+  if (item.kind === 'pin') return item.pin.at
+  if (item.kind === 'flight') return item.flight.startedAt
+  return item.track.startedAt
+}
+
+function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
+  const cover =
+    item.kind === 'pin' ? item.pin.photo : item.kind === 'flight' ? item.cover : item.cover
+  const thumbUrl = cover?.asset ? urlFor(cover).width(320).height(400).fit('crop').url() : null
+  const meta = formatMapDate(dateOfStripItem(item))
+  const pilot = pilotLine(data, item)
+  return {
+    layout: 'portrait',
+    title: titleOfStripItem(item),
+    thumbUrl,
+    thumbAlt: cover ? sanityImageAlt(cover, titleOfStripItem(item)) : titleOfStripItem(item),
+    badge: {label: typeBadge(item), dotColor: pilotDotColor(data, item)},
+    metaLine: pilot ?? undefined,
+    captionSecondary: meta ?? undefined,
+  }
+}
+
+function memberTitle(data: MapData, member: BunchMember): string {
+  if (member.kind === 'pin') {
+    const pin = data.pins.find((p) => p._id === member.id)
+    return pin?.title?.trim() || formatMapDate(pin?.at ?? undefined) || 'Photo'
+  }
+  if (member.kind === 'track') {
+    const track = data.tracks.find((t) => t._id === member.id)
+    return track?.title?.trim() || 'Route'
+  }
+  const flight = data.flights.find((f) => f._id === member.id)
+  return flight?.title?.trim() || 'Flight'
+}
+
+function memberToCard(data: MapData, member: BunchMember): StripCardContent | null {
+  const title = memberTitle(data, member)
+  if (member.kind === 'pin') {
+    const pin = data.pins.find((p) => p._id === member.id)
+    if (!pin) return null
+    const date = formatMapDate(pin.at ?? undefined)
+    const caption = pin.title?.trim() || date || 'Photo'
+    const thumbUrl = pin.photo?.asset
+      ? urlFor(pin.photo).width(480).height(330).fit('crop').url()
+      : null
+    return {
+      layout: 'landscape',
+      title,
+      thumbUrl,
+      thumbAlt: pin.photo ? sanityImageAlt(pin.photo, title) : title,
+      captionPrimary: caption,
+      captionSecondary: pin.title?.trim() ? date ?? undefined : undefined,
+    }
+  }
+  if (member.kind === 'track') {
+    const track = data.tracks.find((t) => t._id === member.id)
+    const color = trackColor(track?.activity ?? 'other')
+    return {
+      layout: 'landscape',
+      title,
+      routeArt: {color, dashed: footRouteDashed(track?.activity ?? 'other')},
+      thumbAlt: title,
+      captionPrimary: title,
+      captionSecondary: formatMapDate(track?.startedAt ?? undefined) ?? undefined,
+    }
+  }
+  const flight = data.flights.find((f) => f._id === member.id)
+  const color = flight ? flightDroneColor(flight, droneRegistry(data.drones)) : FLIGHT_PATH_COLOR
+  return {
+    layout: 'landscape',
+    title,
+    routeArt: {color, dashed: false},
+    thumbAlt: title,
+    captionPrimary: title,
+    captionSecondary: formatMapDate(flight?.startedAt) ?? undefined,
+  }
+}
+
+function toSelected(item: StripItem): SelectedItem {
+  if (item.kind === 'pin') return {kind: 'pin', id: item.id}
+  if (item.kind === 'flight') return {kind: 'flight', id: item.id, fly: true}
+  return {kind: 'track', id: item.id, fly: true}
+}
+
+type LatestProps = {
+  mode: 'latest'
+  items: StripItem[]
+  totalCount: number
+  seeAllLabel?: string
+  data: MapData
+  onOpen: (item: SelectedItem) => void
+  onSeeAll: () => void
+  hidden?: boolean
+}
+
+type PileProps = {
+  mode: 'pile'
+  data: MapData
+  members: BunchMember[]
+  index: number
+  onIndexChange: (index: number) => void
+  onOpen: (member: BunchMember) => void
+  onClose: () => void
+  bottomOffset?: number
+}
+
+export type MapStripProps = LatestProps | PileProps
+
+function LatestMapStrip({
+  items,
+  totalCount,
+  seeAllLabel,
+  onOpen,
+  onSeeAll,
+  hidden,
+  data,
+}: LatestProps) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null)
+  if (hidden || (items.length === 0 && totalCount === 0)) return null
+  const seeAllText = seeAllLabel ?? String(totalCount)
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current
+    if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+    el.scrollLeft += event.deltaY
+    event.preventDefault()
+  }
+  return (
+    <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
+      <div className="pointer-events-auto mb-2 flex items-center justify-between gap-3 px-4 md:px-6">
+        <span className="flex min-h-11 items-center text-[12px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[13px]">
+          Latest
+        </span>
+        <button
+          type="button"
+          onClick={onSeeAll}
+          className="tv-glass-1 tv-press min-h-11 rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-white/75 md:px-3 md:py-2 md:text-[13px]"
+        >
+          See all {seeAllText} ›
+        </button>
+      </div>
+      <div
+        ref={scrollerRef}
+        onWheel={onWheel}
+        className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
+        style={{
+          maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
+        }}
+      >
+        {items.map((item) => (
+          <StripCard
+            key={`${item.kind}-${item.id}`}
+            content={stripItemToCard(data, item)}
+            onOpen={() => onOpen(toSelected(item))}
+            ariaLabel={`Open ${titleOfStripItem(item)}`}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PileMapStrip({
+  data,
+  members,
+  index,
+  onIndexChange,
+  onOpen,
+  onClose,
+  bottomOffset = 0,
+}: PileProps) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    onIndexChange(index)
+  }, [index, onIndexChange, members])
+
+  const onScroll = () => {
+    const node = scrollerRef.current
+    if (!node) return
+    const first = node.firstElementChild as HTMLElement | null
+    if (!first) return
+    const step = first.offsetWidth + 12
+    const next = Math.min(members.length - 1, Math.max(0, Math.round(node.scrollLeft / step)))
+    if (next !== index) onIndexChange(next)
+  }
+
+  return (
+    <div
+      className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 md:bottom-6 md:left-1/2 md:right-auto md:w-[640px] md:-translate-x-1/2"
+      style={bottomOffset > 0 ? {bottom: bottomOffset + 12} : undefined}
+    >
+      <div className="mb-2 flex justify-center">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={`Close stack (${index + 1} of ${members.length})`}
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/80 py-1.5 pl-3.5 pr-3 text-[12px] font-semibold text-white shadow-lg backdrop-blur-md"
+        >
+          <span>
+            {index + 1} of {members.length}
+          </span>
+          <CloseIcon className="h-3.5 w-3.5 opacity-80" />
+        </button>
+      </div>
+      <div
+        ref={scrollerRef}
+        onScroll={onScroll}
+        className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-[calc(50%-110px)] pb-2 [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {members.map((member, i) => {
+          const content = memberToCard(data, member)
+          if (!content) return null
+          return (
+            <StripCard
+              key={`${member.kind}-${member.id}`}
+              content={{...content, active: i === index}}
+              onOpen={() => onOpen(member)}
+              ariaLabel={`Open ${memberTitle(data, member)}`}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function MapStrip(props: MapStripProps) {
+  if (props.mode === 'latest') return <LatestMapStrip {...props} />
+  return <PileMapStrip {...props} />
+}

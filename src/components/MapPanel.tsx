@@ -2,10 +2,7 @@
 
 import type {ComponentProps, ReactNode} from 'react'
 import {InfoCard} from './InfoCard'
-import type {ReplayController} from '@/lib/flyover/replay-controller'
 import type {MapData, SelectedItem} from '@/lib/sanity/types'
-import {useReplayState} from './ReplayControls'
-
 function BackIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -77,24 +74,16 @@ export function DetailsPanel({
   )
 }
 
-/** Phone sheet peek: kicker, title, one-line summary, Replay. */
+/** Phone sheet peek: kicker, title, one-line summary (replay lives in ReplayBar or detail body). */
 export function SheetPeekHeader({
   data,
   selected,
-  replay,
-  onPlay,
   onBack,
-  hideReplayControl,
 }: {
   data: MapData
   selected: SelectedItem
-  replay: ReplayController
-  onPlay: () => void
   onBack: () => void
-  /** Peek uses the floating ReplayBar for play/pause instead. */
-  hideReplayControl?: boolean
 }) {
-  const state = useReplayState(replay)
   const flight = selected.kind === 'flight' ? data.flights.find((f) => f._id === selected.id) : undefined
   const track = selected.kind === 'track' ? data.tracks.find((t) => t._id === selected.id) : undefined
   const pin = selected.kind === 'pin' ? data.pins.find((p) => p._id === selected.id) : undefined
@@ -109,7 +98,6 @@ export function SheetPeekHeader({
     ''
   const summary =
     summaryRaw && summaryRaw.trim().toLowerCase() !== title.trim().toLowerCase() ? summaryRaw : ''
-  const canReplay = selected.kind !== 'pin' && state.hasTrack
 
   return (
     <div className="flex items-start justify-between gap-3">
@@ -130,15 +118,6 @@ export function SheetPeekHeader({
           {summary ? <p className="truncate text-[12px] text-white/75 md:text-[14px]">{summary}</p> : null}
         </div>
       </div>
-      {canReplay && !hideReplayControl ? (
-        <button
-          type="button"
-          onClick={() => (state.playing ? replay.pause() : onPlay())}
-          className="tv-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white px-3 text-[13px] font-semibold text-[#111] md:px-4 md:py-2.5 md:text-[15px]"
-        >
-          {state.playing ? 'Pause' : 'Replay'}
-        </button>
-      ) : null}
     </div>
   )
 }

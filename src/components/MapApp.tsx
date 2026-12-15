@@ -5,9 +5,8 @@ import dynamic from 'next/dynamic'
 import {DesktopListPanel, DetailsPanel, SheetPeekHeader} from './MapPanel'
 import {MapSheet} from './MapSheet'
 import {ResultsList} from './MapSearch'
-import {PileStrip} from './PileStrip'
+import {MapStrip} from './MapStrip'
 import {MapChrome} from './MapChrome'
-import {LatestStrip} from './LatestStrip'
 import {MapDetailPanel} from './MapDetailPanel'
 import {ReplayBar} from './ReplayBar'
 import {focusBottomInset} from '@/lib/map-focus'
@@ -384,7 +383,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             panelHeight={!isDesktop ? mapFitBottomInset : 0}
             desktopInsetLeft={desktopInsetLeft}
             topChromeInset={topChromeInset}
-            suppressPinPopup={!isDesktop && card?.kind === 'pin' && sheetInset > 0}
+            suppressPinPopup={
+              card?.kind === 'pin' && (isDesktop || (!isDesktop && sheetInset > 0))
+            }
             replay={replay}
             onRequestThreeD={changeThreeD}
             onUserPan={lowerSheet}
@@ -437,7 +438,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           </div>
         ) : null}
         {pileMembers && pileMembers.length > 1 && !card ? (
-          <PileStrip
+          <MapStrip
+            mode="pile"
             data={data}
             members={pileMembers}
             index={pileIndex}
@@ -492,7 +494,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         showDesktopZoom={isDesktop}
       />
 
-      <LatestStrip
+      <MapStrip
+        mode="latest"
         items={stripItems}
         totalCount={seeAllCount}
         onOpen={select}
@@ -520,14 +523,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           fitToContent={Boolean(card && !searchOpen)}
           peekHeader={
             card && !searchOpen ? (
-              <SheetPeekHeader
-                data={data}
-                selected={card}
-                replay={replay}
-                onPlay={startReplay}
-                onBack={navigateBack}
-                hideReplayControl={snap === 'peek'}
-              />
+              <SheetPeekHeader data={data} selected={card} onBack={navigateBack} />
             ) : null
           }
         >
