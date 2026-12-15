@@ -118,10 +118,10 @@ export function MapChrome({
       >
         {centered ? null : (
           <>
-            <div className="pointer-events-auto md:hidden">
+            <div className="tv-key-compact pointer-events-auto md:hidden">
               <MapKey mobile />
             </div>
-            <div className="pointer-events-auto hidden md:block">
+            <div className="tv-key-desktop pointer-events-auto hidden md:block">
               <MapKey />
             </div>
           </>

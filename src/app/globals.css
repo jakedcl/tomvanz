@@ -580,6 +580,15 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
     padding-right: 5.5rem; /* 24px inset + 44px stack + 16px gap */
     box-sizing: border-box;
   }
+
+  /* Collapsed Key button (same as portrait) so the expanded panel does not cover the strip. */
+  [data-map-ui] .tv-key-desktop {
+    display: none !important;
+  }
+
+  [data-map-ui] .tv-key-compact {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
