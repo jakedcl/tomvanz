@@ -211,7 +211,7 @@ html.tv-map-page body {
   display: none !important;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 767px) {
   [data-map-ui] .maplibregl-ctrl-zoom-in,
   [data-map-ui] .maplibregl-ctrl-zoom-out {
     display: none !important;
