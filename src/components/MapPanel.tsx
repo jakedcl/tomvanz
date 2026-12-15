@@ -1,6 +1,6 @@
 'use client'
 
-import type {ComponentProps} from 'react'
+import type {ComponentProps, ReactNode} from 'react'
 import {InfoCard} from './InfoCard'
 import type {ReplayController} from '@/lib/flyover/replay-controller'
 import type {MapData, SelectedItem} from '@/lib/sanity/types'
@@ -20,6 +20,29 @@ type InfoCardProps = ComponentProps<typeof InfoCard>
  * The selected photo, route or flight, shown in the sidebar or the sheet: a back control, then its details
  * (title, date, stats, elevation or altitude chart, Replay). Escape does the same as Back (InfoCard handles it).
  */
+/** Desktop sidebar list (See all from Latest strip). */
+export function DesktopListPanel({onClose, children}: {onClose: () => void; children: ReactNode}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col text-white">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+        <p className="text-[15px] font-semibold text-white/90">On the map</p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close list"
+          className="tv-press flex h-11 items-center gap-1 rounded-full pl-2.5 pr-4 text-[15px] font-semibold text-white/90 hover:bg-white/10"
+        >
+          <BackIcon />
+          Close
+        </button>
+      </div>
+      <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function DetailsPanel({
   onBack,
   sheetBody,

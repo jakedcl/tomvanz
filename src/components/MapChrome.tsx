@@ -23,6 +23,8 @@ type Props = {
   /** Hide Key and 3D stack while search results are open. */
   chromeReduced?: boolean
   onHeightChange: (px: number) => void
+  /** Distance from the map container top to the bottom of this chrome (phone full sheet). */
+  onChromeBottom?: (px: number) => void
   /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
   onControlStackBottom?: (px: number) => void
 }
@@ -44,6 +46,7 @@ export function MapChrome({
   hideZoom,
   chromeReduced,
   onHeightChange,
+  onChromeBottom,
   onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -52,12 +55,19 @@ export function MapChrome({
   useEffect(() => {
     const el = rootRef.current
     if (!el) return
-    const report = () => onHeightChange(el.getBoundingClientRect().height)
+    const report = () => {
+      onHeightChange(el.getBoundingClientRect().height)
+      const container = el.parentElement
+      if (onChromeBottom && container) {
+        const bottom = el.getBoundingClientRect().bottom - container.getBoundingClientRect().top
+        onChromeBottom(Math.round(bottom))
+      }
+    }
     report()
     const observer = new ResizeObserver(report)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [onHeightChange, searchOpen, state.query, chromeReduced])
+  }, [onHeightChange, onChromeBottom, searchOpen, state.query, chromeReduced])
 
   useEffect(() => {
     if (!onControlStackBottom) return

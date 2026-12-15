@@ -27,6 +27,7 @@ export function MapSheet({
   onSnapChange,
   onHeightChange,
   peekHeader,
+  topChromeBottom = 0,
   children,
 }: {
   snap: SnapName
@@ -35,12 +36,14 @@ export function MapSheet({
   onHeightChange?: (height: number) => void
   /** Detail peek row (title, Replay), pinned under the handle. */
   peekHeader?: ReactNode
+  /** Phone: keep the full snap below the floating search chrome. */
+  topChromeBottom?: number
   children: ReactNode
 }) {
   const sheetRef = useRef<HTMLElement | null>(null)
   const probeRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({container: 0, safe: 0})
-  const heights = snapHeights(size.container || 700, size.safe)
+  const heights = snapHeights(size.container || 700, size.safe, topChromeBottom)
   // With the on-screen keyboard up, the sheet rises onto it and fills the room above, so the search bar is at the
   // top of what's visible and more results show.
   const [keyboard, setKeyboard] = useState({open: false, bottom: 0, height: 0})

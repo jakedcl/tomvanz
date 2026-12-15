@@ -33,6 +33,15 @@ describe('snapHeights', () => {
     expect(short.peek).toBeLessThan(short.half)
     expect(short.half).toBeLessThan(short.full)
   })
+
+  it('tucks full under top chrome without changing peek or half', () => {
+    const inset = 140
+    const withChrome = snapHeights(800, 0, inset)
+    expect(withChrome.peek).toBe(heights.peek)
+    expect(withChrome.half).toBe(heights.half)
+    expect(withChrome.full).toBe(800 - inset)
+    expect(withChrome.full).toBeLessThan(heights.full)
+  })
 })
 
 describe('toggleSnap and stepSnap', () => {

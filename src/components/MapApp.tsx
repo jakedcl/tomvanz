@@ -2,7 +2,7 @@
 
 import {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react'
 import dynamic from 'next/dynamic'
-import {DetailsPanel, SheetPeekHeader} from './MapPanel'
+import {DesktopListPanel, DetailsPanel, SheetPeekHeader} from './MapPanel'
 import {MapSheet} from './MapSheet'
 import {ResultsList} from './MapSearch'
 import {PileStrip} from './PileStrip'
@@ -88,6 +88,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [listOpen, setListOpen] = useState(false)
   const [chromeHeight, setChromeHeight] = useState(0)
   const onChromeHeight = useCallback((height: number) => setChromeHeight(height), [])
+  const [chromeBottom, setChromeBottom] = useState(0)
+  const onChromeBottom = useCallback((px: number) => setChromeBottom(px), [])
   const [controlStackBottom, setControlStackBottom] = useState(0)
   const onControlStackBottom = useCallback((px: number) => setControlStackBottom(px), [])
   // The replay of the open flight or route. The panel's controls and charts drive it; the map draws it.
@@ -246,14 +248,16 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         />
       </>
     ) : (
-      <ResultsList results={results} total={total} onPick={pickResult} variant={isDesktop ? 'list' : 'panel'} />
+      <ResultsList results={results} total={total} onPick={pickResult} variant="panel" />
     )
 
   const stripItems = useMemo(() => latestStripItems(allData, data), [allData, data])
   const mainChip = mainChipFromState(pills)
   const seeAllCount = results.length
+  const desktopListOpen = Boolean(isDesktop && listOpen && !card)
   const desktopPanelOpen = Boolean(isDesktop && card)
-  const desktopInsetLeft = desktopPanelOpen ? 424 : 0
+  const desktopSideOpen = desktopPanelOpen || desktopListOpen
+  const desktopInsetLeft = desktopSideOpen ? 424 : 0
   const searchResultsOpen = searchOpen && mapFilters.query.trim().length > 0
   const showLatestStrip = !card && !(pileMembers && pileMembers.length > 1) && !searchResultsOpen
   const replayUi = useReplayState(replay)
@@ -395,12 +399,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         onPick={pickResult}
         searchOpen={searchOpen}
         onSearchOpenChange={setSearchOpen}
-        centered={desktopPanelOpen}
+        centered={desktopSideOpen}
         threeD={threeD}
         onChangeThreeD={changeThreeD}
         hideZoom={searchResultsOpen}
         chromeReduced={searchResultsOpen}
         onHeightChange={onChromeHeight}
+        onChromeBottom={onChromeBottom}
         onControlStackBottom={onControlStackBottom}
       />
 
@@ -414,13 +419,22 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         data={allData}
       />
 
-      {isDesktop ? <MapDetailPanel open={desktopPanelOpen}>{details}</MapDetailPanel> : null}
+      {isDesktop ? (
+        <MapDetailPanel open={desktopSideOpen}>
+          {desktopPanelOpen ? (
+            details
+          ) : desktopListOpen ? (
+            <DesktopListPanel onClose={() => setListOpen(false)}>{listBody}</DesktopListPanel>
+          ) : null}
+        </MapDetailPanel>
+      ) : null}
 
       {!isDesktop && (card || listSheet) ? (
         <MapSheet
           snap={snap}
           onSnapChange={setSnap}
           onHeightChange={onPanelHeight}
+          topChromeBottom={chromeBottom}
           peekHeader={
             card ? (
               <SheetPeekHeader

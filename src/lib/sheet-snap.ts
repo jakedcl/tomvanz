@@ -24,10 +24,15 @@ export const TAP_SLOP_PX = 6
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** The three resting heights for a screen `containerHeight` tall, with `safeBottom` pixels kept clear for a home bar. */
-export function snapHeights(containerHeight: number, safeBottom = 0): SnapHeights {
+/**
+ * The three resting heights for a screen `containerHeight` tall, with `safeBottom` pixels kept clear for a home bar.
+ * When `topInset` is set (px from the container top to the bottom of the map chrome), `full` stops below it so the
+ * sheet does not slide under the search bar and filters.
+ */
+export function snapHeights(containerHeight: number, safeBottom = 0, topInset = 0): SnapHeights {
   const peek = PEEK_CONTENT_PX + Math.max(0, safeBottom)
-  const full = Math.max(peek + 160, containerHeight - FULL_TOP_GAP_PX)
+  const topGap = topInset > 0 ? topInset : FULL_TOP_GAP_PX
+  const full = Math.max(peek + 160, containerHeight - topGap)
   const half = clamp(Math.round(containerHeight * 0.5), peek + 120, full - 100)
   return {peek, half, full}
 }
