@@ -42,6 +42,12 @@ const MapCanvas = dynamic(() => import('./MapCanvas').then((mod) => mod.MapCanva
 })
 
 
+function selectedInMapData(sel: SelectedItem, mapData: MapData): boolean {
+  if (sel.kind === 'track') return mapData.tracks.some((t) => t._id === sel.id)
+  if (sel.kind === 'flight') return mapData.flights.some((f) => f._id === sel.id)
+  return mapData.pins.some((p) => p._id === sel.id)
+}
+
 type Props = {
   data: MapData
   /** Set when the page was opened from a shared link. */
@@ -63,11 +69,17 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [pills, setPills] = useState<MapFilterState>(emptyMapFilters)
   const [query, setQuery] = useState('')
   const mapFilters = useMemo(() => ({...pills, query}), [pills, query])
-  const setMapFilters = useCallback((next: MapFilterState) => {
-    const normalized = normalizeMapFilters(next)
-    setQuery(normalized.query)
-    setPills((current) => (samePills(current, normalized) ? current : {...normalized, query: ''}))
-  }, [])
+  const setMapFilters = useCallback(
+    (next: MapFilterState) => {
+      const normalized = normalizeMapFilters(next)
+      setQuery(normalized.query)
+      if (samePills(pills, normalized)) return
+      const nextPills = {...normalized, query: ''}
+      setPills(nextPills)
+      setSelected((sel) => (sel && selectedInMapData(sel, visibleOnMap(allData, nextPills)) ? sel : null))
+    },
+    [allData, pills],
+  )
   // The map follows the pills a beat later, so it doesn't re-fit while they are being changed.
   const deferredPills = useDeferredValue(pills)
   const data = useMemo(() => visibleOnMap(allData, deferredPills), [allData, deferredPills])
@@ -167,10 +179,6 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     setListOpen(true)
     if (!isDesktop) setSnap('half')
   }, [isDesktop])
-
-  useEffect(() => {
-    if (selected && !selectedStillVisible) setSelected(null)
-  }, [selected, selectedStillVisible])
 
   // Push history entries when layers open so browser / gesture back closes the map UI first.
   useEffect(() => {
