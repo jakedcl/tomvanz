@@ -2,16 +2,22 @@
 
 import {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react'
 import dynamic from 'next/dynamic'
-import {DetailsPanel} from './MapPanel'
+import {DetailsPanel, SheetPeekHeader} from './MapPanel'
 import {MapSheet} from './MapSheet'
-import {MapSidebar} from './MapSidebar'
-import {FilterPills, ResultsList, SearchBar} from './MapSearch'
-import {ThreeDButton} from './ThreeDButton'
+import {ResultsList} from './MapSearch'
 import {PileStrip} from './PileStrip'
+import {MapFloatingBar} from './MapFloatingBar'
+import {MapKey} from './MapKey'
+import {MapControlStack} from './MapControlStack'
+import {LatestStrip} from './LatestStrip'
+import {MapDetailPanel} from './MapDetailPanel'
+import {ReplayBar} from './ReplayBar'
 import type {SnapName} from '@/lib/sheet-snap'
 import {useMediaQuery} from '@/lib/use-media-query'
 import {ReplayController} from '@/lib/flyover/replay-controller'
+import {useReplayState} from './ReplayControls'
 import {trackMiles} from '@/lib/track-mileage'
+import {latestStripItems, mainChipFromState} from '@/lib/map-chip-filters'
 import {
   applyMapFilters,
   emptyMapFilters,
@@ -29,11 +35,13 @@ import type {MapData, SelectedItem} from '@/lib/sanity/types'
 const MapCanvas = dynamic(() => import('./MapCanvas').then((mod) => mod.MapCanvas), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center text-[14px] text-black/50">
-      Loading map
+    <div className="tv-map-loading flex h-full w-full flex-col items-center justify-center gap-4 text-[15px] text-white/75">
+      <div className="tv-skeleton h-4 w-32 rounded-full" aria-hidden />
+      <p>Loading map</p>
     </div>
   ),
 })
+
 
 type Props = {
   data: MapData
@@ -44,6 +52,7 @@ type Props = {
 }
 
 export function MapApp({data: allData, initialSelected = null, loadFailed = false}: Props) {
+  const siteName = allData.name || 'Tom Vanz'
   const [selected, setSelected] = useState<SelectedItem | null>(initialSelected)
   // Wide screens get a sidebar beside the map; narrow ones get a bottom sheet over it.
   const isDesktop = useMediaQuery('(min-width: 768px)')
@@ -74,6 +83,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [panelHeight, setPanelHeight] = useState(0)
   const onPanelHeight = useCallback((height: number) => setPanelHeight(height), [])
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
+  const isCoarse = useMediaQuery('(pointer: coarse)')
   // The replay of the open flight or route. The panel's controls and charts drive it; the map draws it.
   const [replay] = useState(() => new ReplayController())
   useEffect(() => {
@@ -110,7 +122,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const select = useCallback((item: SelectedItem | null) => {
     setPileMembers(null)
     setSelected(item)
+    setListOpen(false)
     if (item) setSnap('half')
+    else setSnap('peek')
   }, [])
 
   const openPile = useCallback((members: BunchMember[]) => {
@@ -122,8 +136,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
 
   // Moving the map by hand lowers the sheet so the map is clear.
   const lowerSheet = useCallback(() => setSnap('peek'), [])
-  // Tapping into the search box raises a lowered sheet so the results are in view.
-  const raiseSheetForSearch = useCallback(() => setSnap((current) => (current === 'peek' ? 'half' : current)), [])
+  const openFullList = useCallback(() => {
+    setListOpen(true)
+    if (!isDesktop) setSnap('half')
+  }, [isDesktop])
 
   // Keep the address bar pointing at whatever is open, so the link can be shared.
   useEffect(() => {
@@ -222,24 +238,29 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         />
       </>
     ) : (
-      <>
-        <FilterPills state={mapFilters} onChange={setMapFilters} filterGroups={options} />
-        <ResultsList results={results} total={total} onPick={pickResult} />
-      </>
+      <ResultsList results={results} total={total} onPick={pickResult} variant={isDesktop ? 'list' : 'panel'} />
     )
+
+  const stripItems = useMemo(() => latestStripItems(allData, data), [allData, data])
+  const mainChip = mainChipFromState(pills)
+  const seeAllCount = results.length
+  const desktopPanelOpen = Boolean(isDesktop && card)
+  const desktopInsetLeft = desktopPanelOpen ? 424 : 0
+  const showLatestStrip = !card && !(pileMembers && pileMembers.length > 1)
+  const replayUi = useReplayState(replay)
+  const showReplayBar = replayUi.hasTrack && replayUi.visible
+
+  const listSheet = listOpen && !card ? listBody : null
 
   return (
     <div
-      className="relative flex h-full w-full overflow-hidden overscroll-none bg-[#e8e8e8]"
+      className="relative h-full w-full overflow-hidden overscroll-none bg-[#0a0a0b] text-white"
       data-strip={pileMembers && pileMembers.length > 1 && !card ? 'true' : 'false'}
       data-detail-open={card ? 'true' : 'false'}
+      data-map-ui
+      data-hide-zoom={isCoarse ? 'true' : undefined}
     >
-      {isDesktop ? (
-        <MapSidebar header={card ? null : <SearchBar state={mapFilters} onChange={setMapFilters} />}>
-          {details ?? listBody}
-        </MapSidebar>
-      ) : null}
-      <div className="relative min-h-0 min-w-0 flex-1">
+      <div className="absolute inset-0">
         {mapFailed ? (
           <div className="flex h-full items-center justify-center text-[14px] text-black/70">
             Couldn’t load the map.
@@ -258,30 +279,40 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             pileMembers={pileMembers}
             onMapError={() => setMapFailed(true)}
             // On a phone the sheet covers the bottom of the map; keep what's selected clear of it.
-            panelHeight={!isDesktop && card ? panelHeight : 0}
+            panelHeight={!isDesktop && (card || listOpen) ? panelHeight : 0}
+            desktopInsetLeft={desktopInsetLeft}
             replay={replay}
             onRequestThreeD={changeThreeD}
             onUserPan={lowerSheet}
           />
         )}
-        {!mapFailed ? <ThreeDButton threeD={threeD} onChange={changeThreeD} /> : null}
         {!mapFailed && loadFailed ? (
           <p
             role="status"
-            className="absolute inset-x-3 top-[68px] z-10 mx-auto w-fit max-w-[360px] rounded-2xl bg-white/95 px-4 py-2.5 text-center text-[13px] leading-snug text-black/75 shadow-md"
+            className="tv-glass-2 absolute inset-x-4 top-28 z-10 mx-auto w-fit max-w-[360px] px-4 py-3 text-center text-[15px] leading-snug text-white/90"
           >
-            Couldn’t load the latest map data right now. Try reloading in a minute.
+            Couldn’t load the latest map data right now.{' '}
+            <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>
+              Reload
+            </button>
           </p>
         ) : null}
         {!mapFailed && !loadFailed && total === 0 ? (
-          <p className="pointer-events-none absolute left-4 top-4 z-10 rounded-full bg-white/85 px-3 py-1.5 text-[13px] text-black/60 shadow-sm">
+          <p className="tv-glass-1 pointer-events-none absolute left-4 top-28 z-10 rounded-full px-4 py-2 text-[15px] text-white/75">
             Nothing mapped yet.
           </p>
         ) : null}
         {!mapFailed && !loadFailed && total > 0 && matching === 0 ? (
-          <p className="pointer-events-none absolute left-4 top-4 z-10 rounded-full bg-white/85 px-3 py-1.5 text-[13px] text-black/60 shadow-sm">
-            Nothing matches your filters.
-          </p>
+          <div className="absolute inset-x-4 top-28 z-10 flex flex-col items-start gap-3">
+            <p className="tv-glass-1 rounded-full px-4 py-2 text-[15px] text-white/75">Nothing matches your filters.</p>
+            <button
+              type="button"
+              onClick={() => setMapFilters(emptyMapFilters)}
+              className="tv-glass-1 tv-press min-h-11 rounded-full px-4 text-[15px] font-semibold"
+            >
+              Clear filters
+            </button>
+          </div>
         ) : null}
         {hint ? (
           <div
@@ -314,17 +345,64 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             bottomOffset={isDesktop ? 0 : panelHeight}
           />
         ) : null}
+        {showReplayBar ? (
+          <ReplayBar
+            replay={replay}
+            onPlay={() => replay.play()}
+            className={`absolute z-30 ${
+              !isDesktop
+                ? 'inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))]'
+                : 'right-6 top-28 max-w-[min(480px,calc(100vw-32px))]'
+            }`}
+            style={!isDesktop && panelHeight > 0 ? {bottom: panelHeight + 16} : undefined}
+          />
+        ) : null}
       </div>
-      {!isDesktop ? (
-        <MapSheet
-          snap={snap}
-          onSnapChange={setSnap}
-          onHeightChange={onPanelHeight}
-          header={<SearchBar state={mapFilters} onChange={setMapFilters} onFocus={raiseSheetForSearch} />}
-        >
-          {details ?? listBody}
+
+      {!desktopPanelOpen ? (
+        <div className="pointer-events-none absolute left-4 top-[calc(8px+env(safe-area-inset-top))] z-30 hidden md:block">
+          <MapKey />
+        </div>
+      ) : null}
+      <div className="pointer-events-none absolute right-4 top-[calc(112px+env(safe-area-inset-top))] z-50 md:right-6 md:top-[calc(8px+env(safe-area-inset-top))]">
+        <MapControlStack threeD={threeD} onChangeThreeD={changeThreeD} hideZoom={isCoarse} />
+      </div>
+      {isCoarse ? (
+        <div className="pointer-events-none absolute left-4 top-[calc(112px+env(safe-area-inset-top))] z-50 md:hidden">
+          <MapKey mobile />
+        </div>
+      ) : null}
+
+      <MapFloatingBar
+        siteName={siteName}
+        state={mapFilters}
+        onChange={setMapFilters}
+        filterGroups={options}
+        results={results}
+        total={total}
+        onPick={pickResult}
+        searchOpen={searchOpen}
+        onSearchOpenChange={setSearchOpen}
+        centered={desktopPanelOpen}
+      />
+
+      <LatestStrip
+        items={stripItems}
+        totalCount={seeAllCount}
+        seeAllLabel={mainChip === 'flights' ? String(allData.flights.length) : undefined}
+        onOpen={select}
+        onSeeAll={openFullList}
+        hidden={!showLatestStrip}
+      />
+
+      {isDesktop ? <MapDetailPanel open={desktopPanelOpen}>{details}</MapDetailPanel> : null}
+
+      {!isDesktop && (card || listSheet) ? (
+        <MapSheet snap={snap} onSnapChange={setSnap} onHeightChange={onPanelHeight} peekHeader={card ? <SheetPeekHeader data={data} selected={card} replay={replay} onPlay={() => replay.play()} /> : null}>
+          {card ? details : listSheet}
         </MapSheet>
       ) : null}
     </div>
   )
 }
+

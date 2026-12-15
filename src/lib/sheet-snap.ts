@@ -11,8 +11,8 @@ export type SnapHeights = Record<SnapName, number>
 
 export const SNAP_ORDER: SnapName[] = ['peek', 'half', 'full']
 
-/** The handle and the search bar, without the home-bar space under them. */
-export const PEEK_CONTENT_PX = 84
+/** Peek detail header (kicker, title, summary, Replay), without the home-bar space under them. */
+export const PEEK_CONTENT_PX = 168
 /** How much map is left showing above the sheet when it is fully up. */
 export const FULL_TOP_GAP_PX = 16
 /** Faster than this and a swipe jumps a whole level instead of settling where it landed. */
@@ -121,9 +121,12 @@ export function keyboardLayout(params: {
 }): {open: boolean; bottom: number; height: number} {
   const covered = Math.max(0, params.layoutHeight - params.viewportHeight - params.viewportOffsetTop)
   if (covered < KEYBOARD_MIN_PX) return {open: false, bottom: 0, height: 0}
+  const available = Math.max(0, params.containerHeight - covered)
+  let height = Math.min(params.viewportHeight - 4, available)
+  if (available >= PEEK_CONTENT_PX) height = Math.max(PEEK_CONTENT_PX, height)
   return {
     open: true,
     bottom: covered,
-    height: Math.max(PEEK_CONTENT_PX, Math.min(params.viewportHeight - 4, params.containerHeight - covered)),
+    height,
   }
 }

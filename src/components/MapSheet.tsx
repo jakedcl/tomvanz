@@ -26,15 +26,15 @@ export function MapSheet({
   snap,
   onSnapChange,
   onHeightChange,
-  header,
+  peekHeader,
   children,
 }: {
   snap: SnapName
   onSnapChange: (snap: SnapName) => void
   /** Tells the map how tall the sheet is when it rests, so it can keep what's selected clear of it. */
   onHeightChange?: (height: number) => void
-  /** The search bar, pinned under the handle. */
-  header: ReactNode
+  /** Detail peek row (title, Replay), pinned under the handle. */
+  peekHeader?: ReactNode
   children: ReactNode
 }) {
   const sheetRef = useRef<HTMLElement | null>(null)
@@ -268,7 +268,7 @@ export function MapSheet({
       ref={sheetRef}
       aria-label="Map results"
       style={keyboard.open ? {height: keyboard.height, bottom: keyboard.bottom, paddingBottom: 0} : {height: restingHeight}}
-      className="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[22px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.22)] transition-[height] duration-200 ease-out motion-reduce:transition-none"
+      className="tv-glass-2 tv-sheet absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_rgba(0,0,0,0.45)] transition-[height] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
     >
       {/* Measures the home-bar space (zero where there is none). */}
       <div ref={probeRef} aria-hidden className="pointer-events-none absolute h-0 w-0 pb-[env(safe-area-inset-bottom)]" />
@@ -279,23 +279,22 @@ export function MapSheet({
         onPointerUp={(event) => finishDrag(event, false)}
         onPointerCancel={(event) => finishDrag(event, true)}
       >
-        <div className="flex h-7 items-center justify-center">
+        <div className="flex min-h-11 items-center justify-center">
           <button
             type="button"
             data-sheet-handle
-            aria-label={snap === 'peek' ? 'Open results' : 'Lower results'}
+            aria-label={snap === 'peek' ? 'Open details' : 'Lower details'}
             aria-expanded={snap !== 'peek'}
             onClick={(event) => {
-              // A pointer tap is handled on release (so a drag isn't also a tap); this is for the keyboard.
               if (event.detail === 0) onSnapChange(toggleSnap(snap))
             }}
             onKeyDown={onHandleKeyDown}
-            className="flex h-7 w-24 items-center justify-center rounded-full"
+            className="flex h-11 w-28 items-center justify-center rounded-full"
           >
-            <span aria-hidden className="h-1.5 w-11 rounded-full bg-black/20" />
+            <span aria-hidden className="h-1 w-10 rounded-full bg-white/35" />
           </button>
         </div>
-        <div className="flex items-center gap-2 px-4 pb-3">{header}</div>
+        {peekHeader ? <div className="px-4 pb-3">{peekHeader}</div> : null}
       </div>
       <div ref={bodyRef} inert={snap === 'peek' && !keyboard.open} className="flex min-h-0 flex-1 flex-col">
         {children}

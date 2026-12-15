@@ -536,7 +536,7 @@ export function DroneClipsApp() {
 
   if (!support.supported) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 bg-[#e8e8e8] p-6 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-4 bg-[#0a0a0b] text-white p-6 text-center">
         <p className="max-w-md text-[17px] font-bold text-black">This page needs a newer browser</p>
         <p className="max-w-md text-[15px] leading-snug text-black/65">{support.reason}</p>
       </div>
@@ -544,7 +544,7 @@ export function DroneClipsApp() {
   }
 
   return (
-    <div className="h-full overflow-auto bg-[#e8e8e8]">
+    <div className="h-full overflow-auto bg-[#0a0a0b] text-white">
       <div className="mx-auto max-w-xl px-4 py-6 pb-10 md:py-8">
         <h1 className="text-[26px] font-bold tracking-tight text-black">Video compressor (Drone)</h1>
         <p className="mt-2 text-[15px] leading-snug text-black/65">

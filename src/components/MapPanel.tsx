@@ -2,6 +2,9 @@
 
 import type {ComponentProps} from 'react'
 import {InfoCard} from './InfoCard'
+import type {ReplayController} from '@/lib/flyover/replay-controller'
+import type {MapData, SelectedItem} from '@/lib/sanity/types'
+import {useReplayState} from './ReplayControls'
 
 function BackIcon() {
   return (
@@ -22,21 +25,68 @@ export function DetailsPanel({
   ...card
 }: Omit<InfoCardProps, 'onClose' | 'variant'> & {onBack: () => void}) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center border-b border-black/5 px-2 py-2">
+    <div className="flex min-h-0 flex-1 flex-col text-white">
+      <div className="flex shrink-0 items-center border-b border-white/10 px-2 py-2">
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to results"
-          className="flex h-10 items-center gap-1 rounded-full pl-2.5 pr-4 text-[14px] font-semibold text-black/75 hover:bg-black/[0.05] active:bg-black/[0.08]"
+          aria-label="Back to map"
+          className="tv-press flex h-11 items-center gap-1 rounded-full pl-2.5 pr-4 text-[15px] font-semibold text-white/90 hover:bg-white/10"
         >
           <BackIcon />
-          Results
+          Close
         </button>
       </div>
       <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
         <InfoCard {...card} onClose={onBack} variant="panel" />
       </div>
+    </div>
+  )
+}
+
+/** Phone sheet peek: kicker, title, one-line summary, Replay. */
+export function SheetPeekHeader({
+  data,
+  selected,
+  replay,
+  onPlay,
+}: {
+  data: MapData
+  selected: SelectedItem
+  replay: ReplayController
+  onPlay: () => void
+}) {
+  const state = useReplayState(replay)
+  const flight = selected.kind === 'flight' ? data.flights.find((f) => f._id === selected.id) : undefined
+  const track = selected.kind === 'track' ? data.tracks.find((t) => t._id === selected.id) : undefined
+  const pin = selected.kind === 'pin' ? data.pins.find((p) => p._id === selected.id) : undefined
+  const title =
+    flight?.title?.trim() || track?.title?.trim() || pin?.title?.trim() || 'Details'
+  const kicker =
+    selected.kind === 'flight' ? 'Flight' : selected.kind === 'track' ? 'Route' : pin?.isDrone ? 'Aerial' : 'Photo'
+  const summary =
+    flight?.place?.trim() ||
+    track?.activity ||
+    pin?.note?.slice(0, 80) ||
+    ''
+  const canReplay = selected.kind !== 'pin' && state.hasTrack
+
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">{kicker}</p>
+        <h2 className="truncate text-[22px] font-semibold leading-7 tracking-tight">{title}</h2>
+        {summary ? <p className="truncate text-[15px] text-white/75">{summary}</p> : null}
+      </div>
+      {canReplay ? (
+        <button
+          type="button"
+          onClick={onPlay}
+          className="tv-press shrink-0 rounded-full bg-white px-4 py-2.5 text-[15px] font-semibold text-[#111]"
+        >
+          Replay
+        </button>
+      ) : null}
     </div>
   )
 }

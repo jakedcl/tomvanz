@@ -66,6 +66,8 @@ type Props = {
   onMapError: () => void
   /** Height of the bottom detail panel so routes fit above it. */
   panelHeight?: number
+  /** Desktop floating detail panel width + inset (424 when open). */
+  desktopInsetLeft?: number
   /** The replay of the open flight or route: the marker and the follow camera come from it. */
   replay: ReplayController
   /** Asks for 3D mode on or off (the map puts it back how it was when a replay ends). */
@@ -126,6 +128,7 @@ function focusSelection(
   selected: SelectedItem,
   duration: number,
   panelHeight: number,
+  desktopInsetLeft: number,
 ) {
   if (!shouldFlyToSelection(selected)) return
 
@@ -140,7 +143,7 @@ function focusSelection(
     for (const [lng, lat] of lineCoordinates(line)) bounds.extend([lng, lat])
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
-      padding: trackFitPadding(mapHeight, panelHeight),
+      padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft),
       maxZoom: 15,
       duration,
     })
@@ -160,9 +163,15 @@ function focusSelection(
   map.easeTo({
     center: point,
     zoom: Math.max(map.getZoom(), 11),
-    padding: pinViewPadding(panelHeight),
+    padding: pinViewPadding(panelHeight, desktopInsetLeft),
     duration,
   })
+}
+
+function flyDurationFor(selected: SelectedItem): number {
+  if (selected.kind === 'pin') return 700
+  if (selected.kind === 'track' || selected.kind === 'flight') return 900
+  return 700
 }
 
 /** How far below the map centre a selected photo sits, leaving room for its card above it. */
@@ -261,6 +270,7 @@ export function MapCanvas({
   onPile,
   onMapError,
   panelHeight = 0,
+  desktopInsetLeft = 0,
   pileMembers = null,
   replay,
   onRequestThreeD,
@@ -288,10 +298,12 @@ export function MapCanvas({
   const dataRef = useRef(data)
   const threeDRef = useRef(threeD)
   const panelHeightRef = useRef(panelHeight)
+  const desktopInsetRef = useRef(desktopInsetLeft)
 
   useEffect(() => {
     panelHeightRef.current = panelHeight
-  }, [panelHeight])
+    desktopInsetRef.current = desktopInsetLeft
+  }, [panelHeight, desktopInsetLeft])
 
   useEffect(() => {
     selectedRef.current = selected
@@ -431,7 +443,7 @@ export function MapCanvas({
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
       syncMap(map, dataRef.current, pinCtx(), markersRef, true)
       if (selectedRef.current) {
-        focusSelection(map, dataRef.current, selectedRef.current, 0, panelHeightRef.current)
+        focusSelection(map, dataRef.current, selectedRef.current, 0, panelHeightRef.current, desktopInsetRef.current)
       }
       if (threeDRef.current) applyThreeD(map, true, {tilt: true})
       // Start with the credits collapsed to a small (i) button; they still open on tap.
@@ -527,8 +539,8 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !selected) return
-    focusSelection(map, data, selected, 500, panelHeight)
-  }, [selected, data, panelHeight])
+    focusSelection(map, data, selected, flyDurationFor(selected), panelHeight, desktopInsetLeft)
+  }, [selected, data, panelHeight, desktopInsetLeft])
 
   useEffect(() => {
     const map = mapRef.current

@@ -1,0 +1,78 @@
+'use client'
+
+import {useState} from 'react'
+import {droneColorForPilot} from '@/lib/flight-color'
+import {trackColor} from '@/lib/track-color'
+
+const PILOTS = [
+  {name: 'Tom', color: droneColorForPilot('Tom')},
+  {name: 'John', color: droneColorForPilot('John')},
+  {name: 'Jake', color: droneColorForPilot('Jake')},
+] as const
+
+const ROUTES = [
+  {name: 'Bike', color: trackColor('bike')},
+  {name: 'Hike', color: trackColor('hike')},
+  {name: 'Run', color: trackColor('run')},
+  {name: 'Other', color: trackColor('other')},
+] as const
+
+function Swatch({color, label}: {color: string; label: string}) {
+  return (
+    <div className="flex min-h-11 items-center gap-2">
+      <span
+        className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/90"
+        style={{backgroundColor: color}}
+        aria-hidden
+      />
+      <span className="text-[13px] font-medium text-white/90">{label}</span>
+    </div>
+  )
+}
+
+export function MapKey({mobile}: {mobile?: boolean}) {
+  const [open, setOpen] = useState(!mobile)
+
+  if (mobile && !open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
+      >
+        Key
+      </button>
+    )
+  }
+
+  return (
+    <aside
+      aria-label="Map key"
+      className={`tv-glass-1 tv-panel-in max-w-[min(280px,calc(100vw-32px))] rounded-2xl p-4 ${mobile ? 'absolute left-4 top-[calc(72px+env(safe-area-inset-top))] z-20' : ''}`}
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">Key</p>
+        {mobile ? (
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 hover:bg-white/10"
+            aria-label="Close key"
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+        <p className="col-span-2 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-white/60">Pilots</p>
+        {PILOTS.map((p) => (
+          <Swatch key={p.name} color={p.color} label={p.name} />
+        ))}
+        <p className="col-span-2 mb-1 mt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-white/60">Routes</p>
+        {ROUTES.map((r) => (
+          <Swatch key={r.name} color={r.color} label={r.name} />
+        ))}
+      </div>
+    </aside>
+  )
+}

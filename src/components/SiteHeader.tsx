@@ -11,13 +11,14 @@ const links = [
 
 type Props = {
   name: string
+  slim?: boolean
 }
 
-export function SiteHeader({name}: Props) {
+export function SiteHeader({name, slim}: Props) {
   const pathname = usePathname()
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 bg-black px-3 md:h-16 md:px-5">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0a0a0b] px-3 md:h-16 md:px-5">
       <Link href="/" className="flex min-w-0 items-center">
         <Image
           src="/tom-vanz-logo.png"
@@ -28,7 +29,7 @@ export function SiteHeader({name}: Props) {
           className="h-8 w-auto md:h-10"
         />
       </Link>
-      <nav aria-label="Site" className="flex shrink-0 items-center text-[13px]">
+      <nav aria-label="Site" className={`flex shrink-0 items-center text-[13px] ${slim ? 'hidden' : ''}`}>
         {links.map((link) => {
           // The map lives at both / and /map (the latter carries shared links).
           const current = link.href === '/' ? pathname === '/' || pathname === '/map' : pathname === link.href

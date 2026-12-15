@@ -443,8 +443,8 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
 
   const frame =
     variant === 'panel'
-      ? 'w-full overflow-x-hidden bg-white'
-      : 'tv-card tv-sheet w-full overflow-x-hidden rounded-t-[18px] bg-white shadow-[0_-6px_28px_rgba(0,0,0,0.18)] ring-1 ring-black/5 md:rounded-[18px] md:shadow-[0_16px_48px_rgba(0,0,0,0.22)]'
+      ? 'tv-panel-detail w-full overflow-x-hidden'
+      : 'tv-card tv-sheet w-full overflow-x-hidden rounded-3xl tv-glass-2 shadow-[0_16px_48px_rgba(0,0,0,0.45)] md:shadow-[0_16px_48px_rgba(0,0,0,0.45)]'
 
   const untitled = card.title.trim() === ''
   const headline = untitled ? (card.stats[0] ?? '') : card.title
@@ -553,7 +553,7 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
           })}
         </div>
       ) : null}
-      {replay && onPlay ? <ReplayControls replay={replay} onPlay={onPlay} /> : null}
+      {replay && onPlay && variant === 'card' ? <ReplayControls replay={replay} onPlay={onPlay} /> : null}
       {hasRoute && routeCoords ? (
         <div className="px-3 pb-2">
           <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />
