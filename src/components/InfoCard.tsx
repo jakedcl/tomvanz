@@ -462,15 +462,35 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
     ? cover.src
     : null
 
+  const panelPhotoHero =
+    variant === 'panel' && card.isPhoto && cover ? (
+      <div className="relative w-full overflow-hidden bg-neutral-900">
+        <div className="relative aspect-[4/3] w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cover.src} alt={card.imageAlt} className="h-full w-full object-cover" />
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="tv-press absolute bottom-4 right-4 rounded-full bg-black/55 px-4 py-2.5 text-[14px] font-semibold text-white backdrop-blur-sm"
+        >
+          View full size
+        </button>
+      </div>
+    ) : null
+
   return (
     <article className={frame}>
-      <div className="flex gap-3 p-3">
+      {panelPhotoHero}
+      <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
+        {variant === 'panel' && card.isPhoto && cover ? null : (
         <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
           {thumbSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
           ) : null}
         </StripThumb>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -531,6 +551,13 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
         </div>
       </div>
       {linkedForSelection.length > 0 ? (
+        <div className="px-3 pb-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/45">
+            {selected.kind === 'flight' ? 'Photos from this flight' : 'Photos from this route'}
+          </p>
+        </div>
+      ) : null}
+      {linkedForSelection.length > 0 ? (
         <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
           {linkedForSelection.map((item) => {
             const thumb = item.photo?.asset ? urlFor(item.photo).width(120).height(90).fit('crop').url() : null
@@ -553,7 +580,9 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
           })}
         </div>
       ) : null}
-      {replay && onPlay && variant === 'card' ? <ReplayControls replay={replay} onPlay={onPlay} /> : null}
+      {replay && onPlay && (variant === 'card' || variant === 'panel') ? (
+        <ReplayControls replay={replay} onPlay={onPlay} theme={variant === 'panel' ? 'panel' : 'light'} />
+      ) : null}
       {hasRoute && routeCoords ? (
         <div className="px-3 pb-2">
           <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />

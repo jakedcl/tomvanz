@@ -2,8 +2,15 @@
 
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMapDate} from '@/lib/format-map-date'
+import {
+  droneRegistry,
+  pilotAircraftLabel,
+  photoAircraftLabel,
+  resolveFlightPilot,
+  resolvePhotoPilot,
+} from '@/lib/pilot'
 import type {StripItem} from '@/lib/map-chip-filters'
-import type {SelectedItem} from '@/lib/sanity/types'
+import type {MapData, SelectedItem} from '@/lib/sanity/types'
 
 type Props = {
   items: StripItem[]
@@ -12,6 +19,7 @@ type Props = {
   onOpen: (item: SelectedItem) => void
   onSeeAll: () => void
   hidden?: boolean
+  data: MapData
 }
 
 function titleOf(item: StripItem): string {
@@ -32,11 +40,43 @@ function toSelected(item: StripItem): SelectedItem {
   return {kind: 'track', id: item.id, fly: true}
 }
 
-export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, hidden}: Props) {
+const TRACK_BADGE: Record<string, string> = {
+  bike: 'Bike ride',
+  hike: 'Hike',
+  run: 'Run',
+  other: 'Route',
+}
+
+function typeBadge(item: StripItem): string {
+  if (item.kind === 'flight') return 'Flight'
+  if (item.kind === 'track') return TRACK_BADGE[item.track.activity] ?? 'Route'
+  return item.pin.isDrone ? 'Aerial' : 'Photo'
+}
+
+function pilotLine(data: MapData, item: StripItem): string | null {
+  const registry = droneRegistry(data.drones)
+  if (item.kind === 'flight') {
+    const pilot = resolveFlightPilot(item.flight, registry)
+    return pilotAircraftLabel(pilot, item.flight.aircraft) ?? null
+  }
+  if (item.kind === 'pin' && item.pin.isDrone) {
+    return photoAircraftLabel(item.pin, data.flights, registry) ?? null
+  }
+  if (item.kind === 'pin') {
+    const pilot = resolvePhotoPilot(item.pin, data.flights, registry)
+    return pilot?.trim() || null
+  }
+  return null
+}
+
+export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, hidden, data}: Props) {
   if (hidden || (items.length === 0 && totalCount === 0)) return null
 
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
+      <p className="pointer-events-none mb-2 px-4 text-[12px] font-semibold uppercase tracking-[0.08em] text-white/60 md:px-6">
+        Latest
+      </p>
       <div
         className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
         style={{
@@ -54,6 +94,8 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
             ? urlFor(cover).width(320).height(400).fit('crop').url()
             : null
           const meta = formatMapDate(dateOf(item))
+          const badge = typeBadge(item)
+          const pilot = pilotLine(data, item)
           return (
             <button
               key={`${item.kind}-${item.id}`}
@@ -66,14 +108,18 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={sanityImageAlt(cover!, titleOf(item))}
+                    alt={cover ? sanityImageAlt(cover, titleOf(item)) : titleOf(item)}
                     className="h-full w-full object-cover"
                   />
                 ) : null}
+                <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
+                  {badge}
+                </span>
                 <div className="tv-photo-caption pointer-events-none absolute inset-0" />
                 <div className="absolute inset-x-0 bottom-0 p-3">
                   <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">{titleOf(item)}</p>
-                  {meta ? <p className="mt-0.5 text-[13px] font-medium text-white/75">{meta}</p> : null}
+                  {pilot ? <p className="mt-0.5 line-clamp-1 text-[12px] font-medium text-white/80">{pilot}</p> : null}
+                  {meta ? <p className="mt-0.5 text-[12px] font-medium text-white/65">{meta}</p> : null}
                 </div>
               </div>
             </button>

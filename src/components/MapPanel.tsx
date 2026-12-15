@@ -81,10 +81,10 @@ export function SheetPeekHeader({
       {canReplay ? (
         <button
           type="button"
-          onClick={onPlay}
+          onClick={() => (state.playing ? replay.pause() : onPlay())}
           className="tv-press shrink-0 rounded-full bg-white px-4 py-2.5 text-[15px] font-semibold text-[#111]"
         >
-          Replay
+          {state.playing ? 'Pause' : 'Replay'}
         </button>
       ) : null}
     </div>

@@ -74,6 +74,10 @@ type Props = {
   onRequestThreeD: (on: boolean) => void
   /** The person dragged the map (not a move the app made), e.g. to lower the phone sheet. */
   onUserPan?: () => void
+  /** Floating search/chips height so popups and fits stay below them. */
+  topChromeInset?: number
+  /** Skip the map popup when the phone sheet already shows this photo. */
+  suppressPinPopup?: boolean
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
@@ -129,6 +133,7 @@ function focusSelection(
   duration: number,
   panelHeight: number,
   desktopInsetLeft: number,
+  topChromeInset: number,
 ) {
   if (!shouldFlyToSelection(selected)) return
 
@@ -143,7 +148,7 @@ function focusSelection(
     for (const [lng, lat] of lineCoordinates(line)) bounds.extend([lng, lat])
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
-      padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft),
+      padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft, topChromeInset),
       maxZoom: 15,
       duration,
     })
@@ -163,7 +168,7 @@ function focusSelection(
   map.easeTo({
     center: point,
     zoom: Math.max(map.getZoom(), 11),
-    padding: pinViewPadding(panelHeight, desktopInsetLeft),
+    padding: pinViewPadding(panelHeight, desktopInsetLeft, topChromeInset),
     duration,
   })
 }
@@ -275,6 +280,8 @@ export function MapCanvas({
   replay,
   onRequestThreeD,
   onUserPan,
+  topChromeInset = 0,
+  suppressPinPopup = false,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -299,11 +306,13 @@ export function MapCanvas({
   const threeDRef = useRef(threeD)
   const panelHeightRef = useRef(panelHeight)
   const desktopInsetRef = useRef(desktopInsetLeft)
+  const topChromeInsetRef = useRef(topChromeInset)
 
   useEffect(() => {
     panelHeightRef.current = panelHeight
     desktopInsetRef.current = desktopInsetLeft
-  }, [panelHeight, desktopInsetLeft])
+    topChromeInsetRef.current = topChromeInset
+  }, [panelHeight, desktopInsetLeft, topChromeInset])
 
   useEffect(() => {
     selectedRef.current = selected
@@ -443,7 +452,15 @@ export function MapCanvas({
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
       syncMap(map, dataRef.current, pinCtx(), markersRef, true)
       if (selectedRef.current) {
-        focusSelection(map, dataRef.current, selectedRef.current, 0, panelHeightRef.current, desktopInsetRef.current)
+        focusSelection(
+          map,
+          dataRef.current,
+          selectedRef.current,
+          0,
+          panelHeightRef.current,
+          desktopInsetRef.current,
+          topChromeInsetRef.current,
+        )
       }
       if (threeDRef.current) applyThreeD(map, true, {tilt: true})
       // Start with the credits collapsed to a small (i) button; they still open on tap.
@@ -539,8 +556,8 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !selected) return
-    focusSelection(map, data, selected, flyDurationFor(selected), panelHeight, desktopInsetLeft)
-  }, [selected, data, panelHeight, desktopInsetLeft])
+    focusSelection(map, data, selected, flyDurationFor(selected), panelHeight, desktopInsetLeft, topChromeInset)
+  }, [selected, data, panelHeight, desktopInsetLeft, topChromeInset])
 
   useEffect(() => {
     const map = mapRef.current
@@ -550,7 +567,7 @@ export function MapCanvas({
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !selected || selected.kind !== 'pin') return
+    if (!map || !selected || selected.kind !== 'pin' || suppressPinPopup) return
     const lngLat = selectionPoint(data, selected)
     if (!lngLat) return
 
@@ -590,10 +607,13 @@ export function MapCanvas({
       const card = content.getBoundingClientRect()
       const view = map.getContainer().getBoundingClientRect()
       const margin = 12
+      const topLimit = view.top + topChromeInset + margin
       let dx = 0
+      let dy = 0
       if (card.left < view.left + margin) dx = view.left + margin - card.left
       else if (card.right > view.right - margin) dx = view.right - margin - card.right
-      content.style.translate = `${Math.round(dx)}px 0px`
+      if (card.top < topLimit) dy = topLimit - card.top
+      content.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`
     }
     const popupEl = popup.getElement()
     const canvasContainer = map.getCanvasContainer()
@@ -636,7 +656,7 @@ export function MapCanvas({
       popup.remove()
       queueMicrotask(() => root.unmount())
     }
-  }, [selected, data])
+  }, [selected, data, suppressPinPopup, topChromeInset])
 
   return <div ref={rootRef} className="isolate h-full w-full" />
 }

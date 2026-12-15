@@ -62,14 +62,16 @@ type Props = {
   replay: ReplayController
   /** Starts playing (and turns 3D on first, since the flyover needs the terrain). */
   onPlay: () => void
+  theme?: 'light' | 'panel'
 }
 
 /** Play or pause, the speed, and (when you've moved the camera yourself) a way to put it back on the marker. */
-export function ReplayControls({replay, onPlay}: Props) {
+export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
   const state = useReplayState(replay)
   if (!state.hasTrack) return null
   const noun = state.kind === 'flight' ? 'flight' : 'route'
   const showRecenter = state.visible && !state.following && !state.reducedMotion
+  const dark = theme === 'panel'
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-2" role="group" aria-label={`Replay this ${noun}`}>
@@ -77,12 +79,18 @@ export function ReplayControls({replay, onPlay}: Props) {
         type="button"
         onClick={() => (state.playing ? replay.pause() : onPlay())}
         aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-        className="flex h-9 items-center gap-1.5 rounded-full bg-black px-3.5 text-[13px] font-semibold text-white"
+        className={`tv-press flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ${
+          dark ? 'bg-white text-[#111]' : 'bg-black text-white'
+        }`}
       >
         {state.playing ? <PauseIcon /> : <PlayIcon />}
         {state.playing ? 'Pause' : 'Replay'}
       </button>
-      <div className="flex h-9 items-center rounded-full bg-black/[0.06] p-0.5" role="group" aria-label="Replay speed">
+      <div
+        className={`flex h-11 items-center rounded-full p-0.5 ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
+        role="group"
+        aria-label="Replay speed"
+      >
         {replaySpeedsFor(state.kind, state.routeActivity).map((speed) => (
           <button
             key={speed}
@@ -90,8 +98,12 @@ export function ReplayControls({replay, onPlay}: Props) {
             onClick={() => replay.setSpeed(speed)}
             aria-pressed={state.speed === speed}
             aria-label={`${speed} times speed`}
-            className={`h-8 min-w-9 rounded-full px-2.5 text-[12px] font-semibold ${
-              state.speed === speed ? 'bg-white text-black shadow-sm' : 'text-black/55'
+            className={`tv-press h-10 min-w-12 rounded-full px-2.5 text-[13px] font-semibold ${
+              state.speed === speed
+                ? 'bg-white text-[#111]'
+                : dark
+                  ? 'text-white/75'
+                  : 'text-black/55'
             }`}
           >
             {speed}×
@@ -103,7 +115,9 @@ export function ReplayControls({replay, onPlay}: Props) {
           type="button"
           onClick={() => replay.recenter()}
           aria-label="Re-center the camera on the marker"
-          className="flex h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 text-[12px] font-semibold text-black/75"
+          className={`tv-press flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
+            dark ? 'bg-white/10 text-white/90' : 'bg-black/[0.06] text-black/75'
+          }`}
         >
           <RecenterIcon />
           Re-center

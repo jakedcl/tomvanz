@@ -29,8 +29,8 @@ export function SiteHeader({name, slim}: Props) {
           className="h-8 w-auto md:h-10"
         />
       </Link>
-      <nav aria-label="Site" className={`flex shrink-0 items-center text-[13px] ${slim ? 'hidden' : ''}`}>
-        {links.map((link) => {
+      <nav aria-label="Site" className="flex shrink-0 items-center text-[13px]">
+        {(slim ? links.filter((link) => link.href === '/') : links).map((link) => {
           // The map lives at both / and /map (the latter carries shared links).
           const current = link.href === '/' ? pathname === '/' || pathname === '/map' : pathname === link.href
           return (

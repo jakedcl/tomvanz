@@ -36,17 +36,29 @@ type FilterProps = {
 }
 
 /** The search box. (It never filters the map; it only finds things in the results list.) */
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-white/75" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3-3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
   return (
-    <input
-      type="search"
-      value={state.query}
-      onChange={(event) => onChange({...state, query: event.target.value})}
-      onFocus={onFocus}
-      placeholder="Search photos, routes, and flights"
-      aria-label="Search"
-      className="h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-[15px] leading-[22px] text-white outline-none placeholder:text-white/50 focus:bg-white/15 focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-transparent"
-    />
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <SearchIcon />
+      <input
+        type="search"
+        value={state.query}
+        onChange={(event) => onChange({...state, query: event.target.value})}
+        onFocus={onFocus}
+        placeholder="Search photos, routes, and flights"
+        aria-label="Search"
+        className="h-11 min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-white outline-none placeholder:text-white/50 focus:ring-0"
+      />
+    </div>
   )
 }
 
@@ -94,7 +106,7 @@ export function FilterChipRow({state, onChange, filterGroups}: FilterProps & {fi
 
   return (
     <div className="pointer-events-auto flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">{MAIN_CHIPS.map((c) => main(c.id))}</div>
+      <div className="tv-chip-row flex flex-wrap gap-2 rounded-2xl p-1 md:bg-transparent md:p-0">{MAIN_CHIPS.map((c) => main(c.id))}</div>
       {hasFlights ? (
         <div className="flex flex-wrap gap-2">
           {filterGroups.pilots.map((pilot) => (

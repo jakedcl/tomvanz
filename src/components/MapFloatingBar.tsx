@@ -16,6 +16,8 @@ type Props = {
   searchOpen: boolean
   onSearchOpenChange: (open: boolean) => void
   centered?: boolean
+  /** Inside MapChrome (not absolutely positioned). */
+  embedded?: boolean
 }
 
 export function MapFloatingBar({
@@ -29,13 +31,16 @@ export function MapFloatingBar({
   searchOpen,
   onSearchOpenChange,
   centered,
+  embedded,
 }: Props) {
-  return (
-    <div
-      className={`pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
+  const outer = embedded
+    ? `flex w-full flex-col items-center gap-2 ${centered ? 'md:pl-[448px]' : ''}`
+    : `pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
         centered ? 'md:pl-[448px]' : ''
-      }`}
-    >
+      }`
+
+  return (
+    <div className={outer}>
       <div className="pointer-events-auto flex w-full max-w-[720px] flex-col gap-2">
         <div className="tv-glass-1 flex min-h-[52px] items-center gap-2 rounded-2xl px-2 py-1.5 md:min-h-14 md:rounded-full md:px-3">
           <Link href="/" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
@@ -50,7 +55,7 @@ export function MapFloatingBar({
         <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
       </div>
       {searchOpen && state.query.trim() ? (
-        <div className="tv-glass-2 tv-search-panel pointer-events-auto w-full max-w-[600px] overflow-hidden rounded-3xl">
+        <div className="tv-glass-2 tv-search-panel pointer-events-auto z-30 w-full max-w-[600px] overflow-hidden rounded-3xl">
           <ResultsList
             results={results}
             total={total}

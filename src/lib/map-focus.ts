@@ -9,10 +9,15 @@ export type FitPadding = {
 }
 
 /** Padding so a route/flight line fits in the map area above the bottom detail panel. */
-export function trackFitPadding(mapHeight: number, panelHeight: number, desktopInsetLeft = 0): FitPadding {
+export function trackFitPadding(
+  mapHeight: number,
+  panelHeight: number,
+  desktopInsetLeft = 0,
+  topChromeInset = 0,
+): FitPadding {
   const bottom = Math.max(panelHeight + 20, 56)
   return {
-    top: Math.min(120, Math.round(mapHeight * 0.1)),
+    top: Math.max(Math.min(120, Math.round(mapHeight * 0.1)), topChromeInset + 12),
     bottom,
     left: Math.max(40, desktopInsetLeft + 24),
     right: 40,
@@ -20,9 +25,9 @@ export function trackFitPadding(mapHeight: number, panelHeight: number, desktopI
 }
 
 /** Padding when centering a photo pin with the bottom panel open. */
-export function pinViewPadding(panelHeight: number, desktopInsetLeft = 0): FitPadding {
+export function pinViewPadding(panelHeight: number, desktopInsetLeft = 0, topChromeInset = 0): FitPadding {
   return {
-    top: 48,
+    top: Math.max(48, topChromeInset + 12),
     bottom: Math.max(panelHeight + 24, 56),
     left: Math.max(32, desktopInsetLeft + 16),
     right: 32,
