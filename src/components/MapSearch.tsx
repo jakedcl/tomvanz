@@ -86,7 +86,7 @@ export function MainFilterChips({
 }: FilterProps & {filterGroups: FilterOptions; className?: string; mobileGlass?: boolean}) {
   const active = mainChipFromState(state)
   return (
-    <div className={`flex flex-wrap items-center gap-2 md:gap-1 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 md:gap-x-1 md:gap-y-1 ${className}`}>
       {MAIN_CHIPS.map((chip) => (
         <Chip
           key={chip.id}
@@ -138,14 +138,14 @@ export function FilterChipRow({
   }
 
   return (
-    <div className="pointer-events-auto flex flex-col gap-2">
+    <div className="pointer-events-auto flex flex-col gap-1.5">
       {showMain ? (
-        <div className="flex flex-wrap gap-2 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
           <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} mobileGlass />
         </div>
       ) : null}
       {hasFlights ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.pilots.map((pilot) => (
             <Chip
               key={pilot.value}
@@ -170,12 +170,12 @@ export function FilterChipRow({
         </div>
       ) : null}
       {showPhotoSubs ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.photoKinds.map((pill) => subPill(pill.kind, pill.label))}
         </div>
       ) : null}
       {showRouteSubs ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
           {filterGroups.routeKinds
             .filter((pill) => pill.kind !== 'flights')
             .map((pill) => subPill(pill.kind, pill.label))}
@@ -383,12 +383,12 @@ function Chip({
         : 'bg-white/10 text-white/90'
   const pillSize = large
     ? glass
-      ? 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
-      : 'px-3 py-0.5 text-[12px] md:px-3.5 md:py-1 md:text-[14px]'
+      ? 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
+      : 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
     : sub
-      ? 'px-2 py-0.5 text-[11px] md:px-2.5 md:py-0.5 md:text-[12px]'
-      : 'px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[14px]'
-  const hit = large ? 'min-h-11 min-w-11 shrink-0 px-0.5' : 'min-h-11 shrink-0 px-0.5'
+      ? 'px-2.5 py-1.5 text-[12px] md:px-3 md:py-1.5 md:text-[13px]'
+      : 'px-3 py-1.5 text-[12px] md:px-3.5 md:py-1.5 md:text-[14px]'
+  const hit = large ? 'h-11 min-w-11 shrink-0 px-0' : 'h-11 shrink-0 px-0'
   const label =
     accentColor != null ? (
       <span className="flex items-center gap-1.5">

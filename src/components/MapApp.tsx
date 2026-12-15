@@ -357,6 +357,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       data-strip={pileMembers && pileMembers.length > 1 && !card ? 'true' : 'false'}
       data-detail-open={card ? 'true' : 'false'}
       data-search-open={searchResultsOpen ? 'true' : 'false'}
+      data-hide-zoom={searchResultsOpen ? 'true' : undefined}
       data-map-ui
       style={Object.keys(chromeStyle).length > 0 ? chromeStyle : undefined}
     >
