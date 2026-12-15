@@ -186,13 +186,14 @@ html.tv-map-page body {
 }
 
 [data-map-ui] .maplibregl-ctrl-bottom-right {
-  right: 24px !important;
+  right: 16px !important;
   bottom: auto !important;
   margin: 0 !important;
 }
 
 @media (min-width: 768px) {
   [data-map-ui] .maplibregl-ctrl-bottom-right {
+    right: 24px !important;
     top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 120px)) !important;
   }
 }
