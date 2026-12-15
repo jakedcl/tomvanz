@@ -84,6 +84,7 @@ type Props = {
   /** When false (desktop), zoom is driven from {@link onRegisterZoom} instead of MapLibre controls. */
   showNavigationZoom?: boolean
   onRegisterZoom?: (api: {zoomIn: () => void; zoomOut: () => void} | null) => void
+  onRegisterAttribution?: (api: {toggle: () => void} | null) => void
   /** Current geographic bounds of the map view (for the bottom strip). */
   onViewportChange?: (bounds: ViewportBounds) => void
 }
@@ -297,6 +298,7 @@ export function MapCanvas({
   suppressPinPopup = false,
   showNavigationZoom = true,
   onRegisterZoom,
+  onRegisterAttribution,
   onViewportChange,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -423,6 +425,12 @@ export function MapCanvas({
       zoomIn: () => map.zoomIn({duration: 280}),
       zoomOut: () => map.zoomOut({duration: 280}),
     })
+    onRegisterAttribution?.({
+      toggle: () => {
+        const button = node.querySelector('.maplibregl-ctrl-attrib-button') as HTMLElement | null
+        button?.click()
+      },
+    })
     map.on('error', (event) => {
       // A tile that fails to download (imagery or elevation) is usually a passing hiccup at the
       // tile server. MapLibre just leaves a gap and retries, so it must not take down the map.
@@ -521,6 +529,7 @@ export function MapCanvas({
 
     return () => {
       onRegisterZoom?.(null)
+      onRegisterAttribution?.(null)
       resizeObserver.disconnect()
       flyoverRef.current?.dispose()
       flyoverRef.current = null
@@ -530,7 +539,7 @@ export function MapCanvas({
       map.remove()
       mapRef.current = null
     }
-  }, [fallbackMarker, onRegisterZoom, showNavigationZoom])
+  }, [fallbackMarker, onRegisterAttribution, onRegisterZoom, showNavigationZoom])
 
   const firstThreeD = useRef(true)
   useEffect(() => {

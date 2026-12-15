@@ -11,6 +11,16 @@ type Props = {
   onZoomIn?: () => void
   onZoomOut?: () => void
   showDesktopZoom?: boolean
+  onToggleAttribution?: () => void
+}
+
+function MapInfoIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+      <path stroke="currentColor" strokeLinecap="round" strokeWidth="2" d="M12 11v5M12 8h.01" />
+    </svg>
+  )
 }
 
 function MapCtrlButton({
@@ -44,6 +54,7 @@ export function MapControlStack({
   onZoomIn,
   onZoomOut,
   showDesktopZoom,
+  onToggleAttribution,
 }: Props) {
   const zoomButtons =
     showDesktopZoom && onZoomIn && onZoomOut ? (
@@ -59,7 +70,7 @@ export function MapControlStack({
 
   return (
     <div
-      className="pointer-events-auto flex flex-col items-end gap-2"
+      className="pointer-events-auto flex flex-col items-end"
       data-hide-zoom={hideZoom ? 'true' : undefined}
     >
       <div className="tv-map-ctrl-stack tv-glass-1 flex w-11 flex-col overflow-hidden rounded-2xl">
@@ -71,6 +82,11 @@ export function MapControlStack({
           <span className="text-[13px] font-semibold tracking-tight">{threeD ? '3D' : '2D'}</span>
         </MapCtrlButton>
         {zoomButtons}
+        {onToggleAttribution ? (
+          <MapCtrlButton onClick={onToggleAttribution} ariaLabel="Map attribution">
+            <MapInfoIcon />
+          </MapCtrlButton>
+        ) : null}
       </div>
     </div>
   )
