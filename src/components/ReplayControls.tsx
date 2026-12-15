@@ -1,6 +1,7 @@
 'use client'
 
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react'
+import {formatDurationSeconds} from '@/lib/format-duration'
 import {replaySpeedsFor} from '@/lib/flyover/replay-track'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 
@@ -9,6 +10,19 @@ export function useReplayState(replay: ReplayController) {
   const subscribe = useCallback((callback: () => void) => replay.subscribeState(callback), [replay])
   const getState = useCallback(() => replay.getState(), [replay])
   return useSyncExternalStore(subscribe, getState, getState)
+}
+
+/** Playhead position along the loaded track, 0–1. */
+export function useReplayFraction(replay: ReplayController) {
+  const subscribe = useCallback((cb: () => void) => replay.subscribeFrames(() => cb()), [replay])
+  const getFraction = useCallback(() => {
+    const track = replay.getTrack()
+    if (!track || track.durationSeconds <= 0) return 0
+    const sample = replay.getFrame()
+    if (!sample) return 0
+    return Math.min(1, Math.max(0, sample.t / track.durationSeconds))
+  }, [replay])
+  return useSyncExternalStore(subscribe, getFraction, getFraction)
 }
 
 /**
@@ -68,13 +82,32 @@ type Props = {
 /** Play or pause, the speed, and (when you've moved the camera yourself) a way to put it back on the marker. */
 export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
   const state = useReplayState(replay)
+  const fraction = useReplayFraction(replay)
   if (!state.hasTrack) return null
   const noun = state.kind === 'flight' ? 'flight' : 'route'
   const showRecenter = state.visible && !state.following && !state.reducedMotion
   const dark = theme === 'panel'
+  const duration = state.durationSeconds
+  const current = fraction * duration
+  const timeLabel = `${formatDurationSeconds(current) ?? '0:00'} / ${formatDurationSeconds(duration) ?? '0:00'}`
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-2" role="group" aria-label={`Replay this ${noun}`}>
+    <div className="px-3 pb-2" role="group" aria-label={`Replay this ${noun}`}>
+      {dark ? (
+        <div className="mb-2 flex items-center gap-3">
+          <span className="shrink-0 text-[13px] font-medium tabular-nums text-white/75">{timeLabel}</span>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.round(fraction * 1000)}
+            onChange={(event) => replay.seekFraction(Number(event.target.value) / 1000)}
+            aria-label="Replay position"
+            className="min-w-0 flex-1 accent-white"
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => (state.playing ? replay.pause() : onPlay())}
@@ -123,6 +156,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
           Re-center
         </button>
       ) : null}
+      </div>
     </div>
   )
 }

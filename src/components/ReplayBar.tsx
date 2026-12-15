@@ -1,10 +1,9 @@
 'use client'
 
-import {useCallback, useSyncExternalStore} from 'react'
 import {formatDurationSeconds} from '@/lib/format-duration'
 import {replaySpeedsFor} from '@/lib/flyover/replay-track'
 import type {ReplayController} from '@/lib/flyover/replay-controller'
-import {useReplayState} from './ReplayControls'
+import {useReplayFraction, useReplayState} from './ReplayControls'
 
 type Props = {
   replay: ReplayController
@@ -41,15 +40,7 @@ function RecenterIcon() {
 
 export function ReplayBar({replay, onPlay, className = '', style}: Props) {
   const state = useReplayState(replay)
-  const subscribe = useCallback((cb: () => void) => replay.subscribeFrames(() => cb()), [replay])
-  const getFraction = useCallback(() => {
-    const track = replay.getTrack()
-    if (!track || track.durationSeconds <= 0) return 0
-    const sample = replay.getFrame()
-    if (!sample) return 0
-    return Math.min(1, Math.max(0, sample.t / track.durationSeconds))
-  }, [replay])
-  const fraction = useSyncExternalStore(subscribe, getFraction, getFraction)
+  const fraction = useReplayFraction(replay)
 
   if (!state.hasTrack || !state.visible) return null
 

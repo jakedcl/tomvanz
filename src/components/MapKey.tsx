@@ -30,21 +30,7 @@ function Swatch({color, label}: {color: string; label: string}) {
   )
 }
 
-export function MapKey({mobile}: {mobile?: boolean}) {
-  const [open, setOpen] = useState(!mobile)
-
-  if (mobile && !open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
-      >
-        Key
-      </button>
-    )
-  }
-
+function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
   return (
     <aside
       aria-label="Map key"
@@ -52,10 +38,10 @@ export function MapKey({mobile}: {mobile?: boolean}) {
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">Key</p>
-        {mobile ? (
+        {mobile && onClose ? (
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 hover:bg-white/10"
             aria-label="Close key"
           >
@@ -75,4 +61,26 @@ export function MapKey({mobile}: {mobile?: boolean}) {
       </div>
     </aside>
   )
+}
+
+function MapKeyMobile() {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
+      >
+        Key
+      </button>
+    )
+  }
+  return <KeyPanel mobile onClose={() => setOpen(false)} />
+}
+
+/** Desktop: always expanded (no client-only state). Mobile: collapsed “Key” button first. */
+export function MapKey({mobile}: {mobile?: boolean}) {
+  if (mobile) return <MapKeyMobile />
+  return <KeyPanel />
 }

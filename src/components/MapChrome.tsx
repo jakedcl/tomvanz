@@ -20,9 +20,10 @@ type Props = {
   threeD: boolean
   onChangeThreeD: (next: boolean) => void
   hideZoom?: boolean
-  mobileKey?: boolean
   hidden?: boolean
   onHeightChange: (px: number) => void
+  /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
+  onControlStackBottom?: (px: number) => void
 }
 
 /** Search, chips, results, then Key and map controls — stacked without overlap. */
@@ -40,11 +41,12 @@ export function MapChrome({
   threeD,
   onChangeThreeD,
   hideZoom,
-  mobileKey,
   hidden,
   onHeightChange,
+  onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const stackRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const el = rootRef.current
@@ -56,6 +58,23 @@ export function MapChrome({
     return () => observer.disconnect()
   }, [onHeightChange, searchOpen, state.query, hidden])
 
+  useEffect(() => {
+    if (!onControlStackBottom) return
+    const root = rootRef.current
+    const stack = stackRef.current
+    if (!root || !stack) return
+    const report = () => {
+      const rootTop = root.getBoundingClientRect().top
+      const stackBottom = stack.getBoundingClientRect().bottom
+      onControlStackBottom(Math.round(stackBottom - rootTop + 8))
+    }
+    report()
+    const observer = new ResizeObserver(report)
+    observer.observe(root)
+    observer.observe(stack)
+    return () => observer.disconnect()
+  }, [onControlStackBottom, searchOpen, state.query, hidden, centered])
+
   return (
     <div
       ref={rootRef}
@@ -63,7 +82,6 @@ export function MapChrome({
         hidden ? 'invisible -translate-y-3 opacity-0 [&_*]:pointer-events-none' : ''
       }`}
       aria-hidden={hidden}
-      inert={hidden}
     >
       <MapFloatingBar
         siteName={siteName}
@@ -79,17 +97,18 @@ export function MapChrome({
         embedded
       />
       <div className="pointer-events-none flex items-start justify-between gap-3">
-        <div className="pointer-events-auto">
-          {mobileKey ? (
-            <MapKey mobile />
-          ) : centered ? null : (
-            <div className="hidden md:block">
+        {centered ? null : (
+          <>
+            <div className="pointer-events-auto md:hidden">
+              <MapKey mobile />
+            </div>
+            <div className="pointer-events-auto hidden md:block">
               <MapKey />
             </div>
-          )}
-        </div>
+          </>
+        )}
         <div className="flex-1" />
-        <div className="pointer-events-auto">
+        <div ref={stackRef} className="pointer-events-auto">
           <MapControlStack threeD={threeD} onChangeThreeD={onChangeThreeD} hideZoom={hideZoom} />
         </div>
       </div>

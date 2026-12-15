@@ -187,9 +187,20 @@ html.tv-map-page body {
 
 [data-map-ui] .maplibregl-ctrl-bottom-right {
   right: 16px !important;
-  top: calc(env(safe-area-inset-top) + var(--tv-chrome-bottom, 120px) + 12px) !important;
   bottom: auto !important;
   margin: 0 !important;
+}
+
+@media (min-width: 768px) {
+  [data-map-ui] .maplibregl-ctrl-bottom-right {
+    top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 120px)) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-map-ui] .maplibregl-ctrl-bottom-right {
+    top: calc(env(safe-area-inset-top) + var(--tv-chrome-bottom, 120px) + 12px) !important;
+  }
 }
 
 [data-map-ui][data-hide-zoom='true'] .maplibregl-ctrl-zoom-in,

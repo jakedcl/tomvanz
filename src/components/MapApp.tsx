@@ -12,7 +12,6 @@ import {MapDetailPanel} from './MapDetailPanel'
 import {ReplayBar} from './ReplayBar'
 import type {SnapName} from '@/lib/sheet-snap'
 import {useMediaQuery} from '@/lib/use-media-query'
-import {useClientHydrated} from '@/lib/use-client-hydrated'
 import {ReplayController} from '@/lib/flyover/replay-controller'
 import {useReplayState} from './ReplayControls'
 import {trackMiles} from '@/lib/track-mileage'
@@ -54,9 +53,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const siteName = allData.name || 'Tom Vanz'
   const [selected, setSelected] = useState<SelectedItem | null>(initialSelected)
   // Wide screens get a sidebar beside the map; narrow ones get a bottom sheet over it.
-  const hydrated = useClientHydrated()
-  const isDesktopQuery = useMediaQuery('(min-width: 768px)')
-  const isDesktop = hydrated ? isDesktopQuery : false
+  const isDesktop = useMediaQuery('(min-width: 768px)')
   const [snap, setSnap] = useState<SnapName>(initialSelected ? 'half' : 'peek')
   // The pills and the search text are kept apart: only the pills decide what the map shows, and a pills object that
   // hasn't changed keeps the same identity however much is typed, so typing never redraws the map.
@@ -86,10 +83,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const onPanelHeight = useCallback((height: number) => setPanelHeight(height), [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
-  const isCoarseQuery = useMediaQuery('(pointer: coarse)')
-  const isCoarse = hydrated ? isCoarseQuery : false
+  const isCoarse = useMediaQuery('(pointer: coarse)')
   const [chromeHeight, setChromeHeight] = useState(0)
   const onChromeHeight = useCallback((height: number) => setChromeHeight(height), [])
+  const [controlStackBottom, setControlStackBottom] = useState(0)
+  const onControlStackBottom = useCallback((px: number) => setControlStackBottom(px), [])
   // The replay of the open flight or route. The panel's controls and charts drive it; the map draws it.
   const [replay] = useState(() => new ReplayController())
   useEffect(() => {
@@ -257,8 +255,16 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const replayUi = useReplayState(replay)
   const hideTopChrome = !isDesktop && snap === 'full' && Boolean(card || listOpen)
   const topChromeInset = hideTopChrome ? 0 : chromeHeight
-  const showReplayBar = !isDesktop && replayUi.hasTrack && replayUi.visible
+  const replayInSheet = !isDesktop && Boolean(card) && (snap === 'half' || snap === 'full')
+  const showReplayBar = !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet
   const noticeTop = `calc(${topChromeInset + 16}px + env(safe-area-inset-top))`
+  const chromeStyle: Record<string, string> = {}
+  if (!isDesktop && topChromeInset > 0) {
+    chromeStyle['--tv-chrome-bottom'] = `${topChromeInset}px`
+  }
+  if (isDesktop && controlStackBottom > 0) {
+    chromeStyle['--tv-zoom-top'] = `${controlStackBottom}px`
+  }
 
   const listSheet = listOpen && !card ? listBody : null
 
@@ -269,7 +275,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       data-detail-open={card ? 'true' : 'false'}
       data-map-ui
       data-hide-zoom={isCoarse ? 'true' : undefined}
-      style={{['--tv-chrome-bottom' as string]: `${topChromeInset + chromeHeight}px`}}
+      style={Object.keys(chromeStyle).length > 0 ? chromeStyle : undefined}
     >
       <div className="absolute inset-0">
         {mapFailed ? (
@@ -390,9 +396,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         threeD={threeD}
         onChangeThreeD={changeThreeD}
         hideZoom={isCoarse}
-        mobileKey={isCoarse}
         hidden={hideTopChrome}
         onHeightChange={onChromeHeight}
+        onControlStackBottom={onControlStackBottom}
       />
 
       <LatestStrip
