@@ -102,7 +102,9 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
       <div className="pointer-events-auto mb-2 flex items-center justify-between gap-3 px-4 md:px-6">
-        <span className="tv-glass-1 rounded-full px-3 py-2 text-[13px] font-semibold text-white">Latest</span>
+        <span className="flex min-h-11 items-center text-[13px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)]">
+          Latest
+        </span>
         <button
           type="button"
           onClick={onSeeAll}
