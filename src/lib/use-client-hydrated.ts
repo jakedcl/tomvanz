@@ -1,8 +1,10 @@
-import {useEffect, useState} from 'react'
+import {useSyncExternalStore} from 'react'
 
-/** True after the client has mounted; keeps SSR and the first hydration pass aligned. */
+/** True after hydration on the client; false on the server (matches the first client hydrate pass). */
 export function useClientHydrated() {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
-  return hydrated
+  return useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  )
 }
