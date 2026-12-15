@@ -92,10 +92,10 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
   const timeLabel = `${formatDurationSeconds(current) ?? '0:00'} / ${formatDurationSeconds(duration) ?? '0:00'}`
 
   return (
-    <div className="px-3 pb-2" role="group" aria-label={`Replay this ${noun}`}>
+    <div className="px-3 pb-2 max-md:px-2.5 max-md:pb-1.5" role="group" aria-label={`Replay this ${noun}`}>
       {dark ? (
-        <div className="mb-2 flex items-center gap-3">
-          <span className="shrink-0 text-[13px] font-medium tabular-nums text-white/75">{timeLabel}</span>
+        <div className="mb-1.5 flex items-center gap-2 md:mb-2 md:gap-3">
+          <span className="shrink-0 text-[12px] font-medium tabular-nums text-white/75 md:text-[13px]">{timeLabel}</span>
           <input
             type="range"
             min={0}
@@ -107,12 +107,12 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
           />
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
       <button
         type="button"
         onClick={() => (state.playing ? replay.pause() : onPlay())}
         aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-        className={`tv-press flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ${
+        className={`tv-press flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold max-md:h-9 md:h-11 md:px-4 md:text-[15px] ${
           dark ? 'bg-white text-[#111]' : 'bg-black text-white'
         }`}
       >
@@ -120,7 +120,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
         {state.playing ? 'Pause' : 'Replay'}
       </button>
       <div
-        className={`flex h-11 items-center rounded-full p-0.5 ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
+        className={`flex h-9 items-center rounded-full p-0.5 max-md:h-9 md:h-11 ${dark ? 'bg-white/10' : 'bg-black/[0.06]'}`}
         role="group"
         aria-label="Replay speed"
       >
@@ -131,7 +131,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
             onClick={() => replay.setSpeed(speed)}
             aria-pressed={state.speed === speed}
             aria-label={`${speed} times speed`}
-            className={`tv-press h-10 min-w-12 rounded-full px-2.5 text-[13px] font-semibold ${
+            className={`tv-press h-8 min-w-10 rounded-full px-2 text-[12px] font-semibold max-md:h-8 max-md:min-w-10 md:h-10 md:min-w-12 md:px-2.5 md:text-[13px] ${
               state.speed === speed
                 ? 'bg-white text-[#111]'
                 : dark
@@ -148,7 +148,7 @@ export function ReplayControls({replay, onPlay, theme = 'light'}: Props) {
           type="button"
           onClick={() => replay.recenter()}
           aria-label="Re-center the camera on the marker"
-          className={`tv-press flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
+          className={`tv-press flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold max-md:h-9 md:h-11 md:px-3 md:text-[13px] ${
             dark ? 'bg-white/10 text-white/90' : 'bg-black/[0.06] text-black/75'
           }`}
         >

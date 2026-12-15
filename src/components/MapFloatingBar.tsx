@@ -46,14 +46,14 @@ export function MapFloatingBar({
   return (
     <div className={outer}>
       <div className="pointer-events-auto flex w-full max-w-[920px] flex-col gap-2">
-        <div className="tv-glass-1 flex min-h-[52px] flex-col gap-2 rounded-2xl px-2 py-1.5 md:min-h-14 md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-2">
-          <div className="flex min-h-11 items-center gap-2 md:contents">
+        <div className="tv-glass-1 flex min-h-[48px] flex-col gap-1.5 rounded-2xl px-2 py-1 md:min-h-14 md:gap-2 md:rounded-full md:px-3 md:py-2">
+          <div className="flex min-h-10 items-center gap-2 md:min-h-11 md:contents">
             <Link
               href="/"
-              className="flex h-11 shrink-0 items-center justify-center rounded-full px-2 md:px-1"
+              className="flex h-10 shrink-0 items-center justify-center rounded-full px-2 md:h-11 md:px-1"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-7 w-auto md:h-8" />
+              <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-6 w-auto md:h-8" />
             </Link>
             <SearchBar
               state={state}

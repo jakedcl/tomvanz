@@ -53,12 +53,12 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
   return (
     <div
       style={style}
-      className={`tv-replay-bar tv-glass-1 pointer-events-auto rounded-2xl px-4 py-3 text-white ${className}`}
+      className={`tv-replay-bar tv-glass-1 pointer-events-auto rounded-2xl px-3 py-2 text-white max-md:rounded-xl md:px-4 md:py-3 ${className}`}
       role="group"
       aria-label={`Replay this ${noun}`}
     >
-      <div className="mb-2 flex items-center gap-3">
-        <span className="shrink-0 text-[13px] font-medium tabular-nums text-white/75">{label}</span>
+      <div className="mb-1.5 flex items-center gap-2 md:mb-2 md:gap-3">
+        <span className="shrink-0 text-[12px] font-medium tabular-nums text-white/75 md:text-[13px]">{label}</span>
         <input
           type="range"
           min={0}
@@ -69,24 +69,28 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
           className="min-w-0 flex-1 accent-white"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
         <button
           type="button"
           onClick={() => (state.playing ? replay.pause() : onPlay())}
           aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
-          className="tv-press flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[15px] font-semibold text-[#111]"
+          className="tv-press flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-semibold text-[#111] md:h-11 md:gap-2 md:px-4 md:text-[15px]"
         >
           {state.playing ? <PauseIcon /> : <PlayIcon />}
           {state.playing ? 'Pause' : 'Play'}
         </button>
-        <div className="flex h-11 items-center rounded-full bg-white/10 p-0.5" role="group" aria-label="Replay speed">
+        <div
+          className="flex h-9 items-center rounded-full bg-white/10 p-0.5 md:h-11"
+          role="group"
+          aria-label="Replay speed"
+        >
           {replaySpeedsFor(state.kind, state.routeActivity).map((speed) => (
             <button
               key={speed}
               type="button"
               onClick={() => replay.setSpeed(speed)}
               aria-pressed={state.speed === speed}
-              className={`tv-press h-10 min-w-12 rounded-full px-2.5 text-[13px] font-semibold ${
+              className={`tv-press h-8 min-w-10 rounded-full px-2 text-[12px] font-semibold md:h-10 md:min-w-12 md:px-2.5 md:text-[13px] ${
                 state.speed === speed ? 'bg-white text-[#111]' : 'text-white/75'
               }`}
             >
@@ -98,7 +102,7 @@ export function ReplayBar({replay, onPlay, className = '', style}: Props) {
           <button
             type="button"
             onClick={() => replay.recenter()}
-            className="tv-press flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-[13px] font-semibold text-white/90"
+            className="tv-press flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12px] font-semibold text-white/90 md:h-11 md:gap-2 md:px-4 md:text-[13px]"
           >
             <RecenterIcon />
             Re-center

@@ -111,21 +111,23 @@ export function SheetPeekHeader({
           type="button"
           onClick={onBack}
           aria-label="Close details"
-          className="tv-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
+          className="tv-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10 md:h-11 md:w-11"
         >
           <BackIcon />
         </button>
         <div className="min-w-0 pt-0.5">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white/75">{kicker}</p>
-          <h2 className="truncate text-[22px] font-semibold leading-7 tracking-tight">{title}</h2>
-          {summary ? <p className="truncate text-[15px] text-white/75">{summary}</p> : null}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75 md:text-[12px]">{kicker}</p>
+          <h2 className="truncate text-[18px] font-semibold leading-6 tracking-tight md:text-[22px] md:leading-7">
+            {title}
+          </h2>
+          {summary ? <p className="truncate text-[13px] text-white/75 md:text-[15px]">{summary}</p> : null}
         </div>
       </div>
       {canReplay && !hideReplayControl ? (
         <button
           type="button"
           onClick={() => (state.playing ? replay.pause() : onPlay())}
-          className="tv-press shrink-0 rounded-full bg-white px-4 py-2.5 text-[15px] font-semibold text-[#111]"
+          className="tv-press shrink-0 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-[#111] md:px-4 md:py-2.5 md:text-[15px]"
         >
           {state.playing ? 'Pause' : 'Replay'}
         </button>

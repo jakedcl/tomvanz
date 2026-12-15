@@ -320,7 +320,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const replayUi = useReplayState(replay)
   const topChromeInset = chromeHeight
   const replayInSheet = !isDesktop && Boolean(card) && (snap === 'half' || snap === 'full')
-  const showReplayBar = !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet
+  const showReplayBar =
+    !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet && !searchOpen
   const noticeTop = `calc(${topChromeInset + 16}px + env(safe-area-inset-top))`
   const chromeStyle: Record<string, string> = {}
   if (!isDesktop && topChromeInset > 0) {
@@ -331,6 +332,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   }
 
   const listSheet = listOpen && !card ? listBody : null
+  const mobileSheetVisible = !isDesktop && ((card && !searchOpen) || Boolean(listSheet))
+  const sheetInset = mobileSheetVisible ? panelHeight : 0
 
   return (
     <div
@@ -361,10 +364,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             pileMembers={pileMembers}
             onMapError={() => setMapFailed(true)}
             // On a phone the sheet covers the bottom of the map; keep what's selected clear of it.
-            panelHeight={!isDesktop && (card || listOpen) ? panelHeight : 0}
+            panelHeight={!isDesktop ? sheetInset : 0}
             desktopInsetLeft={desktopInsetLeft}
             topChromeInset={topChromeInset}
-            suppressPinPopup={!isDesktop && card?.kind === 'pin' && panelHeight > 0}
+            suppressPinPopup={!isDesktop && card?.kind === 'pin' && sheetInset > 0}
             replay={replay}
             onRequestThreeD={changeThreeD}
             onUserPan={lowerSheet}
@@ -432,19 +435,19 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
               )
             }
             onClose={() => select(null)}
-            bottomOffset={isDesktop ? 0 : panelHeight}
+            bottomOffset={isDesktop ? 0 : sheetInset}
           />
         ) : null}
         {showReplayBar ? (
           <ReplayBar
             replay={replay}
             onPlay={startReplay}
-            className={`absolute z-30 ${
+            className={`absolute z-40 max-md:inset-x-3 md:z-30 ${
               !isDesktop
-                ? 'inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))]'
+                ? 'bottom-[calc(10px+env(safe-area-inset-bottom))] md:inset-x-4 md:bottom-[calc(12px+env(safe-area-inset-bottom))]'
                 : 'right-6 top-28 max-w-[min(480px,calc(100vw-32px))]'
             }`}
-            style={!isDesktop && panelHeight > 0 ? {bottom: panelHeight + 16} : undefined}
+            style={!isDesktop && sheetInset > 0 ? {bottom: sheetInset + 12} : undefined}
           />
         ) : null}
       </div>
@@ -491,14 +494,14 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         </MapDetailPanel>
       ) : null}
 
-      {!isDesktop && (card || listSheet) ? (
+      {!isDesktop && ((card && !searchOpen) || listSheet) ? (
         <MapSheet
           snap={snap}
           onSnapChange={setSnap}
           onHeightChange={onPanelHeight}
           topChromeBottom={chromeBottom}
           peekHeader={
-            card ? (
+            card && !searchOpen ? (
               <SheetPeekHeader
                 data={data}
                 selected={card}
@@ -510,7 +513,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             ) : null
           }
         >
-          {card ? details : listSheet}
+          {card ? (searchOpen ? null : details) : listSheet}
         </MapSheet>
       ) : null}
     </div>

@@ -125,7 +125,7 @@ export function MapMoreMenu({onOpenChange}: Props) {
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-label="More"
-        className="tv-press flex h-11 w-11 items-center justify-center rounded-full text-[20px] font-semibold leading-none text-white md:min-w-11"
+        className="tv-press flex h-10 w-10 items-center justify-center rounded-full text-[18px] font-semibold leading-none text-white md:h-11 md:w-11 md:text-[20px] md:min-w-11"
       >
         ⋯
       </button>

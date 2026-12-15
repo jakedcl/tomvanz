@@ -19,13 +19,13 @@ const ROUTES = [
 
 function Swatch({color, label}: {color: string; label: string}) {
   return (
-    <div className="flex min-h-11 items-center gap-2">
+    <div className="flex min-h-9 items-center gap-2 md:min-h-11">
       <span
-        className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/90"
+        className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white/90 md:h-3.5 md:w-3.5"
         style={{backgroundColor: color}}
         aria-hidden
       />
-      <span className="text-[13px] font-medium text-white/90">{label}</span>
+      <span className="text-[12px] font-medium text-white/90 md:text-[13px]">{label}</span>
     </div>
   )
 }
@@ -34,8 +34,10 @@ function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
   return (
     <aside
       aria-label="Map key"
-      className={`tv-glass-1 tv-panel-in max-w-[min(280px,calc(100vw-32px))] rounded-2xl p-4 ${
-        mobile ? 'absolute left-0 top-[calc(100%+8px)] z-50' : ''
+      className={`tv-glass-1 tv-panel-in rounded-2xl p-4 ${
+        mobile
+          ? 'tv-key-panel-mobile absolute left-0 top-[calc(100%+6px)] z-20 overflow-y-auto overscroll-contain rounded-xl p-3'
+          : 'max-w-[min(280px,calc(100vw-32px))]'
       }`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -67,22 +69,19 @@ function KeyPanel({mobile, onClose}: {mobile?: boolean; onClose?: () => void}) {
 
 function MapKeyMobile() {
   const [open, setOpen] = useState(false)
-  if (!open) {
-    return (
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="tv-glass-1 flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-[13px] font-semibold text-white"
-        >
-          Key
-        </button>
-      </div>
-    )
-  }
   return (
-    <div className="relative">
-      <KeyPanel mobile onClose={() => setOpen(false)} />
+    <div className="relative shrink-0 self-start">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className={`tv-glass-1 flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-[12px] font-semibold text-white ${
+          open ? 'invisible' : ''
+        }`}
+      >
+        Key
+      </button>
+      {open ? <KeyPanel mobile onClose={() => setOpen(false)} /> : null}
     </div>
   )
 }

@@ -13,7 +13,7 @@ import {
   toggleSnap,
 } from './sheet-snap'
 
-const heights = snapHeights(800, 0) // peek 168, half 400, full 784
+const heights = snapHeights(800, 0) // peek 148, half 400, full 784
 
 describe('snapHeights', () => {
   it('has a peek, a half and an almost-full height, in order', () => {

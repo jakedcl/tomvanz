@@ -62,7 +62,7 @@ export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: (
         onFocus={onFocus}
         placeholder={placeholder}
         aria-label="Search"
-        className="h-11 min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-white outline-none placeholder:text-white/50 focus:ring-0"
+        className="h-10 min-w-0 flex-1 bg-transparent text-[14px] leading-5 text-white outline-none placeholder:text-white/50 focus:ring-0 md:h-11 md:text-[15px] md:leading-[22px]"
       />
     </div>
   )
@@ -549,11 +549,11 @@ function Chip({
         : 'bg-white/10 text-white/90'
   const height = large
     ? glass
-      ? 'min-h-11 px-3.5 text-[13px] md:min-h-12 md:px-4 md:text-[15px]'
-      : 'min-h-11 md:min-h-12 px-4 text-[15px]'
+      ? 'min-h-10 px-3 text-[12px] md:min-h-12 md:px-4 md:text-[15px]'
+      : 'min-h-10 px-3.5 text-[13px] md:min-h-12 md:px-4 md:text-[15px]'
     : sub
-      ? 'min-h-11 px-3 text-[13px]'
-      : 'min-h-11 px-4 text-[15px]'
+      ? 'min-h-10 px-2.5 text-[12px] md:min-h-11 md:px-3 md:text-[13px]'
+      : 'min-h-10 px-3 text-[13px] md:min-h-11 md:px-4 md:text-[15px]'
   return (
     <button
       type="button"

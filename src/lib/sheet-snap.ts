@@ -12,7 +12,7 @@ export type SnapHeights = Record<SnapName, number>
 export const SNAP_ORDER: SnapName[] = ['peek', 'half', 'full']
 
 /** Peek detail header (kicker, title, summary, Replay), without the home-bar space under them. */
-export const PEEK_CONTENT_PX = 168
+export const PEEK_CONTENT_PX = 148
 /** How much map is left showing above the sheet when it is fully up. */
 export const FULL_TOP_GAP_PX = 16
 /** Faster than this and a swipe jumps a whole level instead of settling where it landed. */

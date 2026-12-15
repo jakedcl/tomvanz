@@ -271,7 +271,7 @@ export function MapSheet({
       ref={sheetRef}
       aria-label="Map results"
       style={keyboard.open ? {height: keyboard.height, bottom: keyboard.bottom, paddingBottom: 0} : {height: restingHeight}}
-      className="tv-glass-2 tv-sheet absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_rgba(0,0,0,0.45)] transition-[height] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+      className="tv-glass-2 tv-sheet absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[1.25rem] pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_rgba(0,0,0,0.45)] transition-[height] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:rounded-t-3xl"
     >
       {/* Measures the home-bar space (zero where there is none). */}
       <div ref={probeRef} aria-hidden className="pointer-events-none absolute h-0 w-0 pb-[env(safe-area-inset-bottom)]" />
@@ -282,7 +282,7 @@ export function MapSheet({
         onPointerUp={(event) => finishDrag(event, false)}
         onPointerCancel={(event) => finishDrag(event, true)}
       >
-        <div className="flex min-h-11 items-center justify-center">
+        <div className="flex min-h-9 items-center justify-center md:min-h-11">
           <button
             type="button"
             data-sheet-handle
@@ -292,12 +292,12 @@ export function MapSheet({
               if (event.detail === 0) onSnapChange(toggleSnap(snap))
             }}
             onKeyDown={onHandleKeyDown}
-            className="flex h-11 w-28 items-center justify-center rounded-full"
+            className="flex h-9 w-24 items-center justify-center rounded-full md:h-11 md:w-28"
           >
-            <span aria-hidden className="h-1 w-10 rounded-full bg-white/35" />
+            <span aria-hidden className="h-1 w-9 rounded-full bg-white/35 md:w-10" />
           </button>
         </div>
-        {peekHeader ? <div className="px-4 pb-3">{peekHeader}</div> : null}
+        {peekHeader ? <div className="px-3 pb-2 md:px-4 md:pb-3">{peekHeader}</div> : null}
       </div>
       <div ref={bodyRef} inert={snap === 'peek' && !keyboard.open} className="flex min-h-0 flex-1 flex-col">
         {children}
