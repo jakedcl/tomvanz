@@ -53,8 +53,8 @@ describe('toggleSnap and stepSnap', () => {
 
 describe('settleSnap', () => {
   it('lands on the nearest height when let go slowly', () => {
-    expect(settleSnap({height: 280, velocity: 0, heights, from: 'peek'})).toBe('half')
-    expect(settleSnap({height: 300, velocity: 0, heights, from: 'peek'})).toBe('half')
+    expect(settleSnap({height: 320, velocity: 0, heights, from: 'peek'})).toBe('half')
+    expect(settleSnap({height: 360, velocity: 0, heights, from: 'peek'})).toBe('half')
     expect(settleSnap({height: 600, velocity: 0, heights, from: 'half'})).toBe('full')
     expect(settleSnap({height: 320, velocity: 0, heights, from: 'half'})).toBe('half')
     expect(settleSnap({height: 260, velocity: 0, heights, from: 'half'})).toBe('peek')

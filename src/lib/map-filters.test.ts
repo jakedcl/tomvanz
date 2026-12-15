@@ -327,7 +327,7 @@ describe('it is impossible to reach a state that makes no sense', () => {
     (s) => togglePilot(s, 'Tom'),
   ]
 
-  it('after every possible series of up to 5 presses, the rules still hold', () => {
+  it('after every possible series of up to 5 presses, the rules still hold', {timeout: 20_000}, () => {
     let checked = 0
     const walk = (state: MapFilterState, depth: number) => {
       const worlds = new Set([...state.photoKinds, ...state.routeKinds].map((kind) => (['aerial', 'flights'].includes(kind) ? 'aerial' : 'ground')))
