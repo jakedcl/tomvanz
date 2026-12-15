@@ -46,6 +46,17 @@ describe('droneColorForPilot', () => {
     expect(pinDroneColor(jakePin, [], registry)).toBe(PILOT_DRONE_COLORS.jake)
   })
 
+  it('draws photos with no resolved pilot in neutral gray', () => {
+    const orphan: PinDoc = {
+      _id: 'o',
+      title: '',
+      isDrone: true,
+      cameraModel: 'FC9999',
+      location: {lat: 0, lng: 0},
+    }
+    expect(pinDroneColor(orphan, [], DEFAULT_DRONE_REGISTRY)).toBe(UNASSIGNED_DRONE_COLOR)
+  })
+
   it('draws unassigned flights in neutral gray', () => {
     const unassigned: FlightDoc = {
       _id: 'u',

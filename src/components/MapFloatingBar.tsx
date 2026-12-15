@@ -70,7 +70,7 @@ export function MapFloatingBar({
         <div className="hidden md:block">
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
         </div>
-        <div className="md:hidden">
+        <div className="relative z-0 md:hidden">
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
         </div>
       </div>

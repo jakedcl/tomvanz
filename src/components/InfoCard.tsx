@@ -36,6 +36,8 @@ import {
 
 type Props = {
   data: MapData
+  /** Flights used to resolve linked pilots (full list, not pill-filtered). */
+  flightsForPilot?: MapData['flights']
   selected: SelectedItem
   onClose: () => void
   onFlightScrub?: (sample: FlightSeriesSample | null) => void
@@ -75,7 +77,7 @@ function activityLabel(activity: string) {
   return 'Track'
 }
 
-function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
+function cardModel(data: MapData, selected: SelectedItem, flightsForPilot: MapData['flights']): CardModel | null {
   const registry = droneRegistry(data.drones)
   if (selected.kind === 'flight') {
     const flight = data.flights.find((item) => item._id === selected.id)
@@ -128,7 +130,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
   const pin = data.pins.find((item) => item._id === selected.id)
   if (!pin) return null
   const when = formatMapDate(pin.at) ?? undefined
-  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, data.flights, registry) : undefined
+  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, flightsForPilot, registry) : undefined
   return {
     title: pin.title,
     eyebrow: pin.isDrone ? 'Aerial' : 'Photo',
@@ -136,7 +138,7 @@ function cardModel(data: MapData, selected: SelectedItem): CardModel | null {
     body: pin.note ?? null,
     image: pin.photo?.asset ? pin.photo : null,
     imageAlt: sanityImageAlt(pin.photo, pin.title),
-    accent: pin.isDrone ? pinDroneColor(pin, data.flights, registry) : '#111',
+    accent: pin.isDrone ? pinDroneColor(pin, flightsForPilot, registry) : '#111',
     isPhoto: true,
     dashed: false,
   }
@@ -218,7 +220,7 @@ function LinkedItemChip({data, selected, onOpenItem, className = ''}: {data: Map
 }
 
 /** Map-anchored popup for a selected photo pin (not the bottom strip). */
-export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) {
+export function PhotoMapPopupCard({data, flightsForPilot, selected, onClose, onOpenItem}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -234,7 +236,8 @@ export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) 
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose, expanded])
 
-  const card = cardModel(data, selected)
+  const flights = flightsForPilot ?? data.flights
+  const card = cardModel(data, selected, flights)
   if (!card || selected.kind !== 'pin') return null
 
   const cover = card.image ? infoCardCoverImage(card.image) : null
@@ -349,7 +352,20 @@ export function PhotoMapPopupCard({data, selected, onClose, onOpenItem}: Props) 
   )
 }
 
-export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, onOpenPhoto, onOpenItem, replay, onPlay, variant = 'card', hideHeader = false}: Props) {
+export function InfoCard({
+  data,
+  flightsForPilot,
+  selected,
+  onClose,
+  onFlightScrub,
+  onRouteScrub,
+  onOpenPhoto,
+  onOpenItem,
+  replay,
+  onPlay,
+  variant = 'card',
+  hideHeader = false,
+}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkedPhotos, setLinkedPhotos] = useState<LinkedPhoto[]>([])
@@ -359,7 +375,8 @@ export function InfoCard({data, selected, onClose, onFlightScrub, onRouteScrub, 
   const track = selected.kind === 'track' ? data.tracks.find((item) => item._id === selected.id) : undefined
   const flight = selected.kind === 'flight' ? data.flights.find((item) => item._id === selected.id) : undefined
   const routeCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
-  const card = cardModel(data, selected)
+  const flights = flightsForPilot ?? data.flights
+  const card = cardModel(data, selected, flights)
 
   // Give the replay this flight's or route's path once it's known, and take it back when the card goes away.
   const trackActivity = track?.activity

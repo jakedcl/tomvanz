@@ -255,6 +255,44 @@ button {
   font-size: 10px;
 }
 
+/* Map credits: dark glass (i) button; hide MapLibre’s default white compact disc. */
+[data-map-ui] .maplibregl-ctrl-attrib.maplibregl-compact::after {
+  display: none !important;
+  content: none !important;
+}
+
+[data-map-ui] .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+}
+
+[data-map-ui] .maplibregl-ctrl-attrib-button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  background-color: rgba(20, 20, 22, 0.78) !important;
+  background-image: none !important;
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  font-style: italic;
+  line-height: 1 !important;
+  height: 44px !important;
+  width: 44px !important;
+  opacity: 1 !important;
+}
+
+[data-map-ui] .maplibregl-ctrl-attrib-button::before {
+  content: 'i';
+}
+
 .john-finale-pin {
   display: flex;
   align-items: center;
@@ -389,17 +427,6 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
     right: 16px !important;
     top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 200px) + 4px) !important;
     bottom: auto !important;
-  }
-
-  [data-map-ui] .maplibregl-ctrl-attrib-button {
-    background: rgba(20, 20, 22, 0.78) !important;
-    backdrop-filter: blur(20px) saturate(1.5);
-    border: 1px solid rgba(255, 255, 255, 0.14) !important;
-    border-radius: 9999px !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-    color: #fff !important;
-    height: 44px !important;
-    width: 44px !important;
   }
 
   .maplibregl-ctrl-bottom-right {

@@ -3,11 +3,12 @@
 import {useRef, type WheelEvent} from 'react'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMapDate} from '@/lib/format-map-date'
-import {droneColorForPilot} from '@/lib/flight-color'
+import {droneColorForPilot, UNASSIGNED_DRONE_COLOR} from '@/lib/flight-color'
 import {
   droneRegistry,
   pilotAircraftLabel,
   photoAircraftLabel,
+  pinDroneColor,
   resolveFlightPilot,
   resolvePhotoPilot,
 } from '@/lib/pilot'
@@ -73,9 +74,14 @@ function pilotLine(data: MapData, item: StripItem): string | null {
 
 function pilotDotColor(data: MapData, item: StripItem): string {
   const registry = droneRegistry(data.drones)
-  let pilot: string | undefined
-  if (item.kind === 'flight') pilot = resolveFlightPilot(item.flight, registry)
-  else if (item.kind === 'pin') pilot = resolvePhotoPilot(item.pin, data.flights, registry)
+  if (item.kind === 'flight') {
+    const pilot = resolveFlightPilot(item.flight, registry)
+    return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
+  }
+  if (item.kind === 'pin' && item.pin.isDrone) {
+    return pinDroneColor(item.pin, data.flights, registry)
+  }
+  const pilot = item.kind === 'pin' ? resolvePhotoPilot(item.pin, data.flights, registry) : undefined
   return pilot ? droneColorForPilot(pilot) : 'rgba(255,255,255,0.45)'
 }
 
@@ -108,7 +114,7 @@ export function LatestStrip({items, totalCount, seeAllLabel, onOpen, onSeeAll, h
       <div
         ref={scrollerRef}
         onWheel={onWheel}
-        className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
+        className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
         style={{
           maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
         }}

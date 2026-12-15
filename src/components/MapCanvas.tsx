@@ -52,6 +52,8 @@ const STYLE: StyleSpecification = {
 
 type Props = {
   data: MapData
+  /** Full flight list for pilot labels on map popups (not pill-filtered). */
+  flightsForPilot?: MapData['flights']
   threeD: boolean
   /** The person tilted the map by hand while 3D was off, so 3D should switch on. */
   onThreeDGesture: () => void
@@ -270,6 +272,7 @@ function flightScrubMarkerEl(heading: number, color: string): HTMLDivElement {
 
 export function MapCanvas({
   data,
+  flightsForPilot,
   threeD,
   onThreeDGesture,
   selected,
@@ -308,6 +311,7 @@ export function MapCanvas({
   const selectedRef = useRef(selected)
   const onMapErrorRef = useRef(onMapError)
   const dataRef = useRef(data)
+  const flightsForPilotRef = useRef(flightsForPilot ?? data.flights)
   const threeDRef = useRef(threeD)
   const panelHeightRef = useRef(panelHeight)
   const desktopInsetRef = useRef(desktopInsetLeft)
@@ -326,11 +330,12 @@ export function MapCanvas({
     onThreeDGestureRef.current = onThreeDGesture
     onMapErrorRef.current = onMapError
     dataRef.current = data
+    flightsForPilotRef.current = flightsForPilot ?? data.flights
     threeDRef.current = threeD
     replayRef.current = replay
     onRequestThreeDRef.current = onRequestThreeD
     onUserPanRef.current = onUserPan
-  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, threeD, replay, onRequestThreeD, onUserPan])
+  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, flightsForPilot, threeD, replay, onRequestThreeD, onUserPan])
 
   const pinCtx = (): PinRenderCtx => ({
     data: dataRef.current,
@@ -592,6 +597,7 @@ export function MapCanvas({
     root.render(
       <PhotoMapPopupCard
         data={data}
+        flightsForPilot={flightsForPilotRef.current}
         selected={selected}
         onClose={() => onSelectRef.current(null)}
         onOpenItem={(item) => onSelectRef.current(item)}

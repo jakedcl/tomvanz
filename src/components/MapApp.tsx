@@ -85,7 +85,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const data = useMemo(() => visibleOnMap(allData, deferredPills), [allData, deferredPills])
   const options = useMemo(() => filterOptions(allData), [allData])
   const results = useMemo(
-    () => resultList(applyMapFilters(allData, mapFilters), (track) => trackMiles(track)),
+    () => resultList(applyMapFilters(allData, mapFilters), (track) => trackMiles(track), allData.flights),
     [allData, mapFilters],
   )
   const selectedStillVisible = useMemo(() => {
@@ -248,6 +248,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const details = card ? (
     <DetailsPanel
       data={data}
+      flightsForPilot={allData.flights}
       selected={card}
       sheetBody={!isDesktop}
       onBack={navigateBack}
@@ -276,9 +277,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           flights: data.flights.filter((item) => member.kind === 'flight' && item._id === member.id),
         },
         (track) => trackMiles(track),
+        allData.flights,
       ),
     )
-  }, [pileMembers, data])
+  }, [pileMembers, data, allData.flights])
   const currentPileMember = pileMembers?.[pileIndex]
   const listBody =
     pileResults && pileResults.length > 1 ? (
@@ -347,6 +349,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         ) : (
           <MapCanvas
             data={data}
+            flightsForPilot={allData.flights}
             threeD={threeD}
             onThreeDGesture={startThreeDFromGesture}
             selected={card}

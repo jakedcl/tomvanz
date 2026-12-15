@@ -116,5 +116,6 @@ export function pinDroneColor(
   flights: FlightDoc[],
   registry: DroneRegistryEntry[],
 ): string {
-  return droneColorForPilot(resolvePhotoPilot(pin, flights, registry))
+  const pilot = resolvePhotoPilot(pin, flights, registry)
+  return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
 }

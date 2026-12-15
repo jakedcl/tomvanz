@@ -18,7 +18,7 @@ export function MapMoreMenu() {
   }, [menuOpen])
 
   return (
-    <div ref={menuRef} className="relative shrink-0">
+    <div ref={menuRef} className={`relative shrink-0 ${menuOpen ? 'z-[100]' : ''}`}>
       <button
         type="button"
         onClick={() => setMenuOpen((v) => !v)}
