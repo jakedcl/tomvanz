@@ -37,6 +37,11 @@ type FilterProps = {
   onChange: (next: MapFilterState) => void
 }
 
+function routeLegendColor(kind: PhotoKind | RouteKind): string | undefined {
+  if (kind === 'bike' || kind === 'hike' || kind === 'run' || kind === 'other') return trackColor(kind)
+  return undefined
+}
+
 /** The search box. (It never filters the map; it only finds things in the results list.) */
 function SearchIcon() {
   return (
@@ -124,6 +129,7 @@ export function FilterChipRow({
         active={chosen}
         disabled={blockedBy !== null}
         title={blockedBy ? `Not available with ${blockedBy}` : undefined}
+        accentColor={routeLegendColor(kind)}
         onClick={() => onChange(toggleMapSubChip(state, kind, filterGroups))}
       >
         {label}
@@ -446,6 +452,7 @@ function PillRow({
         active={chosen}
         disabled={blockedBy !== null}
         title={blockedBy ? `Not available with ${blockedBy}` : undefined}
+        accentColor={routeLegendColor(kind)}
         onClick={() => onChange(toggleKind(state, kind))}
       >
         {label}
@@ -547,13 +554,26 @@ function Chip({
       : glass
         ? 'tv-glass-1 text-white/90'
         : 'bg-white/10 text-white/90'
-  const height = large
+  const size = large
     ? glass
-      ? 'min-h-11 px-3 text-[12px] md:min-h-12 md:px-4 md:text-[15px]'
-      : 'min-h-11 px-3.5 text-[13px] md:min-h-12 md:px-4 md:text-[15px]'
+      ? 'min-h-11 min-w-11 px-3 py-1 text-[12px] md:min-h-11 md:min-w-0 md:px-4 md:py-1.5 md:text-[15px]'
+      : 'min-h-11 min-w-11 px-3.5 py-1 text-[13px] md:min-h-11 md:min-w-0 md:px-4 md:py-1.5 md:text-[15px]'
     : sub
-      ? 'min-h-11 px-2.5 text-[12px] md:px-3 md:text-[13px]'
-      : 'min-h-11 px-3 text-[13px] md:px-4 md:text-[15px]'
+      ? 'min-h-11 px-2.5 py-0.5 text-[12px] md:px-3 md:py-1 md:text-[13px]'
+      : 'min-h-11 px-3 py-1 text-[13px] md:px-4 md:py-1.5 md:text-[15px]'
+  const label =
+    accentColor != null ? (
+      <span className="flex items-center gap-1.5">
+        <span
+          className="h-2 w-2 shrink-0 rounded-full ring-2 ring-white/90"
+          style={{backgroundColor: accentColor}}
+          aria-hidden
+        />
+        {children}
+      </span>
+    ) : (
+      children
+    )
   return (
     <button
       type="button"
@@ -568,11 +588,11 @@ function Chip({
             ? {boxShadow: `inset 0 0 0 1.5px ${accentColor}`}
             : undefined
       }
-      className={`tv-chip tv-press shrink-0 whitespace-nowrap rounded-full font-semibold ${height} ${look} ${
+      className={`tv-chip tv-press flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-semibold ${size} ${look} ${
         disabled ? 'cursor-not-allowed opacity-35' : ''
       }`}
     >
-      {children}
+      {label}
     </button>
   )
 }

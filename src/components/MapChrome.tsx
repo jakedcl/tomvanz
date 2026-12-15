@@ -2,7 +2,6 @@
 
 import {useEffect, useRef} from 'react'
 import {MapFloatingBar} from './MapFloatingBar'
-import {MapKey} from './MapKey'
 import {MapControlStack} from './MapControlStack'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
 
@@ -20,7 +19,7 @@ type Props = {
   threeD: boolean
   onChangeThreeD: (next: boolean) => void
   hideZoom?: boolean
-  /** Hide Key and 3D stack while search results are open. */
+  /** Hide the 3D stack while search results are open. */
   chromeReduced?: boolean
   onHeightChange: (px: number) => void
   /** Distance from the map container top to the bottom of this chrome (phone full sheet). */
@@ -32,7 +31,7 @@ type Props = {
   onControlStackBottom?: (px: number) => void
 }
 
-/** Search, chips, results, then Key and map controls — stacked without overlap. */
+/** Search, chips, results, then map controls — stacked without overlap. */
 export function MapChrome({
   siteName,
   state,
@@ -112,22 +111,11 @@ export function MapChrome({
         embedded
       />
       <div
-        className={`pointer-events-none flex items-start justify-between gap-3 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
+        className={`pointer-events-none flex justify-end transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
           chromeReduced ? 'invisible opacity-0 [&_*]:pointer-events-none' : ''
         }`}
         aria-hidden={chromeReduced}
       >
-        {centered ? null : (
-          <>
-            <div className="tv-key-compact pointer-events-auto md:hidden">
-              <MapKey mobile />
-            </div>
-            <div className="tv-key-desktop pointer-events-auto hidden md:block">
-              <MapKey />
-            </div>
-          </>
-        )}
-        <div className="flex-1" />
         <div ref={stackRef} className="pointer-events-auto">
           <MapControlStack
             threeD={threeD}

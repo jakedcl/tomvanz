@@ -127,7 +127,7 @@ export function SheetPeekHeader({
         <button
           type="button"
           onClick={() => (state.playing ? replay.pause() : onPlay())}
-          className="tv-press shrink-0 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-[#111] md:px-4 md:py-2.5 md:text-[15px]"
+          className="tv-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white px-3 text-[13px] font-semibold text-[#111] md:px-4 md:py-2.5 md:text-[15px]"
         >
           {state.playing ? 'Pause' : 'Replay'}
         </button>
