@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import {SearchBar, FilterChipRow, ResultsList} from './MapSearch'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
@@ -44,7 +43,8 @@ export function MapFloatingBar({
       <div className="pointer-events-auto flex w-full max-w-[720px] flex-col gap-2">
         <div className="tv-glass-1 flex min-h-[52px] items-center gap-2 rounded-2xl px-2 py-1.5 md:min-h-14 md:rounded-full md:px-3">
           <Link href="/" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
-            <Image src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-7 w-auto md:h-8" priority />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-7 w-auto md:h-8" />
           </Link>
           <SearchBar
             state={state}

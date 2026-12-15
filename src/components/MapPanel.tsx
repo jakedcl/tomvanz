@@ -50,11 +50,14 @@ export function SheetPeekHeader({
   selected,
   replay,
   onPlay,
+  hideReplayControl,
 }: {
   data: MapData
   selected: SelectedItem
   replay: ReplayController
   onPlay: () => void
+  /** Peek uses the floating ReplayBar for play/pause instead. */
+  hideReplayControl?: boolean
 }) {
   const state = useReplayState(replay)
   const flight = selected.kind === 'flight' ? data.flights.find((f) => f._id === selected.id) : undefined
@@ -78,7 +81,7 @@ export function SheetPeekHeader({
         <h2 className="truncate text-[22px] font-semibold leading-7 tracking-tight">{title}</h2>
         {summary ? <p className="truncate text-[15px] text-white/75">{summary}</p> : null}
       </div>
-      {canReplay ? (
+      {canReplay && !hideReplayControl ? (
         <button
           type="button"
           onClick={() => (state.playing ? replay.pause() : onPlay())}
