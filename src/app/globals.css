@@ -186,7 +186,7 @@ html.tv-map-page body {
 }
 
 [data-map-ui] .maplibregl-ctrl-bottom-right {
-  right: 16px !important;
+  right: 24px !important;
   bottom: auto !important;
   margin: 0 !important;
 }
@@ -432,17 +432,26 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
 }
 
 @media (min-width: 768px) {
-  [data-map-ui] .maplibregl-ctrl-bottom-left {
-    left: auto !important;
-    right: 24px !important;
-    top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 200px) + 4px) !important;
-    bottom: auto !important;
+  [data-map-ui] .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib) {
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
   }
 
-  [data-map-ui] .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib-button {
+  [data-map-ui] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
     position: relative !important;
+    width: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+  }
+
+  [data-map-ui] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button,
+  [data-map-ui] .maplibregl-ctrl-bottom-right summary.maplibregl-ctrl-attrib-button {
+    position: absolute !important;
+    top: 0 !important;
     right: 0 !important;
     left: auto !important;
+    margin: 0 !important;
   }
 
   .maplibregl-ctrl-bottom-right {

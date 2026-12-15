@@ -11,7 +11,6 @@ import {
   type Ref,
 } from 'react'
 import {createPortal} from 'react-dom'
-import {useMediaQuery} from '@/lib/use-media-query'
 import {useMounted} from '@/lib/use-mounted'
 
 type Props = {
@@ -72,11 +71,10 @@ export function MapMoreMenu({onOpenChange}: Props) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const portalRef = useRef<HTMLDivElement | null>(null)
   const mounted = useMounted()
-  const isMobile = useMediaQuery('(max-width: 767px)', true)
   const [portalPos, setPortalPos] = useState<{top: number; right: number} | null>(null)
 
   useLayoutEffect(() => {
-    if (!menuOpen || !isMobile || !buttonRef.current) {
+    if (!menuOpen || !buttonRef.current) {
       setPortalPos(null)
       return
     }
@@ -91,7 +89,7 @@ export function MapMoreMenu({onOpenChange}: Props) {
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
-  }, [menuOpen, isMobile])
+  }, [menuOpen])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -103,6 +101,17 @@ export function MapMoreMenu({onOpenChange}: Props) {
     }
     window.addEventListener('click', close)
     return () => window.removeEventListener('click', close)
+  }, [menuOpen, setMenuOpen])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [menuOpen, setMenuOpen])
 
   const closeMenu = () => setMenuOpen(false)
@@ -120,10 +129,7 @@ export function MapMoreMenu({onOpenChange}: Props) {
       >
         ⋯
       </button>
-      {menuOpen && !isMobile ? (
-        <MenuPanel onClose={closeMenu} className="absolute right-0 top-[calc(100%+8px)] z-50" />
-      ) : null}
-      {menuOpen && isMobile && mounted && portalPos
+      {menuOpen && mounted && portalPos
         ? createPortal(
             <MenuPanel
               panelRef={portalRef}
