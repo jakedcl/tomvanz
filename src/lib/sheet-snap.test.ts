@@ -9,6 +9,7 @@ import {
   PEEK_CONTENT_PX,
   settleSnap,
   snapHeights,
+  snapHeightsFitContent,
   stepSnap,
   toggleSnap,
 } from './sheet-snap'
@@ -144,6 +145,19 @@ describe('estimateVelocity', () => {
     expect(estimateVelocity([])).toBe(0)
     expect(estimateVelocity([{y: 1, t: 1}])).toBe(0)
     expect(estimateVelocity([{y: 1, t: 5}, {y: 9, t: 5}])).toBe(0)
+  })
+})
+
+describe('snapHeightsFitContent', () => {
+  it('grows and shrinks half to measured content within full', () => {
+    const base = snapHeights(844, 0, 112)
+    const short = snapHeightsFitContent(base, 280)
+    expect(short.half).toBeGreaterThan(base.peek)
+    expect(short.half).toBeLessThan(base.half)
+
+    const tall = snapHeightsFitContent(base, base.full - 40)
+    expect(tall.half).toBe(base.full - 40)
+    expect(tall.half).toBeGreaterThan(base.half)
   })
 })
 

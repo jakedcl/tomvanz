@@ -14,7 +14,13 @@ import type {ReplayController} from '@/lib/flyover/replay-controller'
 import {flightReplayTrack, routeReplayTrack} from '@/lib/flyover/replay-track'
 import {trackMiles} from '@/lib/track-mileage'
 import type {SanityImageSource} from '@sanity/image-url'
-import {infoCardCoverImage, infoCardLightboxImage, sanityImageAlt, urlFor} from '@/lib/sanity/image'
+import {
+  infoCardCoverImage,
+  infoCardLightboxImage,
+  infoCardPanelExpandedImage,
+  sanityImageAlt,
+  urlFor,
+} from '@/lib/sanity/image'
 import {lineCoordinates, type MapData, type SelectedItem} from '@/lib/sanity/types'
 import type {SnapName} from '@/lib/sheet-snap'
 import {formatMapDate} from '@/lib/format-map-date'
@@ -424,7 +430,7 @@ export function InfoCard({
     }
   }, [selected.id, selected.kind])
 
-  const sheetAllowsPhotoExpand = sheetSnap === undefined || sheetSnap === 'full'
+  const sheetAllowsPhotoExpand = sheetSnap === undefined || sheetSnap !== 'peek'
   const showPhotoExpanded = photoExpanded && sheetAllowsPhotoExpand
 
   const setPanelPhotoExpanded = useCallback(
@@ -460,7 +466,7 @@ export function InfoCard({
   if (!card) return null
 
   const cover = card.image ? infoCardCoverImage(card.image) : null
-  const fullPhoto = card.image ? infoCardLightboxImage(card.image) : null
+  const fullPhoto = card.image ? infoCardPanelExpandedImage(card.image) : null
 
   const share = async () => {
     const url = new URL('/map', window.location.origin)
@@ -511,7 +517,7 @@ export function InfoCard({
         className="relative w-full shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none"
       >
         <div
-          className={`relative w-full ${showPhotoExpanded ? 'flex min-h-[200px] items-center justify-center px-2 py-3 md:px-3' : 'overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
+          className={`relative w-full ${showPhotoExpanded ? 'flex min-h-[120px] items-center justify-center max-md:px-0 max-md:py-0 md:px-2 md:py-2' : 'overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
         >
           <div
             className={
@@ -539,7 +545,7 @@ export function InfoCard({
                 alt={card.imageAlt}
                 className={
                   showPhotoExpanded
-                    ? 'mx-auto max-h-[min(70dvh,880px)] w-full object-contain md:max-h-[min(62dvh,760px)]'
+                    ? 'mx-auto w-full object-contain max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-200px),900px)]'
                     : 'h-full w-full object-cover'
                 }
               />

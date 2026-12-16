@@ -17,6 +17,7 @@ import {
   listGestureOwner,
   settleSnap,
   snapHeights,
+  snapHeightsFitContent,
   stepSnap,
   TAP_SLOP_PX,
   toggleSnap,
@@ -59,9 +60,7 @@ export function MapSheet({
   const baseHeights = snapHeights(size.container || 700, size.safe, topChromeBottom)
   const heights = useMemo(() => {
     if (!fitToContent || contentPx <= 0) return baseHeights
-    const fitHalf = Math.min(baseHeights.full - 24, Math.max(baseHeights.peek + 8, contentPx))
-    if (fitHalf >= baseHeights.half) return baseHeights
-    return {...baseHeights, half: fitHalf}
+    return snapHeightsFitContent(baseHeights, contentPx)
   }, [baseHeights, contentPx, fitToContent])
   // With the on-screen keyboard up, the sheet rises onto it and fills the room above, so the search bar is at the
   // top of what's visible and more results show.

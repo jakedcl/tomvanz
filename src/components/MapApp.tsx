@@ -6,7 +6,7 @@ import {DetailsPanel, SheetPeekHeader} from './MapPanel'
 import {MapSheet} from './MapSheet'
 import {MapStrip} from './MapStrip'
 import {MapChrome} from './MapChrome'
-import {MapDetailPanel} from './MapDetailPanel'
+import {desktopMapInsetLeft, MapDetailPanel} from './MapDetailPanel'
 import {ReplayBar} from './ReplayBar'
 import {focusBottomInset} from '@/lib/map-focus'
 import {snapHeights, type SnapName} from '@/lib/sheet-snap'
@@ -103,12 +103,17 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [panelHeight, setPanelHeight] = useState(0)
   const onPanelHeight = useCallback((height: number) => setPanelHeight(height), [])
   const [layoutHeight, setLayoutHeight] = useState(0)
+  const [layoutWidth, setLayoutWidth] = useState(0)
   useEffect(() => {
-    const read = () => setLayoutHeight(window.innerHeight)
+    const read = () => {
+      setLayoutHeight(window.innerHeight)
+      setLayoutWidth(window.innerWidth)
+    }
     read()
     window.addEventListener('resize', read)
     return () => window.removeEventListener('resize', read)
   }, [])
+  const [panelPhotoExpanded, setPanelPhotoExpanded] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const onSearchOpenChange = useCallback(
     (open: boolean) => {
@@ -187,6 +192,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   // On a phone, choosing something raises the sheet to show it.
   const select = useCallback((item: SelectedItem | null) => {
     setPileMembers(null)
+    setPanelPhotoExpanded(false)
     setSelected(item)
     if (item) setSnap('half')
     else setSnap('peek')
@@ -240,7 +246,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
 
   const onPhotoExpandedChange = useCallback(
     (expanded: boolean) => {
-      if (!isDesktop) setSnap(expanded ? 'full' : 'half')
+      setPanelPhotoExpanded(expanded)
+      if (!isDesktop && expanded) setSnap('half')
     },
     [isDesktop],
   )
@@ -294,7 +301,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const stripMatchCount = results.length
   const stripEmptyInView = Boolean(viewportBounds && stripItems.length === 0 && stripMatchCount > 0)
   const desktopPanelOpen = Boolean(isDesktop && card)
-  const desktopInsetLeft = desktopPanelOpen ? 392 : 0
+  const desktopInsetLeft = desktopMapInsetLeft(
+    layoutWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280),
+    desktopPanelOpen,
+    panelPhotoExpanded,
+  )
   const showViewportStrip =
     Boolean(viewportBounds) &&
     stripMatchCount > 0 &&
@@ -480,7 +491,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         data={allData}
       />
 
-      {isDesktop ? <MapDetailPanel open={desktopPanelOpen}>{desktopPanelOpen ? details : null}</MapDetailPanel> : null}
+      {isDesktop ? (
+        <MapDetailPanel open={desktopPanelOpen} photoExpanded={panelPhotoExpanded}>
+          {desktopPanelOpen ? details : null}
+        </MapDetailPanel>
+      ) : null}
 
       {!isDesktop && card && !searchOpen ? (
         <MapSheet

@@ -37,6 +37,13 @@ export function snapHeights(containerHeight: number, safeBottom = 0, topInset = 
   return {peek, half, full}
 }
 
+/** Shrink or grow the `half` snap to fit measured detail content (capped just below `full`). */
+export function snapHeightsFitContent(base: SnapHeights, contentPx: number): SnapHeights {
+  if (contentPx <= 0) return base
+  const fitHalf = Math.min(base.full - 24, Math.max(base.peek + 8, contentPx))
+  return {...base, half: fitHalf}
+}
+
 /** Move up or down one level (staying put at the ends). */
 export function stepSnap(from: SnapName, direction: 1 | -1): SnapName {
   const index = SNAP_ORDER.indexOf(from) + direction

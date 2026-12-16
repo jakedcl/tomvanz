@@ -37,6 +37,17 @@ async function capture(viewport, filename) {
     const afterPath = path.join(outDir, `_photo-after-${filename}`)
     await page.screenshot({path: afterPath, fullPage: false})
 
+    const img = page.locator('[data-photo-expanded="true"] img').first()
+    await img.waitFor({state: 'visible', timeout: 60_000})
+    const box = await img.boundingBox()
+    const dims = await img.evaluate((el) => ({
+      w: el.clientWidth,
+      h: el.clientHeight,
+      nw: el.naturalWidth,
+      nh: el.naturalHeight,
+    }))
+    console.log(`${filename} expanded img client=${dims.w}x${dims.h} natural=${dims.nw}x${dims.nh} box=${box?.width}x${box?.height}`)
+
     const before = await readFile(beforePath)
     const after = await readFile(afterPath)
     const b64 = (buf) => buf.toString('base64')

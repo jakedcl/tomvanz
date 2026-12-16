@@ -75,3 +75,12 @@ export function infoCardLightboxImage(source: SanityImageSource) {
     sizes: '100vw',
   }
 }
+
+/** Full-res URLs sized for an expanded desktop panel or edge-to-edge phone sheet. */
+export function infoCardPanelExpandedImage(source: SanityImageSource) {
+  const base = infoCardLightboxImage(source)
+  return {
+    ...base,
+    sizes: '(min-width: 768px) min(960px, calc(100vw - 120px)), 100vw',
+  }
+}
