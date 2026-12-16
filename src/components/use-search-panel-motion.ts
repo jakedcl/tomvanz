@@ -14,27 +14,37 @@ export function useSearchPanelMotion(searchOpen: boolean): {visible: boolean; mo
 
   useEffect(() => {
     if (reduceMotion) {
-      setMounted(searchOpen)
-      setMotion(searchOpen ? 'open' : 'exit')
-      return
+      const id = window.setTimeout(() => {
+        setMounted(searchOpen)
+        setMotion(searchOpen ? 'open' : 'exit')
+      }, 0)
+      return () => window.clearTimeout(id)
     }
 
     if (searchOpen) {
-      setMounted(true)
-      setMotion('enter')
       let inner = 0
-      const outer = requestAnimationFrame(() => {
-        inner = requestAnimationFrame(() => setMotion('open'))
-      })
+      const id = window.setTimeout(() => {
+        setMounted(true)
+        setMotion('enter')
+        inner = requestAnimationFrame(() => {
+          requestAnimationFrame(() => setMotion('open'))
+        })
+      }, 0)
       return () => {
-        cancelAnimationFrame(outer)
+        window.clearTimeout(id)
         cancelAnimationFrame(inner)
       }
     }
 
-    setMotion('exit')
-    const done = window.setTimeout(() => setMounted(false), SEARCH_PANEL_MS)
-    return () => window.clearTimeout(done)
+    let done = 0
+    const id = window.setTimeout(() => {
+      setMotion('exit')
+      done = window.setTimeout(() => setMounted(false), SEARCH_PANEL_MS)
+    }, 0)
+    return () => {
+      window.clearTimeout(id)
+      window.clearTimeout(done)
+    }
   }, [searchOpen, reduceMotion])
 
   const visible = reduceMotion ? searchOpen : mounted

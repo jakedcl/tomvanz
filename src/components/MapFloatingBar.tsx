@@ -66,26 +66,28 @@ export function MapFloatingBar({
 
   useLayoutEffect(() => {
     if (!panelVisible || !panelHeaderRef.current) return
-    setHeaderPx(panelHeaderRef.current.offsetHeight)
+    const headerEl = panelHeaderRef.current
+    const id = requestAnimationFrame(() => setHeaderPx(headerEl.offsetHeight))
+    return () => cancelAnimationFrame(id)
   }, [panelVisible, panelMotion])
 
   useLayoutEffect(() => {
-    if (!panelVisible || panelMotion !== 'open') {
-      setPanelHeight(undefined)
-      return
-    }
+    if (!panelVisible || panelMotion !== 'open') return
     const el = panelSurfaceRef.current
     if (!el) return
     const sync = () => setPanelHeight(el.scrollHeight)
-    sync()
+    const id = requestAnimationFrame(sync)
     const observer = new ResizeObserver(sync)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(id)
+      observer.disconnect()
+    }
   }, [panelVisible, panelMotion, results, total, state.query, state])
 
   const panelStyle = {
     '--tv-search-panel-header': `${headerPx}px`,
-    ...(panelHeight !== undefined ? {height: panelHeight} : {}),
+    ...(panelMotion === 'open' && panelHeight !== undefined ? {height: panelHeight} : {}),
   } as CSSProperties
 
   const outer = embedded
