@@ -194,13 +194,13 @@ html.tv-map-page body {
 @media (min-width: 768px) {
   [data-map-ui] .maplibregl-ctrl-bottom-right {
     right: 24px !important;
-    top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, 120px)) !important;
+    top: calc(env(safe-area-inset-top) + 8px + var(--tv-zoom-top, 184px)) !important;
   }
 }
 
 @media (max-width: 767px) {
   [data-map-ui] .maplibregl-ctrl-bottom-right {
-    top: calc(env(safe-area-inset-top) + var(--tv-zoom-top, var(--tv-chrome-bottom, 120px)) + 4px) !important;
+    top: calc(env(safe-area-inset-top) + 8px + var(--tv-zoom-top, 96px)) !important;
   }
 
   [data-map-ui] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {

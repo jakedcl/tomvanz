@@ -74,9 +74,9 @@ function StripCard({
         type="button"
         onClick={onOpen}
         aria-label={ariaLabel}
-        className="tv-strip-card tv-press w-[124px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[140px] md:rounded-2xl"
+        className="tv-strip-card tv-press w-[104px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[120px] md:rounded-2xl"
       >
-        <div className="tv-strip-card-media relative aspect-[4/5] w-full bg-neutral-900">
+        <div className="tv-strip-card-media relative aspect-[3/4] w-full bg-neutral-900">
           {content.thumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -90,23 +90,25 @@ function StripCard({
             <RouteArt color={content.routeArt.color} dashed={content.routeArt.dashed} />
           ) : null}
           {content.badge ? (
-            <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{backgroundColor: content.badge.dotColor}} aria-hidden />
+            <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/55 py-0.5 pl-1 pr-2 text-[10px] font-semibold text-white backdrop-blur-sm md:left-2 md:top-2 md:gap-1.5 md:py-0.5 md:pl-1.5 md:pr-2 md:text-[10px]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full md:h-2 md:w-2" style={{backgroundColor: content.badge.dotColor}} aria-hidden />
               {content.badge.label}
             </span>
           ) : null}
           <div className="tv-photo-caption pointer-events-none absolute inset-0" />
-          <div className="absolute inset-x-0 bottom-0 p-3">
-            <p className="tv-strip-card-title line-clamp-2 text-[15px] font-semibold leading-snug text-white">
+          <div className="absolute inset-x-0 bottom-0 p-2 md:p-2.5">
+            <p className="tv-strip-card-title line-clamp-2 text-[13px] font-semibold leading-snug text-white md:text-[14px]">
               {content.title}
             </p>
             {content.metaLine ? (
-              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[12px] font-medium text-white/75">
+              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[10px] font-medium text-white/75 md:text-[11px]">
                 {content.metaLine}
               </p>
             ) : null}
             {content.captionSecondary ? (
-              <p className="tv-strip-card-meta mt-0.5 text-[12px] font-medium text-white/75">{content.captionSecondary}</p>
+              <p className="tv-strip-card-meta mt-0.5 text-[10px] font-medium text-white/75 md:text-[11px]">
+                {content.captionSecondary}
+              </p>
             ) : null}
           </div>
         </div>
@@ -325,14 +327,14 @@ function ViewportMapStrip({
   }
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
-      <div className="pointer-events-auto mb-2 flex items-center justify-between gap-3 px-4 md:px-6">
-        <span className="flex min-h-11 items-center text-[12px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[13px]">
+      <div className="pointer-events-auto mb-1 flex items-center justify-between gap-2 px-4 md:mb-1.5 md:px-6">
+        <span className="flex min-h-9 items-center text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:min-h-10 md:text-[12px]">
           In this area
         </span>
         <button
           type="button"
           onClick={onSeeAll}
-          className="tv-glass-1 tv-press min-h-11 rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-white/75 md:px-3 md:py-2 md:text-[13px]"
+          className="tv-glass-1 tv-press min-h-9 rounded-full px-2 py-1 text-[11px] font-semibold text-white/75 md:min-h-10 md:px-2.5 md:py-1.5 md:text-[12px]"
         >
           See all {seeAllText} ›
         </button>
@@ -348,7 +350,7 @@ function ViewportMapStrip({
         <div
           ref={scrollerRef}
           onWheel={onWheel}
-          className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
+          className="pointer-events-auto flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 px-4 pb-0.5 [scrollbar-width:none] md:gap-2.5 md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
           style={{
             maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
           }}

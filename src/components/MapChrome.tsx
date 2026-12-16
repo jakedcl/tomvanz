@@ -32,7 +32,7 @@ type Props = {
   onControlStackBottom?: (px: number) => void
 }
 
-/** Search, chips, results, then map controls — stacked without overlap. */
+/** Search and chips on the left; map controls stay fixed top-right regardless of filter wrap. */
 export function MapChrome({
   siteName,
   state,
@@ -57,14 +57,16 @@ export function MapChrome({
   onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
   const stackRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const el = rootRef.current
-    if (!el) return
+    const el = contentRef.current
+    const root = rootRef.current
+    if (!el || !root) return
     const report = () => {
       onHeightChange(el.getBoundingClientRect().height)
-      const container = el.parentElement
+      const container = root.parentElement
       if (onChromeBottom && container) {
         const bottom = el.getBoundingClientRect().bottom - container.getBoundingClientRect().top
         onChromeBottom(Math.round(bottom))
@@ -78,42 +80,26 @@ export function MapChrome({
 
   useEffect(() => {
     if (!onControlStackBottom) return
-    const root = rootRef.current
     const stack = stackRef.current
-    if (!root || !stack) return
+    if (!stack) return
     const report = () => {
-      const rootTop = root.getBoundingClientRect().top
-      const stackBottom = stack.getBoundingClientRect().bottom
-      onControlStackBottom(Math.round(stackBottom - rootTop + 8))
+      // Stack is pinned to the top-right; height alone sets where MapLibre attribution sits.
+      onControlStackBottom(Math.round(stack.getBoundingClientRect().height + 8))
     }
     report()
     const observer = new ResizeObserver(report)
-    observer.observe(root)
     observer.observe(stack)
     return () => observer.disconnect()
-  }, [onControlStackBottom, searchOpen, state.query, chromeReduced, centered])
+  }, [onControlStackBottom, showDesktopZoom, hideZoom, chromeReduced])
 
   return (
     <div
       ref={rootRef}
       data-map-chrome
-      className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col gap-2 px-4 md:px-6"
+      className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 px-4 md:px-6"
     >
-      <MapFloatingBar
-        siteName={siteName}
-        state={state}
-        onChange={onChange}
-        filterGroups={filterGroups}
-        results={results}
-        total={total}
-        onPick={onPick}
-        searchOpen={searchOpen}
-        onSearchOpenChange={onSearchOpenChange}
-        centered={centered}
-        embedded
-      />
       <div
-        className={`pointer-events-none flex justify-end transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
+        className={`pointer-events-none absolute right-0 top-0 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
           chromeReduced ? 'invisible opacity-0 [&_*]:pointer-events-none' : ''
         }`}
         aria-hidden={chromeReduced}
@@ -129,6 +115,24 @@ export function MapChrome({
             onToggleAttribution={onToggleAttribution}
           />
         </div>
+      </div>
+      <div
+        ref={contentRef}
+        className={`flex min-w-0 flex-col gap-2 pr-[52px] md:pr-[56px] ${centered ? 'md:pl-[416px]' : ''}`}
+      >
+        <MapFloatingBar
+          siteName={siteName}
+          state={state}
+          onChange={onChange}
+          filterGroups={filterGroups}
+          results={results}
+          total={total}
+          onPick={onPick}
+          searchOpen={searchOpen}
+          onSearchOpenChange={onSearchOpenChange}
+          centered={centered}
+          embedded
+        />
       </div>
     </div>
   )

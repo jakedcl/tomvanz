@@ -36,7 +36,7 @@ export function MapFloatingBar({
 }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const outer = embedded
-    ? `flex w-full flex-col items-center gap-2 ${centered ? 'md:pl-[416px]' : ''}`
+    ? 'flex w-full flex-col items-center gap-2'
     : `pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
         centered ? 'md:pl-[416px]' : ''
       }`
