@@ -1,11 +1,15 @@
 import {
   AmbientLight,
+  BufferGeometry,
   CircleGeometry,
   DoubleSide,
   DirectionalLight,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   HemisphereLight,
+  Line,
+  LineBasicMaterial,
   Material,
   Mesh,
   MeshBasicMaterial,
@@ -46,7 +50,7 @@ function loadGltf(url: string): Promise<GLTF> {
 
 const WHEEL_NAMES = new Set(['Front wheel', 'Rear wheel', 'Front_wheel', 'Rear_wheel'])
 
-function tuneMaterials(root: Object3D) {
+function tuneMaterials(root: Object3D, flight = false) {
   root.traverse((node) => {
     const mesh = node as Mesh
     const raw = mesh.material
@@ -54,8 +58,12 @@ function tuneMaterials(root: Object3D) {
     const list = Array.isArray(raw) ? raw : [raw]
     for (const material of list) {
       if (material instanceof MeshStandardMaterial) {
-        material.envMapIntensity = Math.max(material.envMapIntensity ?? 0, 0.85)
-        material.metalness = Math.min(material.metalness, 0.95)
+        material.envMapIntensity = Math.max(material.envMapIntensity ?? 0, flight ? 1.05 : 0.85)
+        material.metalness = Math.min(material.metalness, flight ? 0.88 : 0.95)
+        material.roughness = Math.min(0.72, Math.max(0.32, material.roughness))
+        if (flight) {
+          material.color.multiplyScalar(0.78)
+        }
         material.side = DoubleSide
       }
     }
@@ -78,6 +86,8 @@ export class CraftRenderer {
   private readonly simpleWrap = new Group()
   private readonly groundShadow: Mesh
   private readonly airShadow: Mesh
+  private readonly tether: Line
+  private readonly tetherPositions: Float32BufferAttribute
 
   private flight: CraftInstances['flight'] | null = null
   private bike: CraftInstances['bike'] | null = null
@@ -91,12 +101,15 @@ export class CraftRenderer {
     const pmrem = new PMREMGenerator(renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
-    this.scene.environmentIntensity = 0.35
-    this.scene.add(new AmbientLight(0xffffff, 0.28))
-    this.scene.add(new HemisphereLight(0xcfe3ff, 0x3a3a38, 0.45))
-    const sun = new DirectionalLight(0xfff2dd, 2.4)
-    sun.position.set(-40, -30, 80)
+    this.scene.environmentIntensity = 0.22
+    this.scene.add(new AmbientLight(0xffffff, 0.44))
+    this.scene.add(new HemisphereLight(0xd4e4ff, 0x2a2a28, 0.58))
+    const sun = new DirectionalLight(0xfff4e8, 3.1)
+    sun.position.set(-50, -35, 95)
     this.scene.add(sun)
+    const fill = new DirectionalLight(0x9ab8d8, 0.55)
+    fill.position.set(60, 40, 40)
+    this.scene.add(fill)
 
     this.groundShadow = new Mesh(
       new CircleGeometry(1, 36),
@@ -107,11 +120,22 @@ export class CraftRenderer {
       new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.1, depthWrite: false}),
     )
 
+    const tetherGeo = new BufferGeometry()
+    this.tetherPositions = new Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3)
+    tetherGeo.setAttribute('position', this.tetherPositions)
+    this.tether = new Line(
+      tetherGeo,
+      new LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false}),
+    )
+    this.tether.frustumCulled = false
+    this.tether.renderOrder = -1
+
     this.modelRoot.add(this.flightWrap, this.bikeWrap, this.hikeWrap, this.simpleWrap)
-    this.holder.add(this.modelRoot, this.groundShadow, this.airShadow)
+    this.holder.add(this.modelRoot, this.groundShadow, this.airShadow, this.tether)
     this.scene.add(this.holder)
     this.groundShadow.visible = false
     this.airShadow.visible = false
+    this.tether.visible = false
     this.buildSimple()
     void this.loadModel('flight')
     void this.loadModel('bike')
@@ -155,7 +179,7 @@ export class CraftRenderer {
       const gltf = await loadGltf(def.url)
       const root = gltf.scene.clone(true)
       root.rotation.x = Math.PI / 2
-      tuneMaterials(root)
+      tuneMaterials(root, visual === 'flight')
       root.frustumCulled = false
       const wrap =
         visual === 'flight' ? this.flightWrap : visual === 'bike' ? this.bikeWrap : this.hikeWrap
@@ -225,6 +249,7 @@ export class CraftRenderer {
     this.simpleWrap.visible = false
     this.groundShadow.visible = false
     this.airShadow.visible = false
+    this.tether.visible = false
 
     const z = marker.altitude
     this.holder.position.set(0, 0, z)
@@ -250,7 +275,15 @@ export class CraftRenderer {
     // A flight shows its drone in 2D too (seen from above); the plain arrow is only the fallback if the model fails.
     if (marker.visual === 'flight' && this.flight) {
       this.flightWrap.visible = true
-      this.airShadow.visible = true
+      const drop = z - marker.ground
+      if (!marker.topDown && !marker.onGround && drop > 2) {
+        this.tether.visible = true
+        this.tetherPositions.setXYZ(0, 0, 0, 0)
+        this.tetherPositions.setXYZ(1, 0, 0, -drop)
+        this.tetherPositions.needsUpdate = true
+      } else if (marker.topDown) {
+        this.airShadow.visible = true
+      }
       drew = true
       const dt = this.lastSpinTs ? (nowMs - this.lastSpinTs) / 1000 : 0
       this.lastSpinTs = nowMs
@@ -273,7 +306,14 @@ export class CraftRenderer {
     if (!drew) this.showSimple(marker)
 
     this.holder.traverse((node) => {
-      if (node === this.groundShadow || node === this.airShadow || this.simple?.children.includes(node as Mesh)) return
+      if (
+        node === this.groundShadow ||
+        node === this.airShadow ||
+        node === this.tether ||
+        this.simple?.children.includes(node as Mesh)
+      ) {
+        return
+      }
       const mesh = node as Mesh
       const materials = mesh.material
       if (!materials) return

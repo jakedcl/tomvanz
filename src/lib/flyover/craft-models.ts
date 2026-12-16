@@ -26,9 +26,10 @@ export type CraftModelDef = {
 const DRONE: CraftModelDef = {
   url: '/flyover/mini3.glb',
   referenceLengthM: 0.356,
-  screenPxMin: 48,
-  screenPxSpread: 24,
-  scaleFloor: 1.5,
+  screenPxMin: 38,
+  screenPxSpread: 18,
+  screenPxMax: 68,
+  scaleFloor: 1.05,
   yawMode: 'nose-z',
 }
 

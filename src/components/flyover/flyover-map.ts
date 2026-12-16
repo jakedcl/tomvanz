@@ -14,6 +14,11 @@ import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controlle
 import {distanceMeters, type ReplayTrack} from '@/lib/flyover/replay-track'
 import {waitForMapReplayReady} from '@/lib/flyover/replay-map-ready'
 import {LowPass} from '@/lib/flyover/smooth'
+import {
+  displayFlightPoints,
+  flightPathAltitudes,
+  sampleFlightPath3D,
+} from '@/lib/flyover/flight-path-display'
 import {fallbackHeight, type Point3} from '@/lib/flyover/track3d'
 import type {FlyoverLayer, MarkerState, TubeFlight} from './flyover-layer'
 
@@ -163,6 +168,8 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   // Kept by flight so the same array comes back each time (the layer skips rebuilding what hasn't changed).
   const fallbackTracks = new Map<string, Point3[]>()
+  /** Tube points for the open flight — drone snaps to this path in 3D replay. */
+  let selectedTubePoints: Point3[] | null = null
   const fallbackTrack = (flight: FlightDoc): Point3[] => {
     let track = fallbackTracks.get(flight._id)
     if (!track) {
@@ -178,6 +185,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (disposed) return
     if (!tubesWanted()) {
       layer?.setFlights([])
+      selectedTubePoints = null
       applyLineVisibility()
       return
     }
@@ -194,6 +202,14 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       items.push({id: flight._id, points: track ?? fallbackTrack(flight)})
     }
     active.setFlights(items)
+    const sid = selectedFlightId()
+    if (sid) {
+      const flight = flights.find((f) => f._id === sid)
+      const track = tracks.get(sid)
+      selectedTubePoints = track ?? (flight ? fallbackTrack(flight) : null)
+    } else {
+      selectedTubePoints = null
+    }
     applyLineVisibility()
   }
 
@@ -322,9 +338,31 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     }
     const exaggeration = map.getTerrain()?.exaggeration ?? 1
     const takeoff = groundAt(frame.start.lng, frame.start.lat)
-    const raw = Math.max(takeoff + exaggeration * frame.height, groundAt(frame.lng, frame.lat) + GROUND_CLEARANCE_METERS)
-    // Smoothed, so the marker doesn't bob as map tiles refine; never under the ground.
-    const altitude = Math.max(altitudeSmooth.next(raw, dtSeconds), ground + GROUND_CLEARANCE_METERS)
+    const tubePts = selectedTubePoints
+    if (tubePts && tubePts.length >= 2) {
+      const smoothed = displayFlightPoints(tubePts)
+      const altitudes = flightPathAltitudes(smoothed, takeoff, exaggeration)
+      const onPath = sampleFlightPath3D(smoothed, altitudes, frame.distanceFraction)
+      if (onPath) {
+        const pathGround = groundSmooth.next(groundAt(onPath.lng, onPath.lat), dtSeconds)
+        const altitude = altitudeSmooth.next(onPath.altitude, dtSeconds)
+        return {
+          lng: onPath.lng,
+          lat: onPath.lat,
+          altitude,
+          ground: pathGround,
+          onGround: false,
+          color: selectedFlightColor(),
+          opacity: 1,
+          bearing: craftBearing,
+          pitch: 0,
+          visual: 'flight',
+          distance: pathDistance,
+        }
+      }
+    }
+    const raw = takeoff + exaggeration * frame.height
+    const altitude = altitudeSmooth.next(raw, dtSeconds)
     return {
       lng: frame.lng,
       lat: frame.lat,

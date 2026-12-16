@@ -14,8 +14,7 @@ import type {CraftVisual} from '@/lib/flyover/craft-models'
 import {CraftRenderer} from './craft-renderer'
 import {MercatorCoordinate} from 'maplibre-gl'
 import type {CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap} from 'maplibre-gl'
-import {absoluteAltitudes} from '@/lib/flyover/altitude'
-import {smoothRelativeHeights} from '@/lib/flyover/path-heights'
+import {displayFlightPoints, flightPathAltitudes} from '@/lib/flyover/flight-path-display'
 import {buildTube, mergeTubes, type TubeBuffers, type Vec3} from '@/lib/flyover/tube-geometry'
 import type {Point3} from '@/lib/flyover/track3d'
 
@@ -78,37 +77,37 @@ uniform float uRadius;
 uniform float uProgress;
 uniform float uNeon;
 varying vec3 vNormal;
-varying float vTrail;
+varying float vFlown;
 void main() {
   vNormal = aOffset;
-  float trail = uNeon * (1.0 - smoothstep(uProgress - 0.002, uProgress + 0.002, aAlong)) * step(0.0, uProgress);
-  vTrail = trail;
-  vec3 p = position + aOffset * uRadius * (1.0 + 0.5 * trail);
+  float flown = 0.0;
+  if (uProgress >= 0.0) {
+    flown = 1.0 - smoothstep(uProgress - 0.0015, uProgress + 0.0005, aAlong);
+  }
+  vFlown = flown * uNeon;
+  float r = uRadius * mix(1.0, 1.22, flown * step(0.0, uProgress));
+  vec3 p = position + aOffset * r;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`
 
 const TUBE_FRAGMENT = `
 uniform vec3 uColor;
-uniform vec3 uNeonColor;
+uniform float uBaseAlpha;
+uniform float uProgress;
 varying vec3 vNormal;
-varying float vTrail;
+varying float vFlown;
 void main() {
-  float light = 0.64 + 0.36 * dot(normalize(vNormal), normalize(vec3(0.35, -0.25, 0.9)));
+  float light = 0.58 + 0.42 * dot(normalize(vNormal), normalize(vec3(0.35, -0.25, 0.9)));
   vec3 lit = uColor * light;
-  vec3 glow = uNeonColor * (0.92 + 0.3 * light);
-  gl_FragColor = vec4(mix(lit, glow, vTrail), 1.0);
+  float flown = uProgress >= 0.0 ? vFlown : 0.0;
+  float alpha = mix(uBaseAlpha, 0.95, flown);
+  float bright = mix(0.62, 1.0, flown);
+  gl_FragColor = vec4(lit * bright, alpha);
 }`
-
-/** The bright colour of the part of a flight already flown. */
-const NEON_COLOR = '#ff8a1e'
 
 function rgb(hex: string): Vector3 {
   const value = Number.parseInt(hex.replace('#', ''), 16)
   return new Vector3(((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255)
-}
-
-function lighten(color: Vector3, amount: number): Vector3 {
-  return new Vector3(color.x + (1 - color.x) * amount, color.y + (1 - color.y) * amount, color.z + (1 - color.z) * amount)
 }
 
 /** Meters per screen pixel at the middle of the map. */
@@ -142,25 +141,25 @@ export class FlyoverLayer implements CustomLayerInterface {
 
   constructor(options: {tubeColor: string; tubePx?: number; selectedPx?: number}) {
     const color = rgb(options.tubeColor)
-    this.tubePx = options.tubePx ?? 1.7
-    this.selectedPx = options.selectedPx ?? 3.2
-    const neon = rgb(NEON_COLOR)
-    const make = (c: Vector3) =>
+    this.tubePx = options.tubePx ?? 1.05
+    this.selectedPx = options.selectedPx ?? 1.75
+    const make = (c: Vector3, baseAlpha: number) =>
       new ShaderMaterial({
         vertexShader: TUBE_VERTEX,
         fragmentShader: TUBE_FRAGMENT,
         uniforms: {
           uRadius: {value: 1},
           uColor: {value: c},
-          uNeonColor: {value: neon},
-          // No trail unless told (negative means none).
+          uBaseAlpha: {value: baseAlpha},
           uProgress: {value: -1},
           uNeon: {value: 0},
         },
+        transparent: true,
+        depthWrite: false,
         side: DoubleSide,
       })
-    this.baseMaterial = make(color)
-    this.selectedMaterial = make(lighten(color, 0.18))
+    this.baseMaterial = make(color, 0.38)
+    this.selectedMaterial = make(color, 0.42)
   }
 
   private readonly tubePx: number
@@ -336,12 +335,8 @@ export class FlyoverLayer implements CustomLayerInterface {
       }
 
       const takeoff = map.queryTerrainElevation([first[0], first[1]]) ?? 0
-      const smoothed = smoothRelativeHeights(flight.points, 3)
-      const altitudes = absoluteAltitudes(smoothed, {
-        takeoffElevation: takeoff,
-        exaggeration: this.exaggeration,
-        terrainAt: (lng, lat) => map.queryTerrainElevation([lng, lat]),
-      })
+      const smoothed = displayFlightPoints(flight.points)
+      const altitudes = flightPathAltitudes(smoothed, takeoff, this.exaggeration)
       const local: Vec3[] = []
       const merc = new Float64Array(flight.points.length * 3)
       smoothed.forEach(([lng, lat], i) => {
@@ -351,7 +346,7 @@ export class FlyoverLayer implements CustomLayerInterface {
         merc[i * 3 + 1] = m.y
         merc[i * 3 + 2] = altitudes[i]! * cell.origin.s
       })
-      const tube = buildTube(local, 6)
+      const tube = buildTube(local, 5)
       this.built.set(flight.id, {cellKey: key, tube, merc, takeoff})
       const lists = perCell.get(key) ?? {base: [], selected: []}
       ;(flight.id === this.selectedId ? lists.selected : lists.base).push(tube)
