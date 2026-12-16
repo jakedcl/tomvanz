@@ -88,15 +88,19 @@ export function MapFloatingBar({
             </div>
           </div>
         ) : null}
-        <div className="hidden md:block">
-          <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
-        </div>
-        <div
-          className={`relative z-0 md:hidden ${moreMenuOpen ? 'pointer-events-none invisible' : ''}`}
-          aria-hidden={moreMenuOpen}
-        >
-          <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
-        </div>
+        {!searchOpen ? (
+          <>
+            <div className="hidden md:block">
+              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
+            </div>
+            <div
+              className={`relative z-0 md:hidden ${moreMenuOpen ? 'pointer-events-none invisible' : ''}`}
+              aria-hidden={moreMenuOpen}
+            >
+              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
+            </div>
+          </>
+        ) : null}
       </div>
       {searchOpen ? (
         <>
@@ -135,6 +139,23 @@ export function MapFloatingBar({
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
+            </div>
+            <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-white/10 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
+              <div className="flex min-w-min flex-col gap-1.5 md:min-w-0">
+                <MainFilterChips
+                  state={state}
+                  onChange={onChange}
+                  filterGroups={filterGroups}
+                  mobileGlass
+                  className="flex-nowrap max-md:w-max"
+                />
+                <FilterChipRow
+                  state={state}
+                  onChange={onChange}
+                  filterGroups={filterGroups}
+                  showMain={false}
+                />
+              </div>
             </div>
             <ResultsList
               results={results}
