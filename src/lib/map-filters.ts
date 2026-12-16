@@ -1,3 +1,4 @@
+import {formatMapDate} from './format-map-date'
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
 import {
   droneRegistry,
@@ -237,10 +238,10 @@ export function activeFilterCount(state: MapFilterState) {
   )
 }
 
-function matchesQuery(query: string, ...fields: (string | undefined)[]) {
-  const q = query.trim().toLowerCase()
-  if (!q) return true
-  return q.split(/\s+/).every((word) => fields.some((field) => field?.toLowerCase().includes(word)))
+function matchesQuery(words: string[], date: string | undefined, ...fields: (string | undefined)[]) {
+  if (!words.length) return true
+  const text = [...fields, formatMapDate(date)].join(' ').toLowerCase()
+  return words.every((word) => text.includes(word))
 }
 
 /** With neither pill on, everything shows; with one on, only that sort does. */
@@ -289,7 +290,8 @@ function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc,
  */
 export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
   const state = normalizeMapFilters(input)
-  if (!filtersActive(state) && !state.query.trim()) return data
+  const words = state.query.toLowerCase().split(/[\s,]+/).filter(Boolean)
+  if (!filtersActive(state) && !words.length) return data
   const world = worldOf(state)
   const registry = registryOf(data)
   return {
@@ -298,30 +300,32 @@ export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
       (pin) =>
         pinOk(state, world, pin, data) &&
         matchesQuery(
-          state.query,
+          words,
+          pin.at,
           pin.title,
           pin.note,
-          pin.isDrone ? 'drone' : undefined,
+          pin.isDrone ? 'aerial drone photos' : 'ground photos',
           pin.isDrone ? resolvePhotoPilot(pin, data.flights, registry) : undefined,
         ),
     ),
     tracks: data.tracks.filter(
       (track) =>
-        trackOk(state, world, track) && matchesQuery(state.query, track.title, TRACK_LABELS[track.activity]),
+        trackOk(state, world, track) &&
+        matchesQuery(words, track.startedAt, track.title, TRACK_LABELS[track.activity], 'routes'),
     ),
     flights: data.flights.filter((flight) => {
       const pilot = resolveFlightPilot(flight, registry)
       return (
         flightOk(state, world, flight, registry) &&
         matchesQuery(
-          state.query,
+          words,
+          flight.startedAt,
           flight.title,
           flight.place,
           flight.aircraft,
           pilot,
           pilotAircraftLabel(pilot, flight.aircraft),
-          'flight',
-          'drone',
+          'drone flights',
         )
       )
     }),
