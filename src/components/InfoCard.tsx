@@ -375,9 +375,9 @@ export function InfoCard({
   const track = selected.kind === 'track' ? data.tracks.find((item) => item._id === selected.id) : undefined
   const flight = selected.kind === 'flight' ? data.flights.find((item) => item._id === selected.id) : undefined
   const [routeState, setRouteState] = useState<{id: string; coords: [number, number][]} | null>(null)
-  const mapRouteCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
+  /** Full-res path for replay/elevation only (from /api/track); never the thinned homepage map payload. */
   const routeCoords =
-    routeState?.id === selected.id && selected.kind === 'track' ? routeState.coords : mapRouteCoords
+    selected.kind === 'track' && routeState?.id === selected.id ? routeState.coords : null
   const flights = flightsForPilot ?? data.flights
   const card = cardModel(data, selected, flights)
 

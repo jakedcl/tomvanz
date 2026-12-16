@@ -1,5 +1,6 @@
+import {routeReplayTrack, type RouteActivity} from './flyover/replay-track'
 import {simplifyRouteForDisplay, type LngLat} from './simplify-route'
-import {lineCoordinates, type MapData} from './sanity/types'
+import {lineCoordinates, type MapData, type TrackDoc} from './sanity/types'
 
 /** Max cross-track error for paths embedded in the homepage map payload. */
 export const MAP_PAYLOAD_PATH_TOLERANCE_M = 5
@@ -8,7 +9,19 @@ function stringifyPath(coords: LngLat[]): string {
   return JSON.stringify(simplifyRouteForDisplay(coords, MAP_PAYLOAD_PATH_TOLERANCE_M))
 }
 
-/** Shrink dense route/flight paths before they are serialized into the RSC payload. */
+/** Replay / elevation / duration: same geometry as the homepage map before {@link tightenMapPayload}. */
+export function trackReplayPathCoordinates(
+  track: Pick<TrackDoc, 'route'> & {displayCoordinates?: string | null},
+): LngLat[] {
+  const raw = track.displayCoordinates ?? track.route.coordinates
+  return lineCoordinates({coordinates: raw})
+}
+
+export function routeReplayDurationSeconds(coords: LngLat[], activity: RouteActivity | string | undefined): number {
+  return routeReplayTrack(coords, activity)?.durationSeconds ?? 0
+}
+
+/** Shrink dense route/flight paths before they are serialized into the RSC payload (map drawing only). */
 export function tightenMapPayload(data: MapData): MapData {
   return {
     ...data,

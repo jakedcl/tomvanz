@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest'
 
-import {countPathPoints, tightenMapPayload} from './map-data-payload'
-import type {MapData} from './sanity/types'
+import {countPathPoints, routeReplayDurationSeconds, tightenMapPayload, trackReplayPathCoordinates} from './map-data-payload'
+import {prepareRouteDisplayFields} from './simplify-route'
+import {lineCoordinates, type MapData} from './sanity/types'
 
 describe('tightenMapPayload', () => {
   it('simplifies dense track and flight paths', () => {
@@ -32,5 +33,32 @@ describe('tightenMapPayload', () => {
     expect(before.routes).toBe(100)
     expect(after.routes).toBeLessThan(20)
     expect(after.flights).toBeLessThan(20)
+  })
+
+  it('does not change replay duration when detail uses display path, not tightened map lines', () => {
+    const dense: [number, number][] = Array.from({length: 400}, (_, i) => {
+      const t = i / 400
+      return [-105.08 + Math.sin(t * 40) * 0.002, 38.85 + t * 0.012]
+    })
+    const {displayCoordinates} = prepareRouteDisplayFields(dense)
+    const track = {
+      _id: 'hike1',
+      title: 'Switchbacks',
+      activity: 'hike' as const,
+      route: {type: 'LineString' as const, coordinates: JSON.stringify(dense)},
+      displayCoordinates,
+      distanceMeters: 3000,
+    }
+    const replayPath = trackReplayPathCoordinates(track)
+    const durationBeforeTighten = routeReplayDurationSeconds(replayPath, track.activity)
+
+    const data: MapData = {name: 'Test', tracks: [track], flights: [], pins: []}
+    const tight = tightenMapPayload(data)
+    const mapPath = lineCoordinates(tight.tracks[0]!.route)
+    const durationFromMapPayload = routeReplayDurationSeconds(mapPath, track.activity)
+
+    expect(durationBeforeTighten).toBeGreaterThan(0)
+    expect(durationFromMapPayload).not.toBe(durationBeforeTighten)
+    expect(routeReplayDurationSeconds(replayPath, track.activity)).toBe(durationBeforeTighten)
   })
 })
