@@ -112,6 +112,18 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   }, [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
+  const onSearchOpenChange = useCallback(
+    (open: boolean) => {
+      setSearchOpen(open)
+      if (open) {
+        setSelected(null)
+        setPileMembers(null)
+        setListOpen(false)
+        if (!isDesktop) setSnap('peek')
+      }
+    },
+    [isDesktop],
+  )
   const [chromeHeight, setChromeHeight] = useState(0)
   const onChromeHeight = useCallback((height: number) => setChromeHeight(height), [])
   const [chromeBottom, setChromeBottom] = useState(0)
@@ -433,7 +445,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             <p className="tv-glass-1 rounded-full px-4 py-2 text-[15px] text-white/75">Nothing matches your filters.</p>
             <button
               type="button"
-              onClick={() => setMapFilters(emptyMapFilters)}
+              onClick={() => setMapFilters({...emptyMapFilters, query})}
               className="tv-glass-1 tv-press min-h-11 rounded-full px-4 text-[15px] font-semibold"
             >
               Clear filters
@@ -495,7 +507,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         total={total}
         onPick={pickResult}
         searchOpen={searchOpen}
-        onSearchOpenChange={setSearchOpen}
+        onSearchOpenChange={onSearchOpenChange}
         centered={desktopSideOpen}
         threeD={threeD}
         onChangeThreeD={changeThreeD}

@@ -181,10 +181,10 @@ export function FilterChipRow({
             .map((pill) => subPill(pill.kind, pill.label))}
         </div>
       ) : null}
-      {activeFilterCount(state) > 0 || state.query.trim() ? (
+      {activeFilterCount(state) > 0 ? (
         <button
           type="button"
-          onClick={() => onChange(emptyMapFilters)}
+          onClick={() => onChange({...emptyMapFilters, query: state.query})}
           className="w-fit text-[13px] font-semibold text-white/75 underline underline-offset-2"
         >
           Clear filters
@@ -221,7 +221,10 @@ export function ResultsList({
   }, [activeKey])
   return (
     <>
-      <p className={`px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}>
+      <p
+        role="status"
+        className={`px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}
+      >
         {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
       </p>
       <div
@@ -283,6 +286,7 @@ function ResultThumb({item, large}: {item: ResultItem; large?: boolean}) {
       <img
         src={urlFor(item.photo).width(112).height(112).fit('crop').url()}
         alt={sanityImageAlt(item.photo, item.title)}
+        loading="lazy"
         className={`${size} shrink-0 object-cover`}
         style={item.accent ? {boxShadow: `0 0 0 2px #fff, 0 0 0 3px ${item.accent}`} : undefined}
       />
