@@ -77,7 +77,7 @@ export function MapChrome({
     >
       <div
         ref={contentRef}
-        className="flex min-w-0 flex-col gap-2 px-4 md:px-6"
+        className="pointer-events-none flex min-w-0 flex-col gap-2 px-4 md:px-6"
       >
         <MapFloatingBar
           siteName={siteName}
@@ -91,7 +91,7 @@ export function MapChrome({
           onSearchOpenChange={onSearchOpenChange}
           embedded
         />
-        <div className="pointer-events-auto flex justify-end">
+        <div className="pointer-events-none flex justify-end">
           <MapControlStack
             threeD={threeD}
             onChangeThreeD={onChangeThreeD}

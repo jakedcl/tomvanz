@@ -20,6 +20,11 @@ import {
 } from './replay-track'
 import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-windows'
 import {
+  followDeadzoneMeters,
+  initialFollowBearing,
+  nudgeFramedCenter,
+} from './framed-follow'
+import {
   craftScaleMultiplier,
   CRAFT_MODELS,
   craftApparentScreenPx,
@@ -759,6 +764,60 @@ describe('course windows', () => {
     expect(course).not.toBeNull()
     expect(course!).toBeGreaterThan(0)
     expect(course!).toBeLessThan(180)
+  })
+})
+
+describe('framed follow camera', () => {
+  const track = flightReplayTrack(
+    Array.from({length: 20}, (_, i) => ({
+      t: i,
+      lng: -105 + i * 0.001,
+      lat: 39 + i * 0.0005,
+      height: 50,
+      speed: 8,
+      heading: 90,
+      gimbalPitch: 0,
+      battery: 90,
+      mode: 'P',
+    })),
+  )!
+
+  it('keeps the anchor still inside the deadzone', () => {
+    const anchor = {lng: -105, lat: 39}
+    const near = {lng: -105.00005, lat: 39.00002}
+    const deadzone = followDeadzoneMeters(39, 16, 1280)
+    expect(nudgeFramedCenter(anchor, near, deadzone)).toEqual(anchor)
+  })
+
+  it('nudges the anchor only when the drone leaves the deadzone', () => {
+    const anchor = {lng: -105, lat: 39}
+    const far = {lng: -104.99, lat: 39.01}
+    const deadzone = 80
+    const moved = nudgeFramedCenter(anchor, far, deadzone, 1)
+    expect(moved.lng).toBeGreaterThan(anchor.lng)
+    expect(moved.lat).toBeGreaterThan(anchor.lat)
+    const distBefore = Math.hypot(far.lng - anchor.lng, far.lat - anchor.lat)
+    const distAfter = Math.hypot(far.lng - moved.lng, far.lat - moved.lat)
+    expect(distAfter).toBeLessThan(distBefore)
+  })
+
+  it('picks a stable initial bearing from the path', () => {
+    const bearing = initialFollowBearing(track, 16, 39)
+    expect(bearing).toBeGreaterThan(0)
+    expect(bearing).toBeLessThan(180)
+    expect(initialFollowBearing(track, 16, 39)).toBeCloseTo(bearing, 5)
+  })
+
+  it('does not chase a changing bearing once the camera has settled', () => {
+    const follower = new CameraFollower()
+    const locked: CameraPose = {lng: -74, lat: 40, elevation: 300, bearing: 42, pitch: 66, zoom: 16}
+    follower.reset({...locked, bearing: 42})
+    for (let i = 0; i < 200; i += 1) follower.step(1 / 60, locked)
+    for (let deg = 0; deg < 120; deg += 15) {
+      const wobble = {...locked, lng: locked.lng + deg * 1e-6, bearing: 42}
+      const pose = follower.step(1 / 60, wobble)
+      expect(Math.abs(shortestAngleDelta(pose.bearing, 42))).toBeLessThan(0.5)
+    }
   })
 })
 

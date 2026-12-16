@@ -383,12 +383,12 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           </p>
         ) : null}
         {!mapFailed && !loadFailed && total > 0 && matching === 0 ? (
-          <div className="absolute inset-x-4 z-10 flex flex-col items-start gap-3" style={{top: noticeTop}}>
-            <p className="tv-glass-1 rounded-full px-4 py-2 text-[15px] text-white/75">Nothing matches your filters.</p>
+          <div className="pointer-events-none absolute inset-x-4 z-10 flex flex-col items-start gap-3" style={{top: noticeTop}}>
+            <p className="tv-glass-1 pointer-events-auto rounded-full px-4 py-2 text-[15px] text-white/75">Nothing matches your filters.</p>
             <button
               type="button"
               onClick={() => setMapFilters({...emptyMapFilters, query})}
-              className="tv-glass-1 tv-press min-h-11 rounded-full px-4 text-[15px] font-semibold"
+              className="tv-glass-1 tv-press pointer-events-auto min-h-11 rounded-full px-4 text-[15px] font-semibold"
             >
               Clear filters
             </button>

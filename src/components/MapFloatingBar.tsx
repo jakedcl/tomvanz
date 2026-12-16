@@ -104,14 +104,14 @@ export function MapFloatingBar({
   }, [showPanel, searchOpen, reduceMotion, finishPanelExit])
 
   const outer = embedded
-    ? 'flex w-full flex-col items-center gap-2'
+    ? 'pointer-events-none flex w-full flex-col items-center gap-2'
     : 'pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6'
 
   return (
     <div className={outer}>
-      <div className="pointer-events-auto flex w-full max-w-[920px] flex-col gap-2">
+      <div className="pointer-events-none flex w-full max-w-[920px] flex-col gap-2">
         {showCollapsedBar ? (
-          <div className="tv-glass-1 flex min-h-[48px] flex-col gap-1 rounded-2xl px-2 py-0.5 md:min-h-[52px] md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-1.5">
+          <div className="tv-glass-1 pointer-events-auto flex min-h-[48px] flex-col gap-1 rounded-2xl px-2 py-0.5 md:min-h-[52px] md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-1.5">
             <div className="flex min-h-10 items-center gap-1.5 md:min-h-11 md:gap-2 md:contents">
               <Link
                 href="/"
@@ -132,11 +132,11 @@ export function MapFloatingBar({
         ) : null}
         {showCollapsedBar ? (
           <>
-            <div className="hidden md:block">
+            <div className="pointer-events-none hidden md:block">
               <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
             </div>
             <div
-              className={`relative z-0 md:hidden ${moreMenuOpen ? 'pointer-events-none invisible' : ''}`}
+              className={`pointer-events-none relative z-0 md:hidden ${moreMenuOpen ? 'invisible' : ''}`}
               aria-hidden={moreMenuOpen}
             >
               <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
