@@ -20,9 +20,15 @@ import {
 } from './replay-track'
 import {cameraCourseWindow, courseOver, craftCourseWindow} from './course-windows'
 import {
+  FLIGHT_REPLAY_FOCUS_FRACTION,
+  flightChaseLookAheadMeters,
   followDeadzoneMeters,
   initialFollowBearing,
   nudgeFramedCenter,
+  offsetLngLatMeters,
+  openMapHeight,
+  replayFocusFraction,
+  replayFollowPadding,
 } from './framed-follow'
 import {
   craftScaleMultiplier,
@@ -764,6 +770,73 @@ describe('course windows', () => {
     expect(course).not.toBeNull()
     expect(course!).toBeGreaterThan(0)
     expect(course!).toBeLessThan(180)
+  })
+})
+
+describe('replay follow padding', () => {
+  it('centers the focal point in the open map when focus fraction is 0.5', () => {
+    const h = 844
+    const top = 118
+    const bottom = 320
+    const open = openMapHeight(h, top, bottom)
+    const padding = replayFollowPadding({
+      mapHeight: h,
+      topChromeInset: top,
+      bottomInset: bottom,
+      verticalFocusFraction: 0.5,
+    })
+    const focalY = (h - padding.bottom + padding.top) / 2
+    expect(focalY).toBeCloseTo(top + open / 2, 5)
+    expect(padding.top).toBe(top)
+    expect(padding.bottom).toBe(bottom)
+  })
+
+  it('shifts the focal point downward for elevated flight replay', () => {
+    const h = 800
+    const top = 112
+    const bottom = 72
+    const open = openMapHeight(h, top, bottom)
+    const padding = replayFollowPadding({
+      mapHeight: h,
+      topChromeInset: top,
+      bottomInset: bottom,
+      verticalFocusFraction: FLIGHT_REPLAY_FOCUS_FRACTION,
+    })
+    const focalY = (h - padding.bottom + padding.top) / 2
+    expect(focalY).toBeGreaterThan(top + open * 0.55)
+    expect(focalY).toBeLessThan(top + open * 0.62)
+    expect(replayFocusFraction('flight', true)).toBe(FLIGHT_REPLAY_FOCUS_FRACTION)
+  })
+
+  it('matches desktop and phone viewport shapes', () => {
+    const desktop = replayFollowPadding({
+      mapHeight: 800,
+      topChromeInset: 100,
+      bottomInset: 56,
+      desktopInsetLeft: 0,
+      verticalFocusFraction: 0.58,
+    })
+    expect(desktop.left).toBeGreaterThanOrEqual(32)
+
+    const phone = replayFollowPadding({
+      mapHeight: 844,
+      topChromeInset: 120,
+      bottomInset: 300,
+      verticalFocusFraction: FLIGHT_REPLAY_FOCUS_FRACTION,
+    })
+    const open = openMapHeight(844, 120, 300)
+    const focalY = (844 - phone.bottom + phone.top) / 2
+    expect((focalY - 120) / open).toBeCloseTo(FLIGHT_REPLAY_FOCUS_FRACTION, 2)
+  })
+
+  it('offsets look-at forward for chase framing', () => {
+    const ahead = flightChaseLookAheadMeters(40.7, 17.15, 62)
+    expect(ahead).toBeGreaterThanOrEqual(40)
+    expect(ahead).toBeLessThan(200)
+    const start = {lng: -74, lat: 40.7}
+    const shifted = offsetLngLatMeters(start, 90, ahead)
+    expect(shifted.lng).toBeGreaterThan(start.lng)
+    expect(shifted.lat).toBeCloseTo(start.lat, 5)
   })
 })
 
