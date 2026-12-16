@@ -5,6 +5,7 @@ import {useEffect, useRef, useState} from 'react'
 import {SearchBar, FilterChipRow, MainFilterChips, ResultsList} from './MapSearch'
 import {MapMoreMenu} from './MapMoreMenu'
 import {CloseIcon} from './CloseIcon'
+import {TomVanzLogo} from './TomVanzLogo'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
 
 type Props = {
@@ -70,8 +71,7 @@ export function MapFloatingBar({
                 href="/"
                 className="flex h-11 shrink-0 items-center justify-center rounded-full px-2 md:px-1"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-5 w-auto md:h-7" />
+                <TomVanzLogo siteName={siteName} />
               </Link>
               <SearchBar
                 state={state}
@@ -121,8 +121,7 @@ export function MapFloatingBar({
                 href="/"
                 className="flex h-11 shrink-0 items-center justify-center rounded-full px-2"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-5 w-auto md:h-6" />
+                <TomVanzLogo siteName={siteName} className="h-5 w-auto md:h-6" />
               </Link>
               <SearchBar
                 inputRef={panelInputRef}

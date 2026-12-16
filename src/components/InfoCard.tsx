@@ -374,7 +374,10 @@ export function InfoCard({
   const flightSeries = seriesState?.id === selected.id ? seriesState.series : null
   const track = selected.kind === 'track' ? data.tracks.find((item) => item._id === selected.id) : undefined
   const flight = selected.kind === 'flight' ? data.flights.find((item) => item._id === selected.id) : undefined
-  const routeCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
+  const [routeState, setRouteState] = useState<{id: string; coords: [number, number][]} | null>(null)
+  const mapRouteCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
+  const routeCoords =
+    routeState?.id === selected.id && selected.kind === 'track' ? routeState.coords : mapRouteCoords
   const flights = flightsForPilot ?? data.flights
   const card = cardModel(data, selected, flights)
 
@@ -397,7 +400,7 @@ export function InfoCard({
     let cancelled = false
     fetch(path)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((payload: {photos?: LinkedPhoto[]; series?: string | null}) => {
+      .then((payload: {photos?: LinkedPhoto[]; series?: string | null; coordinates?: string | null}) => {
         if (cancelled) return
         setLinkedPhotos(payload.photos ?? [])
         if (selected.kind === 'flight') {
@@ -411,6 +414,10 @@ export function InfoCard({
             setSeriesState({id: selected.id, series: []})
           }
         }
+        if (selected.kind === 'track' && payload.coordinates) {
+          const full = lineCoordinates({coordinates: payload.coordinates})
+          if (full.length >= 2) setRouteState({id: selected.id, coords: full})
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -421,6 +428,10 @@ export function InfoCard({
     return () => {
       cancelled = true
     }
+  }, [selected.id, selected.kind])
+
+  useEffect(() => {
+    if (selected.kind !== 'track') setRouteState(null)
   }, [selected.id, selected.kind])
 
   useEffect(() => {

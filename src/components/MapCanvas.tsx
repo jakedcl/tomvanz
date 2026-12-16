@@ -6,7 +6,7 @@ import {LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, Popup} from
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
 import {pinViewPadding, shouldFlyToSelection, trackFitPadding} from '@/lib/map-focus'
-import {urlFor} from '@/lib/sanity/image'
+import {mapMarkerThumbUrl} from '@/lib/sanity/image'
 import {
   bunchNearPoint,
   fitBunchOnMap,
@@ -924,7 +924,7 @@ function renderPins(
     wanted.add(pin._id)
     if (markersRef.current.has(pin._id)) return
 
-    const thumb = pin.photo?.asset ? urlFor(pin.photo).width(80).height(80).fit('crop').url() : ''
+    const thumb = pin.photo?.asset ? mapMarkerThumbUrl(pin.photo) : ''
     const el = document.createElement('button')
     el.type = 'button'
     el.dataset.kind = 'pin'

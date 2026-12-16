@@ -14,5 +14,10 @@ export const revalidate = 60
 
 export default async function Home() {
   const {data, failed} = await loadMapData({keepLastGood: true})
-  return <MapApp data={data} loadFailed={failed} />
+  return (
+    <>
+      <link rel="preload" href="/tom-vanz-logo.webp" as="image" type="image/webp" />
+      <MapApp data={data} loadFailed={failed} />
+    </>
+  )
 }

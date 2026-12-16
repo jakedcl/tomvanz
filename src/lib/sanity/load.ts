@@ -1,3 +1,4 @@
+import {tightenMapPayload} from '@/lib/map-data-payload'
 import {client} from './client'
 import {mapQuery} from './queries'
 import type {MapData} from './types'
@@ -45,7 +46,8 @@ export type LoadedMap = {data: MapData; failed: boolean}
  */
 export async function loadMapData({keepLastGood = false}: {keepLastGood?: boolean} = {}): Promise<LoadedMap> {
   try {
-    return {data: (await readSanity<MapData | null>(mapQuery)) ?? emptyMap, failed: false}
+    const raw = (await readSanity<MapData | null>(mapQuery)) ?? emptyMap
+    return {data: tightenMapPayload(raw), failed: false}
   } catch (error) {
     console.error('[sanity] map data unavailable:', error)
     if (keepLastGood && !isBuilding()) throw error
