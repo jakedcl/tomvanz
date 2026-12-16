@@ -21,6 +21,8 @@ type Props = {
   /** The replay of this flight: its position is drawn as a cursor, and its moment fills the readout. */
   replay?: ReplayController
   compact?: boolean
+  /** Desktop sidebar / sheet panel (dark chrome). */
+  darkPanel?: boolean
 }
 
 const W = 300
@@ -38,6 +40,7 @@ export function FlightAltitudeChart({
   series,
   replay,
   compact = false,
+  darkPanel = false,
 }: Props) {
   const replayFrame = useReplayCursor(replay)
   const [fetched, setFetched] = useState<FlightSeriesSample[] | null>(null)
@@ -143,13 +146,20 @@ export function FlightAltitudeChart({
   const shown = scrubSample ?? hoverSample ?? (replayT != null ? nearestSample(samples, replayT) : null)
   const cursorT = scrubSample ? scrubSample.t : hoverSample ? hoverSample.t : replayT
 
+  const chartWell = darkPanel ? 'bg-white/[0.08]' : 'bg-black/[0.03]'
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {shown ? (
-        <MotionReadout sample={shown} elapsedSeconds={shown.t - tMin} formatDuration={formatElapsed} />
+        <MotionReadout
+          sample={shown}
+          elapsedSeconds={shown.t - tMin}
+          formatDuration={formatElapsed}
+          darkPanel={darkPanel}
+        />
       ) : null}
       <div
-        className={`relative shrink-0 overflow-hidden rounded-md bg-black/[0.03] ${
+        className={`relative shrink-0 overflow-hidden rounded-md ${chartWell} ${
           compact ? 'min-h-[40px]' : 'min-h-[52px]'
         }`}
       >
@@ -207,7 +217,11 @@ export function FlightAltitudeChart({
           ) : null}
         </svg>
       </div>
-      <p className="border-t border-black/10 pt-2 text-[11px] leading-snug text-black/55">
+      <p
+        className={`shrink-0 pb-1 text-[11px] leading-normal tabular-nums ${
+          darkPanel ? 'text-white/60' : 'text-black/55'
+        }`}
+      >
         {formatFeet(metersToFeet(chartMinH))} – {formatFeet(metersToFeet(chartMaxH))} · {footerDuration}
       </p>
     </div>
@@ -231,25 +245,32 @@ function MotionReadout({
   sample,
   elapsedSeconds,
   formatDuration,
+  darkPanel,
 }: {
   sample: FlightSeriesSample
   elapsedSeconds: number
   formatDuration: (s: number) => string
+  darkPanel: boolean
 }) {
   return (
-    <div className="mb-2 flex flex-nowrap gap-1 overflow-hidden">
-      <Chip label="Height" value={formatFeet(metersToFeet(sample.height))} />
-      <Chip label="Speed" value={`${(sample.speed * 2.237).toFixed(1)} mph`} />
-      <Chip label="Battery" value={`${Math.round(sample.battery)}%`} />
-      {sample.mode ? <Chip label="Mode" value={sample.mode} /> : null}
-      <Chip label="Time" value={formatDuration(elapsedSeconds)} />
+    <div className="flex flex-nowrap gap-1 overflow-hidden">
+      <Chip darkPanel={darkPanel} label="Height" value={formatFeet(metersToFeet(sample.height))} />
+      <Chip darkPanel={darkPanel} label="Speed" value={`${(sample.speed * 2.237).toFixed(1)} mph`} />
+      <Chip darkPanel={darkPanel} label="Battery" value={`${Math.round(sample.battery)}%`} />
+      {sample.mode ? <Chip darkPanel={darkPanel} label="Mode" value={sample.mode} /> : null}
+      <Chip darkPanel={darkPanel} label="Time" value={formatDuration(elapsedSeconds)} />
     </div>
   )
 }
 
-function Chip({label, value}: {label: string; value: string}) {
+function Chip({label, value, darkPanel}: {label: string; value: string; darkPanel: boolean}) {
   return (
-    <span className="min-w-0 shrink-0 truncate rounded-full bg-black/[0.06] px-2.5 py-1 text-[12px] font-medium tabular-nums text-black/70 last:shrink" title={label}>
+    <span
+      className={`min-w-0 shrink-0 truncate rounded-full px-2.5 py-1 text-[12px] font-medium tabular-nums last:shrink ${
+        darkPanel ? 'bg-white/10 text-white/80' : 'bg-black/[0.06] text-black/70'
+      }`}
+      title={label}
+    >
       {value}
     </span>
   )

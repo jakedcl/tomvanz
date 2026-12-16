@@ -13,12 +13,14 @@ type Props = {
   onScrub?: (point: RouteScrubPoint | null) => void
   /** The replay of this route: its position is drawn as a cursor on the profile. */
   replay?: ReplayController
+  /** Desktop sidebar / sheet panel (dark chrome). */
+  darkPanel?: boolean
 }
 
 const W = 300
 
 /** Elevation profile and climb for a route, computed in the browser from terrain tiles. */
-export function ElevationChart({coords, color, compact = false, onScrub, replay}: Props) {
+export function ElevationChart({coords, color, compact = false, onScrub, replay, darkPanel = false}: Props) {
   const replayFrame = useReplayCursor(replay)
   const H = compact ? 40 : 64
   const [state, setState] = useState<{profile: ElevationProfile | null; done: boolean}>({
@@ -122,18 +124,21 @@ export function ElevationChart({coords, color, compact = false, onScrub, replay}
         ? replayFrame.fraction * W
         : null
 
+  const chartWell = darkPanel ? 'bg-white/[0.08]' : 'bg-black/[0.03]'
+
   return (
-    <div className={compact ? 'pt-0.5' : 'mt-3'}>
-      <div className={`flex flex-wrap gap-1 ${compact ? 'pb-1' : 'gap-1.5 pb-2'}`}>
-        <Stat compact={compact} label="Climb" value={`↑ ${formatFeet(gainFeet)}`} />
-        <Stat compact={compact} label="Descent" value={`↓ ${formatFeet(lossFeet)}`} />
-        <Stat compact={compact} label="High point" value={formatFeet(maxFeet)} />
+    <div className={`flex flex-col gap-3 ${compact ? 'pt-0.5' : 'mt-3'}`}>
+      <div className={`flex flex-wrap gap-1 ${compact ? 'pb-0' : 'gap-1.5'}`}>
+        <Stat compact={compact} darkPanel={darkPanel} label="Climb" value={`↑ ${formatFeet(gainFeet)}`} />
+        <Stat compact={compact} darkPanel={darkPanel} label="Descent" value={`↓ ${formatFeet(lossFeet)}`} />
+        <Stat compact={compact} darkPanel={darkPanel} label="High point" value={formatFeet(maxFeet)} />
       </div>
+      <div className={`relative shrink-0 overflow-hidden rounded-md ${chartWell} ${compact ? 'min-h-10' : 'min-h-16'}`}>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className={`${compact ? 'h-10' : 'h-16'} w-full overflow-visible ${onScrub ? 'cursor-crosshair touch-none' : ''}`}
+        className={`block w-full ${compact ? 'h-10' : 'h-16'} ${onScrub ? 'cursor-crosshair touch-none' : ''}`}
         role="img"
         aria-label={`Elevation from ${formatFeet(minFeet)} to ${formatFeet(maxFeet)}`}
         onPointerDown={
@@ -202,19 +207,28 @@ export function ElevationChart({coords, color, compact = false, onScrub, replay}
           />
         ) : null}
       </svg>
+      </div>
       {!compact ? (
-        <p className="mt-1 text-[11px] text-black/40">Elevation is estimated from terrain data.</p>
-      ) : null}
+        <p className={`shrink-0 pb-1 text-[11px] leading-normal ${darkPanel ? 'text-white/60' : 'text-black/55'}`}>
+          Elevation is estimated from terrain data.
+        </p>
+      ) : (
+        <p
+          className={`shrink-0 pb-1 text-[11px] leading-normal tabular-nums ${darkPanel ? 'text-white/60' : 'text-black/55'}`}
+        >
+          {formatFeet(minFeet)} – {formatFeet(maxFeet)}
+        </p>
+      )}
     </div>
   )
 }
 
-function Stat({label, value, compact}: {label: string; value: string; compact?: boolean}) {
+function Stat({label, value, compact, darkPanel}: {label: string; value: string; compact?: boolean; darkPanel: boolean}) {
   return (
     <span
-      className={`rounded-full bg-black/[0.06] font-medium text-black/70 ${
-        compact ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1 text-[12px]'
-      }`}
+      className={`rounded-full font-medium ${
+        darkPanel ? 'bg-white/10 text-white/80' : 'bg-black/[0.06] text-black/70'
+      } ${compact ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1 text-[12px]'}`}
       title={label}
     >
       {value}

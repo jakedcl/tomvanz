@@ -641,11 +641,18 @@ export function InfoCard({
       ) : null}
       {hasRoute && routeCoords ? (
         <div className="px-3 pb-1.5 md:pb-2">
-          <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />
+          <ElevationChart
+            compact
+            darkPanel={variant === 'panel'}
+            coords={routeCoords}
+            color={card.accent}
+            onScrub={onRouteScrub}
+            replay={replay}
+          />
         </div>
       ) : null}
       {isFlight && flight && onFlightScrub ? (
-        <div className="px-3 pb-2 md:pb-2.5">
+        <div className="px-3 pb-3 md:pb-4">
           <FlightAltitudeChart
             key={flight._id}
             flightId={flight._id}
@@ -655,6 +662,7 @@ export function InfoCard({
             series={flightSeries}
             replay={replay}
             compact={hideHeader}
+            darkPanel={variant === 'panel'}
           />
         </div>
       ) : null}
