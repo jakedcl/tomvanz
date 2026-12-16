@@ -3,6 +3,8 @@ import {NextResponse} from 'next/server'
 import {client} from '@/lib/sanity/client'
 
 type TrackDetail = {
+  /** Same path as mapQuery coalesce(displayCoordinates, route) — not tightenMapPayload map lines. */
+  coordinates: string | null
   photos: {
     _id: string
     title?: string
@@ -12,6 +14,7 @@ type TrackDetail = {
 }
 
 const query = `{
+  "coordinates": coalesce(*[_type == "track" && _id == $id][0].displayCoordinates, *[_type == "track" && _id == $id][0].route.coordinates),
   "photos": *[_type == "photo" && references($id)] | order(takenAt asc) {
     _id,
     title,

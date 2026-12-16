@@ -48,7 +48,8 @@ type Props = {
   /** The replay of this flight or route (loaded here once its path is known). */
   replay?: ReplayController
   /** Starts the replay (the map also switches 3D on). */
-  onPlay?: () => void
+  onPlay?: () => void | Promise<void>
+  replayPreparing?: boolean
   /** `panel`: shown inside the sidebar or the sheet (no floating-card frame or close button; the panel has a back control). */
   variant?: 'card' | 'panel'
   /** Phone sheet: title lives in the sheet header — skip the duplicate block here. */
@@ -363,6 +364,7 @@ export function InfoCard({
   onOpenItem,
   replay,
   onPlay,
+  replayPreparing = false,
   variant = 'card',
   hideHeader = false,
 }: Props) {
@@ -374,7 +376,10 @@ export function InfoCard({
   const flightSeries = seriesState?.id === selected.id ? seriesState.series : null
   const track = selected.kind === 'track' ? data.tracks.find((item) => item._id === selected.id) : undefined
   const flight = selected.kind === 'flight' ? data.flights.find((item) => item._id === selected.id) : undefined
-  const routeCoords = useMemo(() => (track ? lineCoordinates(track.route) : null), [track])
+  const [routeState, setRouteState] = useState<{id: string; coords: [number, number][]} | null>(null)
+  /** Full-res path for replay/elevation only (from /api/track); never the thinned homepage map payload. */
+  const routeCoords =
+    selected.kind === 'track' && routeState?.id === selected.id ? routeState.coords : null
   const flights = flightsForPilot ?? data.flights
   const card = cardModel(data, selected, flights)
 
@@ -397,7 +402,7 @@ export function InfoCard({
     let cancelled = false
     fetch(path)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((payload: {photos?: LinkedPhoto[]; series?: string | null}) => {
+      .then((payload: {photos?: LinkedPhoto[]; series?: string | null; coordinates?: string | null}) => {
         if (cancelled) return
         setLinkedPhotos(payload.photos ?? [])
         if (selected.kind === 'flight') {
@@ -410,6 +415,10 @@ export function InfoCard({
           } else {
             setSeriesState({id: selected.id, series: []})
           }
+        }
+        if (selected.kind === 'track' && payload.coordinates) {
+          const full = lineCoordinates({coordinates: payload.coordinates})
+          if (full.length >= 2) setRouteState({id: selected.id, coords: full})
         }
       })
       .catch(() => {
@@ -632,17 +641,25 @@ export function InfoCard({
         <ReplayControls
           replay={replay}
           onPlay={onPlay}
+          preparing={replayPreparing}
           variant={variant === 'panel' ? 'panel' : 'light'}
           compact={variant === 'panel' && hideHeader}
         />
       ) : null}
       {hasRoute && routeCoords ? (
         <div className="px-3 pb-1.5 md:pb-2">
-          <ElevationChart compact coords={routeCoords} color={card.accent} onScrub={onRouteScrub} replay={replay} />
+          <ElevationChart
+            compact
+            darkPanel={variant === 'panel'}
+            coords={routeCoords}
+            color={card.accent}
+            onScrub={onRouteScrub}
+            replay={replay}
+          />
         </div>
       ) : null}
       {isFlight && flight && onFlightScrub ? (
-        <div className="px-3 pb-2 md:pb-2.5">
+        <div className="px-3 pb-3 md:pb-4">
           <FlightAltitudeChart
             key={flight._id}
             flightId={flight._id}
@@ -652,6 +669,7 @@ export function InfoCard({
             series={flightSeries}
             replay={replay}
             compact={hideHeader}
+            darkPanel={variant === 'panel'}
           />
         </div>
       ) : null}

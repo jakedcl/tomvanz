@@ -1,8 +1,8 @@
 'use client'
 
-import {useEffect, useRef, type WheelEvent} from 'react'
+import {useCallback, useEffect, useRef, useState, type RefObject, type WheelEvent} from 'react'
 import {CloseIcon} from './CloseIcon'
-import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
+import {sanityImageAlt, stripLandscapeThumbUrl, stripPortraitThumbUrl} from '@/lib/sanity/image'
 import {formatMapDate} from '@/lib/format-map-date'
 import {droneColorForPilot, FLIGHT_PATH_COLOR, UNASSIGNED_DRONE_COLOR} from '@/lib/flight-color'
 import {
@@ -74,6 +74,7 @@ function StripCard({
         type="button"
         onClick={onOpen}
         aria-label={ariaLabel}
+        data-strip-card
         className="tv-strip-card tv-press min-h-11 w-[90px] shrink-0 snap-start overflow-hidden rounded-lg text-left tv-glass-2 ring-0 md:w-[104px] md:rounded-xl"
       >
         <div className="tv-strip-card-media relative aspect-[4/5] w-full bg-neutral-900">
@@ -214,7 +215,7 @@ function dateOfStripItem(item: StripItem): string | undefined {
 function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
   const cover =
     item.kind === 'pin' ? item.pin.photo : item.kind === 'flight' ? item.cover : item.cover
-  const thumbUrl = cover?.asset ? urlFor(cover).width(320).height(400).fit('crop').url() : null
+  const thumbUrl = cover?.asset ? stripPortraitThumbUrl(cover) : null
   const date = formatMapDate(dateOfStripItem(item))
   const registry = droneRegistry(data.drones)
   let routeArt: StripCardContent['routeArt']
@@ -260,9 +261,7 @@ function memberToCard(data: MapData, member: BunchMember): StripCardContent | nu
     if (!pin) return null
     const date = formatMapDate(pin.at ?? undefined)
     const caption = pin.title?.trim() || date || 'Photo'
-    const thumbUrl = pin.photo?.asset
-      ? urlFor(pin.photo).width(480).height(330).fit('crop').url()
-      : null
+    const thumbUrl = pin.photo?.asset ? stripLandscapeThumbUrl(pin.photo) : null
     return {
       layout: 'landscape',
       title,
@@ -305,11 +304,8 @@ function toSelected(item: StripItem): SelectedItem {
 type ViewportProps = {
   mode: 'viewport'
   items: StripItem[]
-  totalCount: number
-  seeAllLabel?: string
   data: MapData
   onOpen: (item: SelectedItem) => void
-  onSeeAll: () => void
   hidden?: boolean
   /** Filters match items elsewhere, but none intersect the current map view. */
   emptyInView?: boolean
@@ -328,19 +324,48 @@ type PileProps = {
 
 export type MapStripProps = ViewportProps | PileProps
 
-function ViewportMapStrip({
-  items,
-  totalCount,
-  seeAllLabel,
-  onOpen,
-  onSeeAll,
-  hidden,
-  emptyInView,
-  data,
-}: ViewportProps) {
+const STRIP_OVERSCAN = 4
+
+function useStripWindow(count: number, scrollerRef: RefObject<HTMLDivElement | null>) {
+  const [range, setRange] = useState(() => ({
+    start: 0,
+    end: Math.min(count, 24),
+    stride: 98,
+  }))
+
+  const update = useCallback(() => {
+    const el = scrollerRef.current
+    if (!el || count === 0) return
+    const card = el.querySelector<HTMLElement>('[data-strip-card]')
+    const cardW = card?.offsetWidth ?? (window.matchMedia('(min-width: 768px)').matches ? 104 : 90)
+    const gap = window.matchMedia('(min-width: 768px)').matches ? 8 : 6
+    const stride = cardW + gap
+    const start = Math.max(0, Math.floor(el.scrollLeft / stride) - STRIP_OVERSCAN)
+    const slots = Math.ceil(el.clientWidth / stride) + STRIP_OVERSCAN * 2
+    const end = Math.min(count, start + slots)
+    setRange({start, end, stride})
+  }, [count, scrollerRef])
+
+  useEffect(() => {
+    update()
+    const el = scrollerRef.current
+    if (!el) return
+    el.addEventListener('scroll', update, {passive: true})
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [update, count, scrollerRef])
+
+  return range
+}
+
+function ViewportMapStrip({items, onOpen, hidden, emptyInView, data}: ViewportProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null)
+  const {start, end, stride} = useStripWindow(items.length, scrollerRef)
   if (hidden) return null
-  const seeAllText = seeAllLabel ?? String(totalCount)
   const onWheel = (event: WheelEvent<HTMLDivElement>) => {
     const el = scrollerRef.current
     if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
@@ -349,24 +374,17 @@ function ViewportMapStrip({
   }
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(6px+env(safe-area-inset-bottom))] z-20 md:bottom-5">
-      <div className="pointer-events-auto mb-0.5 flex items-center justify-between gap-2 px-4 md:mb-1 md:px-6">
+      <div className="pointer-events-auto mb-0.5 px-4 md:mb-1 md:px-6">
         <span className="flex min-h-11 items-center text-[11px] font-semibold leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[12px]">
           In this area
         </span>
-        <button
-          type="button"
-          onClick={onSeeAll}
-          className="tv-glass-1 tv-press flex min-h-11 items-center rounded-full px-2.5 text-[11px] font-semibold leading-none text-white/75 md:px-3 md:text-[12px]"
-        >
-          See all {seeAllText} ›
-        </button>
       </div>
       {emptyInView ? (
         <p
           role="status"
           className="pointer-events-auto px-4 pb-2 text-[13px] font-medium text-white/75 md:px-6 md:text-[14px]"
         >
-          Nothing in this part of the map. Pan or zoom to explore, or open the full list.
+          Nothing in this part of the map. Pan or zoom to explore.
         </p>
       ) : (
         <div
@@ -377,7 +395,10 @@ function ViewportMapStrip({
             maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
           }}
         >
-          {items.map((item) => (
+          {start > 0 ? (
+            <div aria-hidden className="shrink-0" style={{width: start * stride}} />
+          ) : null}
+          {items.slice(start, end).map((item) => (
             <StripCard
               key={`${item.kind}-${item.id}`}
               content={stripItemToCard(data, item)}
@@ -385,6 +406,9 @@ function ViewportMapStrip({
               ariaLabel={`Open ${titleOfStripItem(item)}`}
             />
           ))}
+          {end < items.length ? (
+            <div aria-hidden className="shrink-0" style={{width: (items.length - end) * stride}} />
+          ) : null}
         </div>
       )}
     </div>

@@ -5,8 +5,9 @@ import {createRoot, type Root} from 'react-dom/client'
 import {LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, Popup} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
-import {pinViewPadding, shouldFlyToSelection, trackFitPadding} from '@/lib/map-focus'
-import {urlFor} from '@/lib/sanity/image'
+import {lineBoundsForItem, pinViewPadding, shouldFlyToSelection, trackFitPadding} from '@/lib/map-focus'
+import {boundsFromCoords, prefetchReplayArea} from '@/lib/flyover/replay-map-ready'
+import {mapMarkerThumbUrl} from '@/lib/sanity/image'
 import {
   bunchNearPoint,
   fitBunchOnMap,
@@ -87,6 +88,8 @@ type Props = {
   onRegisterAttribution?: (api: {toggle: () => void} | null) => void
   /** Current geographic bounds of the map view (for the bottom strip). */
   onViewportChange?: (bounds: ViewportBounds) => void
+  /** Prepare tiles/terrain and chase camera before {@link ReplayController.play}. */
+  onRegisterReplayPrepare?: (api: {prepare: () => Promise<void>} | null) => void
 }
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
@@ -300,6 +303,7 @@ export function MapCanvas({
   onRegisterZoom,
   onRegisterAttribution,
   onViewportChange,
+  onRegisterReplayPrepare,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -314,6 +318,7 @@ export function MapCanvas({
   const onPileRef = useRef(onPile)
   const onThreeDGestureRef = useRef(onThreeDGesture)
   const onViewportChangeRef = useRef(onViewportChange)
+  const onRegisterReplayPrepareRef = useRef(onRegisterReplayPrepare)
   /** Set while 3D is being switched on by a tilt gesture, so the toggle doesn't also snap the camera. */
   const gestureEnabledRef = useRef(false)
   const activeIdRef = useRef<string | null>(null)
@@ -347,7 +352,22 @@ export function MapCanvas({
     onRequestThreeDRef.current = onRequestThreeD
     onUserPanRef.current = onUserPan
     onViewportChangeRef.current = onViewportChange
-  }, [selected, onSelect, onPile, onThreeDGesture, onMapError, data, flightsForPilot, threeD, replay, onRequestThreeD, onUserPan, onViewportChange])
+    onRegisterReplayPrepareRef.current = onRegisterReplayPrepare
+  }, [
+    selected,
+    onSelect,
+    onPile,
+    onThreeDGesture,
+    onMapError,
+    data,
+    flightsForPilot,
+    threeD,
+    replay,
+    onRequestThreeD,
+    onUserPan,
+    onViewportChange,
+    onRegisterReplayPrepare,
+  ])
 
   const pinCtx = (): PinRenderCtx => ({
     data: dataRef.current,
@@ -506,6 +526,35 @@ export function MapCanvas({
       attrib?.classList.remove('maplibregl-compact-show')
       attrib?.removeAttribute('open')
       reportViewport()
+      onRegisterReplayPrepareRef.current?.({
+        prepare: async () => {
+          if (!readyRef.current) return
+          const reduced =
+            typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          const selected = selectedRef.current
+          const mapData = dataRef.current
+          if (selected && (selected.kind === 'flight' || selected.kind === 'track')) {
+            const coords = lineBoundsForItem(mapData, selected)
+            const bounds = coords ? boundsFromCoords(coords) : null
+            if (bounds) {
+              const mapHeight = map.getContainer().clientHeight
+              await prefetchReplayArea(map, bounds, {
+                instant: reduced,
+                padding: trackFitPadding(
+                  mapHeight,
+                  panelHeightRef.current,
+                  desktopInsetRef.current,
+                  topChromeInsetRef.current,
+                ),
+              })
+            }
+          }
+          if (threeDRef.current && !map.getTerrain()) {
+            applyThreeD(map, true, {tilt: false, animatePitch: false})
+          }
+          await flyoverRef.current?.prepareReplay({instant: reduced})
+        },
+      })
     })
     map.on('moveend', () => {
       renderPins(map, pinCtx(), markersRef, false)
@@ -530,6 +579,7 @@ export function MapCanvas({
     return () => {
       onRegisterZoom?.(null)
       onRegisterAttribution?.(null)
+      onRegisterReplayPrepareRef.current?.(null)
       resizeObserver.disconnect()
       flyoverRef.current?.dispose()
       flyoverRef.current = null
@@ -600,6 +650,8 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !selected) return
+    const replayState = replayRef.current.getState()
+    if (replayState.playing || replayState.visible) return
     focusSelection(map, data, selected, flyDurationFor(selected), panelHeight, desktopInsetLeft, topChromeInset)
   }, [selected, data, panelHeight, desktopInsetLeft, topChromeInset])
 
@@ -924,7 +976,7 @@ function renderPins(
     wanted.add(pin._id)
     if (markersRef.current.has(pin._id)) return
 
-    const thumb = pin.photo?.asset ? urlFor(pin.photo).width(80).height(80).fit('crop').url() : ''
+    const thumb = pin.photo?.asset ? mapMarkerThumbUrl(pin.photo) : ''
     const el = document.createElement('button')
     el.type = 'button'
     el.dataset.kind = 'pin'

@@ -75,7 +75,9 @@ function RecenterIcon({className = 'h-4 w-4'}: {className?: string}) {
 type Props = {
   replay: ReplayController
   /** Starts playing (and turns 3D on first, since the flyover needs the terrain). */
-  onPlay: () => void
+  onPlay: () => void | Promise<void>
+  /** Tiles/terrain preload before the first play tick. */
+  preparing?: boolean
   /**
    * `panel`: detail sidebar/sheet (dark). `light`: map popup card.
    * `floating`: phone floating bar or desktop overlay (glass wrapper applied separately).
@@ -91,6 +93,7 @@ type Props = {
 export function ReplayControls({
   replay,
   onPlay,
+  preparing = false,
   variant = 'light',
   compact = false,
   className = '',
@@ -118,7 +121,15 @@ export function ReplayControls({
     : variant === 'floating'
       ? 'min-h-11 min-w-11 rounded-full px-2 text-[12px] font-semibold md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px]'
       : 'min-h-11 min-w-11 px-2 text-[12px] md:min-h-10 md:min-w-12 md:px-2.5 md:text-[13px]'
-  const playLabel = variant === 'floating' ? (state.playing ? 'Pause' : 'Play') : state.playing ? 'Pause' : 'Replay'
+  const playLabel = preparing
+    ? 'Loading 3D…'
+    : variant === 'floating'
+      ? state.playing
+        ? 'Pause'
+        : 'Play'
+      : state.playing
+        ? 'Pause'
+        : 'Replay'
   const playIconClass = variant === 'floating' ? 'h-5 w-5' : 'h-4 w-4'
 
   const scrubber = dark ? (
@@ -146,13 +157,30 @@ export function ReplayControls({
       <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
         <button
           type="button"
-          onClick={() => (state.playing ? replay.pause() : onPlay())}
-          aria-label={state.playing ? 'Pause replay' : `Play ${noun} replay`}
+          disabled={preparing}
+          onClick={() => {
+            if (preparing) return
+            if (state.playing) replay.pause()
+            else void onPlay()
+          }}
+          aria-busy={preparing}
+          aria-label={
+            preparing ? 'Loading 3D terrain' : state.playing ? 'Pause replay' : `Play ${noun} replay`
+          }
           className={`tv-press flex items-center font-semibold ${playSize} ${
             dark ? 'bg-white text-[#111]' : 'bg-black text-white'
-          }`}
+          } ${preparing ? 'opacity-80' : ''}`}
         >
-          {state.playing ? <ReplayPauseIcon className={playIconClass} /> : <ReplayPlayIcon className={playIconClass} />}
+          {preparing ? (
+            <span
+              className={`inline-block animate-spin rounded-full border-2 border-current border-r-transparent ${playIconClass}`}
+              aria-hidden
+            />
+          ) : state.playing ? (
+            <ReplayPauseIcon className={playIconClass} />
+          ) : (
+            <ReplayPlayIcon className={playIconClass} />
+          )}
           {playLabel}
         </button>
         <div

@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 
 import type {FlightSeriesSample} from '@/lib/flight-log'
+import {shouldSeekOnPointerMove} from '@/lib/chart-profile-scrub'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {formatDurationSeconds} from '@/lib/format-duration'
 import {formatFeet} from '@/lib/elevation'
@@ -20,6 +21,8 @@ type Props = {
   /** The replay of this flight: its position is drawn as a cursor, and its moment fills the readout. */
   replay?: ReplayController
   compact?: boolean
+  /** Desktop sidebar / sheet panel (dark chrome). */
+  darkPanel?: boolean
 }
 
 const W = 300
@@ -37,13 +40,16 @@ export function FlightAltitudeChart({
   series,
   replay,
   compact = false,
+  darkPanel = false,
 }: Props) {
   const replayFrame = useReplayCursor(replay)
   const [fetched, setFetched] = useState<FlightSeriesSample[] | null>(null)
   const [done, setDone] = useState(series !== undefined)
   const samples = series !== undefined ? series : fetched
-  const [active, setActive] = useState<FlightSeriesSample | null>(null)
+  const [scrubSample, setScrubSample] = useState<FlightSeriesSample | null>(null)
+  const [hoverSample, setHoverSample] = useState<FlightSeriesSample | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const scrubbingRef = useRef(false)
 
   useEffect(() => {
     if (series !== undefined) return
@@ -63,9 +69,9 @@ export function FlightAltitudeChart({
     }
   }, [flightId, onScrub, series])
 
-  const pick = useCallback(
-    (clientX: number) => {
-      if (!samples?.length || !svgRef.current) return
+  const sampleAtClientX = useCallback(
+    (clientX: number): FlightSeriesSample | null => {
+      if (!samples?.length || !svgRef.current) return null
       const times = samples.map((s) => s.t)
       const tMin = Math.min(...times)
       const tSpan = Math.max(1, Math.max(...times) - tMin)
@@ -81,11 +87,36 @@ export function FlightAltitudeChart({
           bestDist = d
         }
       }
-      setActive(best)
+      return best
+    },
+    [samples],
+  )
+
+  const applyScrub = useCallback(
+    (clientX: number) => {
+      const best = sampleAtClientX(clientX)
+      if (!best) return
+      setScrubSample(best)
+      setHoverSample(null)
       onScrub(best)
     },
-    [samples, onScrub],
+    [onScrub, sampleAtClientX],
   )
+
+  const previewAt = useCallback(
+    (clientX: number) => {
+      const best = sampleAtClientX(clientX)
+      setHoverSample(best)
+    },
+    [sampleAtClientX],
+  )
+
+  const endScrub = useCallback(() => {
+    scrubbingRef.current = false
+    setScrubSample(null)
+    setHoverSample(null)
+    onScrub(null)
+  }, [onScrub])
 
   if (!done) {
     return <div className="h-[52px] animate-pulse rounded-lg bg-black/[0.05]" aria-hidden />
@@ -111,52 +142,86 @@ export function FlightAltitudeChart({
   const footerDuration =
     formatDurationSeconds(durationSeconds ?? tSpan) ?? formatElapsed(tSpan)
 
-  // The pointer wins while it's on the chart; otherwise the replay's moment is shown.
   const replayT = replayFrame ? tMin + replayFrame.t : null
-  const shown = active ?? (replayT != null ? nearestSample(samples, replayT) : null)
-  const cursorT = active ? active.t : replayT
+  const shown = scrubSample ?? hoverSample ?? (replayT != null ? nearestSample(samples, replayT) : null)
+  const cursorT = scrubSample ? scrubSample.t : hoverSample ? hoverSample.t : replayT
+
+  const chartWell = darkPanel ? 'bg-white/[0.08]' : 'bg-black/[0.03]'
 
   return (
-    <div>
+    <div className="flex flex-col gap-3">
       {shown ? (
-        <MotionReadout sample={shown} elapsedSeconds={shown.t - tMin} formatDuration={formatElapsed} />
+        <MotionReadout
+          sample={shown}
+          elapsedSeconds={shown.t - tMin}
+          formatDuration={formatElapsed}
+          darkPanel={darkPanel}
+        />
       ) : null}
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
-        className={`${compact ? 'h-[40px]' : 'h-[52px]'} w-full cursor-crosshair touch-none`}
-        role="img"
-        aria-label="Flight altitude over time"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          pick(e.clientX)
-        }}
-        onPointerMove={(e) => pick(e.clientX)}
-        onPointerUp={(e) => {
-          e.currentTarget.releasePointerCapture(e.pointerId)
-        }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'touch') return
-          setActive(null)
-          onScrub(null)
-        }}
+      <div
+        className={`relative shrink-0 overflow-hidden rounded-md ${chartWell} ${
+          compact ? 'min-h-[40px]' : 'min-h-[52px]'
+        }`}
       >
-        <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        {cursorT != null ? (
-          <line
-            x1={((cursorT - tMin) / tSpan) * W}
-            x2={((cursorT - tMin) / tSpan) * W}
-            y1={0}
-            y2={H}
-            stroke="#000"
-            strokeOpacity={0.15}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
-      </svg>
-      <p className="mt-1 text-[11px] text-black/40">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className={`block w-full cursor-crosshair touch-none ${compact ? 'h-10' : 'h-[52px]'}`}
+          role="img"
+          aria-label="Flight altitude over time"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            scrubbingRef.current = true
+            e.currentTarget.setPointerCapture(e.pointerId)
+            applyScrub(e.clientX)
+          }}
+          onPointerMove={(e) => {
+            if (shouldSeekOnPointerMove(scrubbingRef.current)) {
+              applyScrub(e.clientX)
+            } else {
+              previewAt(e.clientX)
+            }
+          }}
+          onPointerUp={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+            scrubbingRef.current = false
+          }}
+          onPointerCancel={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+            scrubbingRef.current = false
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'touch') return
+            setHoverSample(null)
+            if (!scrubbingRef.current) return
+            endScrub()
+          }}
+        >
+          <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {cursorT != null ? (
+            <line
+              x1={((cursorT - tMin) / tSpan) * W}
+              x2={((cursorT - tMin) / tSpan) * W}
+              y1={0}
+              y2={H}
+              stroke="#000"
+              strokeOpacity={0.15}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          ) : null}
+        </svg>
+      </div>
+      <p
+        className={`shrink-0 pb-1 text-[11px] leading-normal tabular-nums ${
+          darkPanel ? 'text-white/60' : 'text-black/55'
+        }`}
+      >
         {formatFeet(metersToFeet(chartMinH))} – {formatFeet(metersToFeet(chartMaxH))} · {footerDuration}
       </p>
     </div>
@@ -180,25 +245,32 @@ function MotionReadout({
   sample,
   elapsedSeconds,
   formatDuration,
+  darkPanel,
 }: {
   sample: FlightSeriesSample
   elapsedSeconds: number
   formatDuration: (s: number) => string
+  darkPanel: boolean
 }) {
   return (
-    <div className="mb-2 flex flex-nowrap gap-1 overflow-hidden">
-      <Chip label="Height" value={formatFeet(metersToFeet(sample.height))} />
-      <Chip label="Speed" value={`${(sample.speed * 2.237).toFixed(1)} mph`} />
-      <Chip label="Battery" value={`${Math.round(sample.battery)}%`} />
-      {sample.mode ? <Chip label="Mode" value={sample.mode} /> : null}
-      <Chip label="Time" value={formatDuration(elapsedSeconds)} />
+    <div className="flex flex-nowrap gap-1 overflow-hidden">
+      <Chip darkPanel={darkPanel} label="Height" value={formatFeet(metersToFeet(sample.height))} />
+      <Chip darkPanel={darkPanel} label="Speed" value={`${(sample.speed * 2.237).toFixed(1)} mph`} />
+      <Chip darkPanel={darkPanel} label="Battery" value={`${Math.round(sample.battery)}%`} />
+      {sample.mode ? <Chip darkPanel={darkPanel} label="Mode" value={sample.mode} /> : null}
+      <Chip darkPanel={darkPanel} label="Time" value={formatDuration(elapsedSeconds)} />
     </div>
   )
 }
 
-function Chip({label, value}: {label: string; value: string}) {
+function Chip({label, value, darkPanel}: {label: string; value: string; darkPanel: boolean}) {
   return (
-    <span className="min-w-0 shrink-0 truncate rounded-full bg-black/[0.06] px-2.5 py-1 text-[12px] font-medium tabular-nums text-black/70 last:shrink" title={label}>
+    <span
+      className={`min-w-0 shrink-0 truncate rounded-full px-2.5 py-1 text-[12px] font-medium tabular-nums last:shrink ${
+        darkPanel ? 'bg-white/10 text-white/80' : 'bg-black/[0.06] text-black/70'
+      }`}
+      title={label}
+    >
       {value}
     </span>
   )

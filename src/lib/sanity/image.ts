@@ -7,6 +7,21 @@ export function urlFor(source: SanityImageSource) {
   return builder.image(source)
 }
 
+/** Map pin marker (~28px css, 2–3× for retina). */
+export function mapMarkerThumbUrl(source: SanityImageSource) {
+  return urlFor(source).width(84).height(84).fit('crop').auto('format').quality(70).url()
+}
+
+/** Strip portrait card (~88–104px wide on screen, 2× asset). */
+export function stripPortraitThumbUrl(source: SanityImageSource) {
+  return urlFor(source).width(240).height(300).fit('crop').auto('format').quality(70).url()
+}
+
+/** Pile / landscape strip card. */
+export function stripLandscapeThumbUrl(source: SanityImageSource) {
+  return urlFor(source).width(240).height(165).fit('crop').auto('format').quality(70).url()
+}
+
 type ImageWithAlt = {
   alt?: string | null
 }

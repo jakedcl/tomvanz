@@ -6,13 +6,24 @@ import {lineCoordinates, type FlightDoc, type MapData, type SelectedItem} from '
 import {GROUND_CLEARANCE_METERS} from '@/lib/flyover/altitude'
 import {CameraFollower, easeToward, type CameraPose} from '@/lib/flyover/camera-follow'
 import {craftVisualForRouteActivity} from '@/lib/flyover/craft-models'
-import {cameraCourseWindow, courseOver, craftCourseWindow} from '@/lib/flyover/course-windows'
+import {courseOver, craftCourseWindow} from '@/lib/flyover/course-windows'
+import {
+  followDeadzoneMeters,
+  initialFollowBearing,
+  nudgeFramedCenter,
+} from '@/lib/flyover/framed-follow'
 import {browsePoseAfterExit} from '@/lib/flyover/exit-browse'
 import {followView} from '@/lib/flyover/follow-view'
 import {loadFlightTracks} from '@/lib/flyover/flight-tracks-client'
 import type {ReplayController, ReplayFrame} from '@/lib/flyover/replay-controller'
 import {distanceMeters, type ReplayTrack} from '@/lib/flyover/replay-track'
+import {waitForMapReplayReady} from '@/lib/flyover/replay-map-ready'
 import {LowPass} from '@/lib/flyover/smooth'
+import {
+  displayFlightPoints,
+  flightPathAltitudes,
+  sampleFlightPath3D,
+} from '@/lib/flyover/flight-path-display'
 import {fallbackHeight, type Point3} from '@/lib/flyover/track3d'
 import type {FlyoverLayer, MarkerState, TubeFlight} from './flyover-layer'
 
@@ -58,6 +69,11 @@ export type FlyoverHandle = {
   sync: () => void
   /** The flight whose floating tube is nearest a screen point (within `maxPx`), if tubes are showing. */
   pickFlight: (x: number, y: number, maxPx?: number) => {id: string; distance: number} | null
+  /**
+   * Ease to the chase view at the path start and wait for tiles/terrain to settle. Call before `replay.play()`
+   * so replay opens with one smooth move, not a later intro fighting other camera calls.
+   */
+  prepareReplay: (options?: {instant?: boolean}) => Promise<void>
   dispose: () => void
 }
 
@@ -157,6 +173,8 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
 
   // Kept by flight so the same array comes back each time (the layer skips rebuilding what hasn't changed).
   const fallbackTracks = new Map<string, Point3[]>()
+  /** Tube points for the open flight — drone snaps to this path in 3D replay. */
+  let selectedTubePoints: Point3[] | null = null
   const fallbackTrack = (flight: FlightDoc): Point3[] => {
     let track = fallbackTracks.get(flight._id)
     if (!track) {
@@ -172,6 +190,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (disposed) return
     if (!tubesWanted()) {
       layer?.setFlights([])
+      selectedTubePoints = null
       applyLineVisibility()
       return
     }
@@ -188,6 +207,14 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       items.push({id: flight._id, points: track ?? fallbackTrack(flight)})
     }
     active.setFlights(items)
+    const sid = selectedFlightId()
+    if (sid) {
+      const flight = flights.find((f) => f._id === sid)
+      const track = tracks.get(sid)
+      selectedTubePoints = track ?? (flight ? fallbackTrack(flight) : null)
+    } else {
+      selectedTubePoints = null
+    }
     applyLineVisibility()
   }
 
@@ -227,8 +254,9 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   // ---- Replay marker, trail and fades ----
 
   // Terrain readings jump when tiles load, so the ground glides; the marker's own height is already smooth.
-  const groundSmooth = new LowPass(0.45)
-  const altitudeSmooth = new LowPass(0.2)
+  const groundSmooth = new LowPass(0.55)
+  const altitudeSmooth = new LowPass(0.28)
+  const liftSmooth = new LowPass(0.65)
   let lastReplayT = -1
   let visualTs = 0
   /** The marker for the latest frame (the camera and the layer share it, so they never disagree by a frame). */
@@ -243,9 +271,27 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   const groundAt = (lng: number, lat: number) => map.queryTerrainElevation([lng, lat]) ?? 0
 
   let craftBearing = 0
-  let cameraBearing = 0
+  let lockedFollowBearing: number | null = null
+  let framedCenter: {lng: number; lat: number} | null = null
   let pathPitch = 0
   let pathDistance = 0
+
+  function resetFramedFollow() {
+    lockedFollowBearing = null
+    framedCenter = null
+  }
+
+  function syncFramedFollow(frame: ReplayFrame, track: ReplayTrack | null, zoom: number) {
+    if (!track || !deps.isThreeD() || flatFlyover()) return
+    const width = map.getContainer().clientWidth
+    if (lockedFollowBearing === null) {
+      lockedFollowBearing = initialFollowBearing(track, zoom, frame.lat)
+      framedCenter = {lng: frame.lng, lat: frame.lat}
+    }
+    if (!framedCenter) framedCenter = {lng: frame.lng, lat: frame.lat}
+    const deadzone = followDeadzoneMeters(frame.lat, zoom, width)
+    framedCenter = nudgeFramedCenter(framedCenter, {lng: frame.lng, lat: frame.lat}, deadzone)
+  }
 
   function metersPerPixelAt(lat: number, zoom: number) {
     return (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
@@ -254,14 +300,12 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   function refreshCourses(frame: ReplayFrame, track: ReplayTrack | null, followZoom: number) {
     if (!track) {
       craftBearing = frame.course
-      cameraBearing = frame.course
       pathDistance = frame.distanceFraction * 0
       return
     }
     pathDistance = frame.distanceFraction * track.lengthMeters
     const mpp = metersPerPixelAt(frame.lat, followZoom)
     craftBearing = courseOver(track, pathDistance, craftCourseWindow(mpp)) ?? frame.course
-    cameraBearing = courseOver(track, pathDistance, cameraCourseWindow(mpp)) ?? frame.course
     const rad = (craftBearing * Math.PI) / 180
     const lat0 = (frame.lat * Math.PI) / 180
     const dLat = (Math.cos(rad) * 8) / 111_320
@@ -315,9 +359,31 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     }
     const exaggeration = map.getTerrain()?.exaggeration ?? 1
     const takeoff = groundAt(frame.start.lng, frame.start.lat)
-    const raw = Math.max(takeoff + exaggeration * frame.height, groundAt(frame.lng, frame.lat) + GROUND_CLEARANCE_METERS)
-    // Smoothed, so the marker doesn't bob as map tiles refine; never under the ground.
-    const altitude = Math.max(altitudeSmooth.next(raw, dtSeconds), ground + GROUND_CLEARANCE_METERS)
+    const tubePts = selectedTubePoints
+    if (tubePts && tubePts.length >= 2) {
+      const smoothed = displayFlightPoints(tubePts)
+      const altitudes = flightPathAltitudes(smoothed, takeoff, exaggeration)
+      const onPath = sampleFlightPath3D(smoothed, altitudes, frame.distanceFraction)
+      if (onPath) {
+        const pathGround = groundSmooth.next(groundAt(onPath.lng, onPath.lat), dtSeconds)
+        const altitude = altitudeSmooth.next(onPath.altitude, dtSeconds)
+        return {
+          lng: onPath.lng,
+          lat: onPath.lat,
+          altitude,
+          ground: pathGround,
+          onGround: false,
+          color: selectedFlightColor(),
+          opacity: 1,
+          bearing: craftBearing,
+          pitch: 0,
+          visual: 'flight',
+          distance: pathDistance,
+        }
+      }
+    }
+    const raw = takeoff + exaggeration * frame.height
+    const altitude = altitudeSmooth.next(raw, dtSeconds)
     return {
       lng: frame.lng,
       lat: frame.lat,
@@ -453,6 +519,8 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   /** The camera is flying in to the start (or flying back): it isn't being steered frame by frame. */
   let introActive = false
   let introPending = false
+  /** Chase camera already eased in by `prepareReplay`; skip a second intro on play. */
+  let introWarmed = false
   let wasPlaying = false
 
   const bottomPadding = () => ({top: 0, left: 0, right: 0, bottom: Math.max(0, deps.getBottomInset?.() ?? 0)})
@@ -493,13 +561,18 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     const marker = lastMarker ?? computeMarker(frame, 1 / 60)
     const view = followView(frame.kind, frame.speed, deps.isThreeD())
     const flat = flatFlyover()
+    const track = replay.getTrack()
+    const zoom = view.zoom + followZoomOffset
+    syncFramedFollow(frame, track, zoom)
+    const center = framedCenter ?? {lng: frame.lng, lat: frame.lat}
+    const bearing = flat ? 0 : lockedFollowBearing ?? craftBearing
     const pose: CameraPose = {
-      lng: frame.lng,
-      lat: frame.lat,
+      lng: center.lng,
+      lat: center.lat,
       elevation: flat ? marker.ground : frame.kind === 'flight' ? marker.altitude : marker.ground,
-      bearing: cameraBearing,
+      bearing,
       pitch: view.pitch,
-      zoom: view.zoom + followZoomOffset,
+      zoom,
     }
     if (flat) return pose
     // Aim a little higher where the ground rises behind the marker, so the camera's smoothing lifts it early.
@@ -514,15 +587,11 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     followTs = now
     const target = targetPose(frame)
     const stepped = follower.step(dt, target)
-  if (frame.playing) {
-      stepped.lng = target.lng
-      stepped.lat = target.lat
-    }
     // Whatever the smoothing says, the camera is never allowed under the ground (a terrain tile that loads late
     // can leave the look-at point underground for a few frames); it just rises, and the smoothing carries on from there.
-    const lift = cameraLift(stepped)
-    let pose = lift > 0 ? {...stepped, elevation: stepped.elevation + lift} : stepped
-    if (frame.playing) pose = {...pose, lng: target.lng, lat: target.lat}
+    const rawLift = cameraLift(stepped)
+    const lift = rawLift > 0 ? liftSmooth.next(rawLift, dt) : liftSmooth.next(0, dt)
+    const pose = lift > 0.5 ? {...stepped, elevation: stepped.elevation + lift} : stepped
     follower.pose = pose
     map.jumpTo({
       center: [pose.lng, pose.lat],
@@ -628,23 +697,37 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
    * the ground under the start (the terrain may still be loading, so a height would be a guess); flying back
    * returns to the exact height the camera had.
    */
-  function flyToPose(pose: CameraPose, durationMs: number, exactHeight: boolean, done: () => void) {
+  function glideToPose(pose: CameraPose, durationMs: number, exactHeight: boolean, done: () => void) {
     if (exactHeight && !clampedOff) {
       map.setCenterClampedToGround(false)
       clampedOff = true
     }
-    map.once('moveend', done)
-    map.flyTo({
-      center: [pose.lng, pose.lat],
+    const far =
+      distanceMeters(map.getCenter().lng, map.getCenter().lat, pose.lng, pose.lat) > 2500 ||
+      Math.abs(map.getZoom() - pose.zoom) > 4
+    const duration = durationMs
+    const camera = {
+      center: [pose.lng, pose.lat] as [number, number],
       ...(exactHeight ? {elevation: pose.elevation} : {}),
       bearing: pose.bearing,
       pitch: pose.pitch,
       zoom: pose.zoom,
-      duration: durationMs,
-      curve: 1.25,
+      duration,
       essential: true,
       padding: bottomPadding(),
-    })
+    }
+    if (duration <= 0) {
+      map.jumpTo(camera)
+      done()
+      return
+    }
+    map.once('moveend', done)
+    // flyTo's default arc zooms out then back in — reads as a double zoom when starting replay.
+    if (far) {
+      map.flyTo({...camera, curve: 1, minZoom: Math.min(map.getZoom(), pose.zoom)})
+    } else {
+      map.easeTo(camera)
+    }
   }
 
   const needsIntro = (target: CameraPose) => {
@@ -662,8 +745,9 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     const ms = Math.min(3400, Math.max(1900, 1500 + Math.abs(map.getZoom() - target.zoom) * 180 + Math.min(km, 20) * 25))
     introActive = true
     replay.hold(ms + 200)
-    flyToPose(target, ms, false, () => {
+    glideToPose(target, ms, false, () => {
       introActive = false
+      introWarmed = true
       const state = replay.getState()
       if (state.visible && state.following && !state.reducedMotion && !returned) startFollow()
     })
@@ -710,7 +794,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       afterExitFlyover()
       return
     }
-    flyToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
+    glideToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
   }
 
   function returnToStart() {
@@ -731,7 +815,49 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     // Glide back to where we were, but pitch/bearing match the current 2D/3D toggle.
     stopFollow(false)
     const target = browsePoseAfterExit(point.pose, deps.isThreeD())
-    flyToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
+    glideToPose(target, RETURN_DURATION_MS, true, afterExitFlyover)
+  }
+
+  async function prepareReplay(options: {instant?: boolean} = {}) {
+    if (disposed) return
+    const frame = replay.getFrame()
+    const track = replay.getTrack()
+    if (!frame || !track) return
+    const instant = options.instant || replay.getState().reducedMotion
+    cancelIntro()
+    introWarmed = false
+    followZoomOffset = 0
+    liftSmooth.reset()
+    resetFramedFollow()
+    const view = followView(frame.kind, frame.speed, deps.isThreeD())
+    refreshCourses(frame, track, view.zoom)
+    lastMarker = computeMarker(frame, 1 / 60)
+    const target = targetPose(frame)
+    if (!instant && needsIntro(target)) {
+      introActive = true
+      await new Promise<void>((resolve) => {
+        glideToPose(target, 1600, false, () => {
+          introActive = false
+          introWarmed = true
+          resolve()
+        })
+      })
+    } else if (instant) {
+      follower.reset(target)
+      map.jumpTo({
+        center: [target.lng, target.lat],
+        bearing: target.bearing,
+        pitch: target.pitch,
+        zoom: target.zoom,
+        elevation: target.elevation,
+        padding: bottomPadding(),
+      })
+      introWarmed = true
+    } else {
+      introWarmed = true
+    }
+    await waitForMapReplayReady(map, [frame.lng, frame.lat], {instant, timeoutMs: 8000})
+    layer?.refreshTerrain()
   }
 
   function evaluateFollow() {
@@ -748,12 +874,16 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (introActive) return
     if (introPending && frame) {
       introPending = false
-      const target = targetPose(frame)
-      if (needsIntro(target)) {
-        startIntro(target)
-        return
+      if (introWarmed) {
+        replay.hold(0)
+      } else {
+        const target = targetPose(frame)
+        if (needsIntro(target)) {
+          startIntro(target)
+          return
+        }
+        replay.hold(0)
       }
-      replay.hold(0)
     }
     if (!following) startFollow()
     else if (followRaf === null && !state.playing) followRaf = requestAnimationFrame(followLoop)
@@ -766,16 +896,9 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     const dt = visualTs ? Math.min(0.25, (now - visualTs) / 1000) : 1 / 60
     visualTs = now
 
-    // Pressing Play: remember how things were (this runs inside the click, before 3D switches on or the camera moves),
-    // and give the camera time to fly in before the marker sets off.
     if (frame.playing && !wasPlaying) {
       returned = false
       if (!returnPoint) returnPoint = {pose: currentPose(), threeD: deps.isThreeD()}
-      const state = replay.getState()
-      if (state.following && !state.reducedMotion) {
-        introPending = true
-        replay.hold(INTRO_WAIT_MS)
-      }
     }
     wasPlaying = frame.playing
 
@@ -786,6 +909,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       lastMarker = null
       groundSmooth.reset()
       altitudeSmooth.reset()
+      liftSmooth.reset()
       lastReplayT = -1
       applyVisuals(null)
       removeRouteTrail()
@@ -797,6 +921,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (lastReplayT >= 0 && Math.abs(frame.t - lastReplayT) > frame.speed * 0.5 + 1) {
       groundSmooth.reset()
       altitudeSmooth.reset()
+      framedCenter = {lng: frame.lng, lat: frame.lat}
     }
     lastReplayT = frame.t
 
@@ -825,7 +950,18 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   const unsubscribeFrames = replay.subscribeFrames(onFrame)
   const unsubscribeState = replay.subscribeState(() => {
     const state = replay.getState()
+    if (state.playing && !wasPlaying) {
+      if (!returnPoint) returnPoint = {pose: currentPose(), threeD: deps.isThreeD()}
+      introPending = true
+      if (state.following && !state.reducedMotion && !introWarmed) {
+        replay.hold(INTRO_WAIT_MS)
+      } else if (introWarmed) {
+        replay.hold(400)
+      }
+    }
     if (!state.hasTrack) {
+      resetFramedFollow()
+      introWarmed = false
       lastMarker = null
       neon = 0
       markerOpacity = 0
@@ -840,6 +976,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     if (!state.visible && !state.playing && !state.hasTrack) {
       returned = false
     }
+    wasPlaying = state.playing
     evaluateFollow()
   })
   const unsubscribeEnded = replay.subscribeEnded(() => {
@@ -874,6 +1011,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       scheduleSync(0)
     },
     pickFlight: (x, y, maxPx) => (layer && tubesWanted() ? layer.pick(x, y, maxPx) : null),
+    prepareReplay: (options) => prepareReplay(options),
     dispose: () => {
       disposed = true
       if (syncTimer) clearTimeout(syncTimer)
