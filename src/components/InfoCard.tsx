@@ -1,13 +1,13 @@
 'use client'
 
-import {useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {CloseIcon} from './CloseIcon'
 import {ElevationChart} from './ElevationChart'
 import {FlightAltitudeChart} from './FlightAltitudeChart'
 import {ReplayControls} from './ReplayControls'
 import {PhotoShape} from './shapes'
-import {formatFeet, type RouteScrubPoint} from '@/lib/elevation'
+import {type RouteScrubPoint} from '@/lib/elevation'
 import {formatMiles} from '@/lib/geo'
 import type {FlightSeriesSample} from '@/lib/flight-log'
 import type {ReplayController} from '@/lib/flyover/replay-controller'
@@ -16,7 +16,7 @@ import {trackMiles} from '@/lib/track-mileage'
 import type {SanityImageSource} from '@sanity/image-url'
 import {infoCardCoverImage, infoCardLightboxImage, sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {lineCoordinates, type MapData, type SelectedItem} from '@/lib/sanity/types'
-import {formatDurationSeconds} from '@/lib/format-duration'
+import type {SnapName} from '@/lib/sheet-snap'
 import {formatMapDate} from '@/lib/format-map-date'
 import {
   dominantFlightModePill,
@@ -25,14 +25,8 @@ import {
 } from '@/lib/flight-display'
 import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {photoLink} from '@/lib/photo-link'
-import {
-  droneRegistry,
-  flightDroneColor,
-  photoAircraftLabel,
-  pinDroneColor,
-  pilotAircraftLabel,
-  resolveFlightPilot,
-} from '@/lib/pilot'
+import {aerialInfoCardStats, flightInfoCardStats} from '@/lib/map-item-labels'
+import {droneRegistry, flightDroneColor, pinDroneColor} from '@/lib/pilot'
 
 type Props = {
   data: MapData
@@ -54,6 +48,10 @@ type Props = {
   variant?: 'card' | 'panel'
   /** Phone sheet: title lives in the sheet header — skip the duplicate block here. */
   hideHeader?: boolean
+  /** Mobile sheet snap (collapse inline photo when the sheet is lowered). */
+  sheetSnap?: SnapName
+  /** Raised when the inline photo hero expands or collapses (panel photos only). */
+  onPhotoExpandedChange?: (expanded: boolean) => void
 }
 
 type LinkedPhoto = {_id: string; title?: string; photo?: {asset?: {_ref: string}}}
@@ -83,17 +81,7 @@ function cardModel(data: MapData, selected: SelectedItem, flightsForPilot: MapDa
   if (selected.kind === 'flight') {
     const flight = data.flights.find((item) => item._id === selected.id)
     if (!flight) return null
-    const when = formatMapDate(flight.startedAt) ?? undefined
-    const miles =
-      flight.distanceMeters != null && flight.distanceMeters > 0
-        ? formatMiles(flight.distanceMeters / 1609.344)
-        : null
-    const duration = formatDurationSeconds(flight.durationSeconds) ?? undefined
-    const maxHt =
-      flight.maxHeightMeters != null ? formatFeet(flight.maxHeightMeters * 3.28084) : null
-    const pilotLine = pilotAircraftLabel(resolveFlightPilot(flight, registry), flight.aircraft)
-    const stats = [when, flight.place, duration, miles, maxHt ? `${maxHt} max` : null, pilotLine]
-      .filter((item): item is string => Boolean(item))
+    const stats = flightInfoCardStats(flight, registry)
     return {
       title: flight.title,
       eyebrow: 'Flight',
@@ -130,12 +118,13 @@ function cardModel(data: MapData, selected: SelectedItem, flightsForPilot: MapDa
 
   const pin = data.pins.find((item) => item._id === selected.id)
   if (!pin) return null
-  const when = formatMapDate(pin.at) ?? undefined
-  const aircraftLine = pin.isDrone ? photoAircraftLabel(pin, flightsForPilot, registry) : undefined
+  const stats = pin.isDrone
+    ? aerialInfoCardStats(pin, flightsForPilot, registry)
+    : ([formatMapDate(pin.at)].filter((item): item is string => Boolean(item)) as string[])
   return {
     title: pin.title,
     eyebrow: pin.isDrone ? 'Aerial' : 'Photo',
-    stats: [when, aircraftLine].filter((item): item is string => Boolean(item)),
+    stats,
     body: pin.note ?? null,
     image: pin.photo?.asset ? pin.photo : null,
     imageAlt: sanityImageAlt(pin.photo, pin.title),
@@ -367,8 +356,11 @@ export function InfoCard({
   replayPreparing = false,
   variant = 'card',
   hideHeader = false,
+  sheetSnap,
+  onPhotoExpandedChange,
 }: Props) {
-  const [expanded, setExpanded] = useState(false)
+  const [thumbLightbox, setThumbLightbox] = useState(false)
+  const [photoExpanded, setPhotoExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkedPhotos, setLinkedPhotos] = useState<LinkedPhoto[]>([])
   // Which flight the series belongs to, so a slow load can never show one flight's log on another.
@@ -432,21 +424,43 @@ export function InfoCard({
     }
   }, [selected.id, selected.kind])
 
+  const sheetAllowsPhotoExpand = sheetSnap === undefined || sheetSnap === 'full'
+  const showPhotoExpanded = photoExpanded && sheetAllowsPhotoExpand
+
+  const setPanelPhotoExpanded = useCallback(
+    (next: boolean) => {
+      setPhotoExpanded(next)
+      onPhotoExpandedChange?.(next)
+    },
+    [onPhotoExpandedChange],
+  )
+
+  const togglePanelPhoto = () => setPanelPhotoExpanded(!showPhotoExpanded)
+
   useEffect(() => {
-    if (expanded) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') return
+      if (showPhotoExpanded) {
         event.stopPropagation()
-        onClose()
+        setPanelPhotoExpanded(false)
+        return
       }
+      if (thumbLightbox) {
+        event.stopPropagation()
+        setThumbLightbox(false)
+        return
+      }
+      event.stopPropagation()
+      onClose()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose, expanded])
+  }, [onClose, showPhotoExpanded, thumbLightbox, setPanelPhotoExpanded])
 
   if (!card) return null
 
   const cover = card.image ? infoCardCoverImage(card.image) : null
+  const fullPhoto = card.image ? infoCardLightboxImage(card.image) : null
 
   const share = async () => {
     const url = new URL('/map', window.location.origin)
@@ -491,19 +505,63 @@ export function InfoCard({
     : null
 
   const panelPhotoHero =
-    variant === 'panel' && card.isPhoto && cover ? (
-      <div className="relative w-full overflow-hidden bg-neutral-900 max-md:max-h-[min(38dvh,210px)]">
-        <div className="relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover.src} alt={card.imageAlt} className="h-full w-full object-cover" />
-        </div>
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="tv-press absolute bottom-2 right-2 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm md:bottom-4 md:right-4 md:px-4 md:py-2.5 md:text-[14px]"
+    variant === 'panel' && card.isPhoto && cover && fullPhoto ? (
+      <div
+        data-photo-expanded={showPhotoExpanded ? 'true' : 'false'}
+        className="relative w-full shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none"
+      >
+        <div
+          className={`relative w-full ${showPhotoExpanded ? 'flex min-h-[200px] items-center justify-center px-2 py-3 md:px-3' : 'overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
         >
-          View full size
-        </button>
+          <div
+            className={
+              showPhotoExpanded
+                ? 'flex w-full items-center justify-center'
+                : 'relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto'
+            }
+          >
+            <button
+              type="button"
+              onClick={togglePanelPhoto}
+              aria-label={showPhotoExpanded ? 'Show smaller photo preview' : 'View photo full size in panel'}
+              aria-expanded={showPhotoExpanded}
+              className={
+                showPhotoExpanded
+                  ? 'tv-press block w-full max-w-full'
+                  : 'tv-press block h-full w-full cursor-zoom-in'
+              }
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={showPhotoExpanded ? fullPhoto.src : cover.src}
+                srcSet={showPhotoExpanded ? fullPhoto.srcSet : cover.srcSet}
+                sizes={showPhotoExpanded ? fullPhoto.sizes : cover.sizes}
+                alt={card.imageAlt}
+                className={
+                  showPhotoExpanded
+                    ? 'mx-auto max-h-[min(70dvh,880px)] w-full object-contain md:max-h-[min(62dvh,760px)]'
+                    : 'h-full w-full object-cover'
+                }
+              />
+            </button>
+          </div>
+        </div>
+        <div
+          className={
+            showPhotoExpanded
+              ? 'flex justify-end border-t border-white/10 px-3 py-2'
+              : 'pointer-events-none absolute inset-x-0 bottom-0 flex justify-end p-2 md:p-4'
+          }
+        >
+          <button
+            type="button"
+            onClick={togglePanelPhoto}
+            aria-expanded={showPhotoExpanded}
+            className="tv-press pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-black/55 px-4 py-2 text-[13px] font-semibold text-white backdrop-blur-sm md:text-[14px]"
+          >
+            {showPhotoExpanded ? 'Show less' : 'View full size'}
+          </button>
+        </div>
       </div>
     ) : null
 
@@ -559,7 +617,7 @@ export function InfoCard({
       {hideHeader ? null : (
         <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
           {variant === 'panel' && card.isPhoto && cover ? null : (
-            <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setExpanded(true)}>
+            <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setThumbLightbox(true)}>
               {thumbSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
@@ -674,8 +732,8 @@ export function InfoCard({
         </div>
       ) : null}
 
-      {expanded && card.image ? (
-        <Lightbox image={card.image} alt={card.imageAlt} onClose={() => setExpanded(false)} />
+      {thumbLightbox && card.image ? (
+        <Lightbox image={card.image} alt={card.imageAlt} onClose={() => setThumbLightbox(false)} />
       ) : null}
       {copied ? <p className="sr-only" role="status">Link copied</p> : null}
     </article>

@@ -238,6 +238,13 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     return () => window.removeEventListener('popstate', onPop)
   }, [selected, isDesktop])
 
+  const onPhotoExpandedChange = useCallback(
+    (expanded: boolean) => {
+      if (!isDesktop) setSnap(expanded ? 'full' : 'half')
+    },
+    [isDesktop],
+  )
+
   const pickResult = useCallback(
     (item: ResultItem) => {
       setSearchOpen(false)
@@ -262,6 +269,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       flightsForPilot={allData.flights}
       selected={card}
       sheetBody={!isDesktop}
+      sheetSnap={!isDesktop ? snap : undefined}
+      onPhotoExpandedChange={onPhotoExpandedChange}
       onBack={navigateBack}
       replay={replay}
       // Dragging along a profile moves the replay marker there (and pauses it).

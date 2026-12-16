@@ -3,7 +3,6 @@
 import {useEffect, useRef, type Ref} from 'react'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
-import {formatMiles} from '@/lib/geo'
 import {droneColorForPilot, FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {
@@ -25,6 +24,7 @@ import {
   type MainChip,
 } from '@/lib/map-chip-filters'
 import {formatMapDate} from '@/lib/format-map-date'
+import {formatSearchResultMeta} from '@/lib/map-item-labels'
 import {useMediaQuery} from '@/lib/use-media-query'
 import {useMounted} from '@/lib/use-mounted'
 
@@ -259,7 +259,7 @@ export function ResultsList({
         ) : (
           results.map((item) => {
             const date = formatMapDate(item.date)
-            const meta = [item.label, date, item.miles ? formatMiles(item.miles) : null].filter(Boolean).join(' · ')
+            const meta = formatSearchResultMeta({label: item.label, date, miles: item.miles})
             return (
               <li
                 key={`${item.kind}-${item.id}`}
