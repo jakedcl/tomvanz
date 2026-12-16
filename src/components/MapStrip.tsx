@@ -357,7 +357,7 @@ function useStripWindow(count: number, scrollerRef: RefObject<HTMLDivElement | n
       el.removeEventListener('scroll', update)
       observer.disconnect()
     }
-  }, [update, count])
+  }, [update, count, scrollerRef])
 
   return range
 }

@@ -431,10 +431,6 @@ export function InfoCard({
   }, [selected.id, selected.kind])
 
   useEffect(() => {
-    if (selected.kind !== 'track') setRouteState(null)
-  }, [selected.id, selected.kind])
-
-  useEffect(() => {
     if (expanded) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
