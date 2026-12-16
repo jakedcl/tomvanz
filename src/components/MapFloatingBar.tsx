@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {SearchBar, FilterChipRow, MainFilterChips, ResultsList} from './MapSearch'
 import {MapMoreMenu} from './MapMoreMenu'
 import {CloseIcon} from './CloseIcon'
 import {TomVanzLogo} from './TomVanzLogo'
-import {useSearchPanelMotion} from './use-search-panel-motion'
+import {useMediaQuery} from '@/lib/use-media-query'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
 
 type Props = {
@@ -23,6 +23,11 @@ type Props = {
   embedded?: boolean
 }
 
+function syncHeaderClipVar(surface: HTMLDivElement | null, header: HTMLDivElement | null) {
+  if (!surface || !header) return
+  surface.style.setProperty('--tv-search-panel-header', `${header.offsetHeight}px`)
+}
+
 export function MapFloatingBar({
   siteName,
   state,
@@ -36,15 +41,42 @@ export function MapFloatingBar({
   embedded,
 }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const [panelLinger, setPanelLinger] = useState(searchOpen)
   const panelInputRef = useRef<HTMLInputElement | null>(null)
-  const panelHeaderRef = useRef<HTMLDivElement | null>(null)
   const panelSurfaceRef = useRef<HTMLDivElement | null>(null)
-  const [headerPx, setHeaderPx] = useState(56)
-  const [panelHeight, setPanelHeight] = useState<number | undefined>()
-  const {visible: panelVisible, motion: panelMotion} = useSearchPanelMotion(searchOpen)
+  const panelHeaderRef = useRef<HTMLDivElement | null>(null)
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+  const showPanel = searchOpen || panelLinger
+  const showCollapsedBar = !showPanel
+
+  const bindPanelSurface = useCallback((node: HTMLDivElement | null) => {
+    panelSurfaceRef.current = node
+    syncHeaderClipVar(node, panelHeaderRef.current)
+  }, [])
+
+  const bindPanelHeader = useCallback((node: HTMLDivElement | null) => {
+    panelHeaderRef.current = node
+    syncHeaderClipVar(panelSurfaceRef.current, node)
+  }, [])
+
+  const openSearch = () => {
+    setPanelLinger(true)
+    onSearchOpenChange(true)
+  }
 
   const closeSearch = () => onSearchOpenChange(false)
-  const showCollapsedBar = !searchOpen && !panelVisible
+
+  const finishPanelExit = useCallback(() => {
+    setPanelLinger(false)
+  }, [])
+
+  const onPanelTransitionEnd = (event: React.TransitionEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (!searchOpen && (event.propertyName === 'clip-path' || (reduceMotion && event.propertyName === 'opacity'))) {
+      finishPanelExit()
+    }
+  }
 
   useEffect(() => {
     if (!searchOpen) return
@@ -53,7 +85,7 @@ export function MapFloatingBar({
   }, [searchOpen])
 
   useEffect(() => {
-    if (!panelVisible) return
+    if (!showPanel) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -62,33 +94,14 @@ export function MapFloatingBar({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [panelVisible, onSearchOpenChange])
+  }, [showPanel, onSearchOpenChange])
 
-  useLayoutEffect(() => {
-    if (!panelVisible || !panelHeaderRef.current) return
-    const headerEl = panelHeaderRef.current
-    const id = requestAnimationFrame(() => setHeaderPx(headerEl.offsetHeight))
-    return () => cancelAnimationFrame(id)
-  }, [panelVisible, panelMotion])
-
-  useLayoutEffect(() => {
-    if (!panelVisible || panelMotion !== 'open') return
-    const el = panelSurfaceRef.current
-    if (!el) return
-    const sync = () => setPanelHeight(el.scrollHeight)
-    const id = requestAnimationFrame(sync)
-    const observer = new ResizeObserver(sync)
-    observer.observe(el)
-    return () => {
-      cancelAnimationFrame(id)
-      observer.disconnect()
-    }
-  }, [panelVisible, panelMotion, results, total, state.query, state])
-
-  const panelStyle = {
-    '--tv-search-panel-header': `${headerPx}px`,
-    ...(panelMotion === 'open' && panelHeight !== undefined ? {height: panelHeight} : {}),
-  } as CSSProperties
+  useEffect(() => {
+    if (!showPanel || searchOpen) return
+    const ms = reduceMotion ? 140 : 320
+    const id = window.setTimeout(finishPanelExit, ms)
+    return () => window.clearTimeout(id)
+  }, [showPanel, searchOpen, reduceMotion, finishPanelExit])
 
   const outer = embedded
     ? 'flex w-full flex-col items-center gap-2'
@@ -106,11 +119,7 @@ export function MapFloatingBar({
               >
                 <TomVanzLogo siteName={siteName} />
               </Link>
-              <SearchBar
-                state={state}
-                onChange={onChange}
-                onFocus={() => onSearchOpenChange(true)}
-              />
+              <SearchBar state={state} onChange={onChange} onFocus={openSearch} />
               <MainFilterChips
                 state={state}
                 onChange={onChange}
@@ -135,27 +144,26 @@ export function MapFloatingBar({
           </>
         ) : null}
       </div>
-      {panelVisible ? (
+      {showPanel ? (
         <>
           <button
             type="button"
             aria-label="Close search"
-            data-motion={panelMotion}
+            data-open={searchOpen ? 'true' : 'false'}
             className="tv-search-panel-backdrop pointer-events-auto fixed inset-0 z-20 bg-black/45"
             onClick={closeSearch}
           />
           <div
-            ref={panelSurfaceRef}
-            data-motion={panelMotion}
-            style={panelStyle}
+            ref={bindPanelSurface}
+            data-open={searchOpen ? 'true' : 'false'}
+            onTransitionEnd={onPanelTransitionEnd}
             className="tv-glass-2 tv-search-panel-surface pointer-events-auto fixed left-1/2 z-30 flex h-auto w-[calc(100vw-32px)] max-w-[min(600px,calc(100vw-32px))] flex-col overflow-hidden rounded-3xl top-[calc(8px+env(safe-area-inset-top))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-16px)]"
             role="dialog"
             aria-modal="true"
             aria-label="Search"
-            aria-hidden={!searchOpen && panelMotion === 'exit'}
           >
             <div
-              ref={panelHeaderRef}
+              ref={bindPanelHeader}
               className="flex shrink-0 items-center gap-1 border-b border-white/10 px-2 py-2 md:gap-2 md:px-3"
             >
               <Link
@@ -180,35 +188,33 @@ export function MapFloatingBar({
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="tv-search-panel-body flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-white/10 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
-                <div className="flex min-w-min flex-col gap-1.5 md:min-w-0">
-                  <MainFilterChips
-                    state={state}
-                    onChange={onChange}
-                    filterGroups={filterGroups}
-                    mobileGlass
-                    className="flex-nowrap max-md:w-max"
-                  />
-                  <FilterChipRow
-                    state={state}
-                    onChange={onChange}
-                    filterGroups={filterGroups}
-                    showMain={false}
-                  />
-                </div>
+            <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-white/10 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
+              <div className="flex min-w-min flex-col gap-1.5 md:min-w-0">
+                <MainFilterChips
+                  state={state}
+                  onChange={onChange}
+                  filterGroups={filterGroups}
+                  mobileGlass
+                  className="flex-nowrap max-md:w-max"
+                />
+                <FilterChipRow
+                  state={state}
+                  onChange={onChange}
+                  filterGroups={filterGroups}
+                  showMain={false}
+                />
               </div>
-              <ResultsList
-                results={results}
-                total={total}
-                onPick={(item) => {
-                  onPick(item)
-                  onSearchOpenChange(false)
-                }}
-                variant="panel"
-                embedded
-              />
             </div>
+            <ResultsList
+              results={results}
+              total={total}
+              onPick={(item) => {
+                onPick(item)
+                onSearchOpenChange(false)
+              }}
+              variant="panel"
+              embedded
+            />
           </div>
         </>
       ) : null}
