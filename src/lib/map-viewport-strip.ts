@@ -59,7 +59,7 @@ export function resultItemInViewport(data: MapData, item: ResultItem, view: View
 
 /**
  * Items for the bottom strip: same order and membership rules as the results list, but only rows that
- * intersect the current map view and can be drawn as strip cards.
+ * intersect the current map view (routes and flights without photos still get route-art cards).
  */
 export function viewportStripItems(
   allData: MapData,

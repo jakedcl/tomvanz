@@ -4,6 +4,7 @@ import {
   latestStripItems,
   mainChipFromState,
   stateFromMainChip,
+  stripItemsForResults,
   toggleMapSubChip,
 } from './map-chip-filters'
 import {applyMapFilters, emptyMapFilters, filterOptions} from './map-filters'
@@ -125,5 +126,37 @@ describe('latestStripItems', () => {
     expect(kinds).toContain('track:t1')
     expect(kinds).toContain('pin:p-loose')
     expect(kinds).not.toContain('pin:p-cover')
+  })
+})
+
+describe('stripItemsForResults', () => {
+  it('includes tracks and flights even without a cover photo', () => {
+    const bare: MapData = {
+      ...data,
+      flights: [
+        {
+          _id: 'f-bare',
+          title: 'No cover flight',
+          path: {type: 'LineString', coordinates: '[[0,0],[1,1]]'},
+          startedAt: '2025-02-01T00:00:00Z',
+        },
+      ],
+      tracks: [
+        {
+          _id: 't-bare',
+          title: 'No photo hike',
+          activity: 'hike',
+          route: {type: 'LineString', coordinates: '[[0,0],[1,1]]'},
+          startedAt: '2025-02-02T00:00:00Z',
+        },
+      ],
+      pins: [],
+    }
+    const rows = [
+      {kind: 'track' as const, id: 't-bare', title: '', label: '', date: undefined, photo: undefined, miles: null},
+      {kind: 'flight' as const, id: 'f-bare', title: '', label: '', date: undefined, photo: undefined, miles: null},
+    ]
+    const items = stripItemsForResults(bare, bare, rows)
+    expect(items.map((i) => `${i.kind}:${i.id}`)).toEqual(['track:t-bare', 'flight:f-bare'])
   })
 })

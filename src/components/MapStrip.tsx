@@ -189,6 +189,9 @@ function pilotDotColor(data: MapData, item: StripItem): string {
     const pilot = resolveFlightPilot(item.flight, registry)
     return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
   }
+  if (item.kind === 'track') {
+    return trackColor(item.track.activity ?? 'other')
+  }
   if (item.kind === 'pin' && item.pin.isDrone) {
     return pinDroneColor(item.pin, data.flights, registry)
   }
@@ -213,12 +216,25 @@ function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
     item.kind === 'pin' ? item.pin.photo : item.kind === 'flight' ? item.cover : item.cover
   const thumbUrl = cover?.asset ? urlFor(cover).width(320).height(400).fit('crop').url() : null
   const date = formatMapDate(dateOfStripItem(item))
+  const registry = droneRegistry(data.drones)
+  let routeArt: StripCardContent['routeArt']
+  if (!thumbUrl) {
+    if (item.kind === 'track') {
+      routeArt = {
+        color: trackColor(item.track.activity ?? 'other'),
+        dashed: footRouteDashed(item.track.activity ?? 'other'),
+      }
+    } else if (item.kind === 'flight') {
+      routeArt = {color: flightDroneColor(item.flight, registry), dashed: false}
+    }
+  }
   return {
     layout: 'portrait',
     title: titleOfStripItem(item),
     thumbUrl,
     thumbAlt: cover ? sanityImageAlt(cover, titleOfStripItem(item)) : titleOfStripItem(item),
     badge: {label: typeBadge(item), dotColor: pilotDotColor(data, item)},
+    routeArt,
     metaLine: stripPilotLine(data, item) ?? undefined,
     captionSecondary: date ?? undefined,
   }
