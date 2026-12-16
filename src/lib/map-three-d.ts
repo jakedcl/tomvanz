@@ -3,6 +3,8 @@ import type {Map as MapLibreMap} from 'maplibre-gl'
 export const DEM_SOURCE_ID = 'terrain-dem'
 export const TILT_PITCH = 62
 export const TERRAIN_EXAGGERATION = 1.4
+/** Mapzen Terrarium tiles on AWS are only published through z15; MapLibre overzooms above that. */
+export const TERRAIN_DEM_MAX_ZOOM = 15
 
 const DEFAULT_DEM =
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
@@ -28,7 +30,7 @@ export function applyThreeD(map: MapLibreMap, on: boolean, options: ApplyThreeDO
     preserveBearing = false,
     animatePitch = true,
     demTiles = DEFAULT_DEM,
-    demMaxZoom = 16,
+    demMaxZoom = TERRAIN_DEM_MAX_ZOOM,
     exaggeration = TERRAIN_EXAGGERATION,
   } = options
   if (on) {
