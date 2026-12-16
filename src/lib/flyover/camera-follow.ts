@@ -67,7 +67,7 @@ export function smoothDampAngle(
 }
 
 /** How long (seconds) each part of the camera takes to catch up. Position is quick; zoom and tilt are lazier. */
-const SMOOTH_TIME = {position: 0.28, elevation: 0.7, bearing: 0.9, pitch: 1.0, zoom: 1.3}
+const SMOOTH_TIME = {position: 0.38, elevation: 0.85, bearing: 1.05, pitch: 1.1, zoom: 1.45}
 
 const SETTLED = {position: 2e-7, elevation: 0.2, bearing: 0.1, pitch: 0.1, zoom: 0.01}
 

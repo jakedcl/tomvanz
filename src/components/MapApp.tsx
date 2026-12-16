@@ -161,10 +161,27 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   // Tilting the map by hand turns 3D on. No how-to hint: they clearly know how to move around.
   const startThreeDFromGesture = useCallback(() => setThreeD(true), [])
 
-  const startReplay = useCallback(() => {
-    changeThreeD(true)
-    replay.play()
-  }, [replay])
+  const replayPrepareRef = useRef<(() => Promise<void>) | null>(null)
+  const [replayPreparing, setReplayPreparing] = useState(false)
+
+  const startReplay = useCallback(async () => {
+    if (replayPreparing) return
+    if (replay.getState().playing) {
+      replay.pause()
+      return
+    }
+    setReplayPreparing(true)
+    try {
+      changeThreeD(true)
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      })
+      await replayPrepareRef.current?.()
+      replay.play()
+    } finally {
+      setReplayPreparing(false)
+    }
+  }, [replay, replayPreparing])
 
   // Any new selection (or a tap on empty map) closes the pile strip.
   // On a phone, choosing something raises the sheet to show it.
@@ -255,6 +272,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         if (point) replay.seekFraction(point.fraction)
       }}
       onPlay={startReplay}
+      replayPreparing={replayPreparing}
       onOpenPhoto={(id) => select({kind: 'pin', id})}
       onOpenItem={select}
     />
@@ -339,6 +357,9 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             onRegisterZoom={setMapZoom}
             onRegisterAttribution={setMapAttribution}
             onViewportChange={onViewportChange}
+            onRegisterReplayPrepare={(api) => {
+              replayPrepareRef.current = api?.prepare ?? null
+            }}
           />
         )}
         {!mapFailed && loadFailed ? (
@@ -409,6 +430,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           <ReplayBar
             replay={replay}
             onPlay={startReplay}
+            preparing={replayPreparing}
             className={`absolute z-40 max-md:inset-x-3 md:z-30 ${
               !isDesktop
                 ? 'bottom-[calc(10px+env(safe-area-inset-bottom))] md:inset-x-4 md:bottom-[calc(12px+env(safe-area-inset-bottom))]'

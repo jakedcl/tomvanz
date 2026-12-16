@@ -332,6 +332,21 @@ describe('smoothDamp (the spring that moves the camera)', () => {
   })
 })
 
+describe('smoothRelativeHeights', () => {
+  it('smooths height spikes without moving lat/lng', async () => {
+    const {smoothRelativeHeights} = await import('./path-heights')
+    const points = [
+      [0, 0, 10],
+      [0, 0, 80],
+      [0, 0, 12],
+    ] as [number, number, number][]
+    const out = smoothRelativeHeights(points, 1)
+    expect(out[1]![2]).toBeLessThan(80)
+    expect(out[1]![2]).toBeGreaterThan(30)
+    expect(out[1]![0]).toBe(0)
+  })
+})
+
 describe('LowPass', () => {
   it('smooths jitter, and glides through a big sudden change instead of jumping', () => {
     const filter = new LowPass(0.2)
