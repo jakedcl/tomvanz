@@ -1,6 +1,7 @@
 'use client'
 
 import {useEffect, useRef, type Ref} from 'react'
+import {CloseIcon} from './CloseIcon'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
@@ -88,9 +89,9 @@ export function SearchBar({
           type="button"
           onClick={onClearQuery}
           aria-label="Clear search"
-          className="tv-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold text-sky-400"
+          className="tv-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
         >
-          ×
+          <CloseIcon className="h-4 w-4" />
         </button>
       ) : null}
     </div>
