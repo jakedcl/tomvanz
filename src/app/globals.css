@@ -199,8 +199,9 @@ html.tv-map-page body {
 }
 
 @media (max-width: 767px) {
+  /* Below the filter chrome (not just the 2D stack), so credits do not cover pills. */
   [data-map-ui] .maplibregl-ctrl-bottom-right {
-    top: calc(env(safe-area-inset-top) + 8px + var(--tv-zoom-top, 96px)) !important;
+    top: calc(env(safe-area-inset-top) + var(--tv-chrome-bottom, var(--tv-zoom-top, 120px)) + 8px) !important;
   }
 
   [data-map-ui] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {

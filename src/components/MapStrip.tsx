@@ -96,17 +96,17 @@ function StripCard({
             </span>
           ) : null}
           <div className="tv-photo-caption pointer-events-none absolute inset-0" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1.5 pt-6 md:px-2 md:pb-2 md:pt-7">
-            <p className="tv-strip-card-title line-clamp-2 text-[12px] font-semibold leading-[1.2] text-white md:text-[13px]">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-1.5 pb-1.5 pt-5 md:px-2 md:pb-2 md:pt-6">
+            <p className="tv-strip-card-title line-clamp-2 text-[12px] font-semibold leading-[1.15] text-white md:text-[13px]">
               {content.title}
             </p>
             {content.metaLine ? (
-              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/78">
+              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/82">
                 {content.metaLine}
               </p>
             ) : null}
             {content.captionSecondary ? (
-              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/78">
+              <p className="tv-strip-card-date mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/72 tabular-nums">
                 {content.captionSecondary}
               </p>
             ) : null}
@@ -160,6 +160,13 @@ function typeBadge(item: StripItem): string {
   return item.pin.isDrone ? 'Aerial' : 'Photo'
 }
 
+/** Pilot + aircraft, shortened for narrow strip cards (keeps model readable). */
+function stripPilotLine(data: MapData, item: StripItem): string | null {
+  const line = pilotLine(data, item)
+  if (!line) return null
+  return line.replace(/\bDJI\s+/gi, '')
+}
+
 function pilotLine(data: MapData, item: StripItem): string | null {
   const registry = droneRegistry(data.drones)
   if (item.kind === 'flight') {
@@ -206,16 +213,14 @@ function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
     item.kind === 'pin' ? item.pin.photo : item.kind === 'flight' ? item.cover : item.cover
   const thumbUrl = cover?.asset ? urlFor(cover).width(320).height(400).fit('crop').url() : null
   const date = formatMapDate(dateOfStripItem(item))
-  const pilot = pilotLine(data, item)
-  const metaLine =
-    pilot && date ? `${pilot} · ${date}` : (pilot ?? date ?? undefined)
   return {
     layout: 'portrait',
     title: titleOfStripItem(item),
     thumbUrl,
     thumbAlt: cover ? sanityImageAlt(cover, titleOfStripItem(item)) : titleOfStripItem(item),
     badge: {label: typeBadge(item), dotColor: pilotDotColor(data, item)},
-    metaLine,
+    metaLine: stripPilotLine(data, item) ?? undefined,
+    captionSecondary: date ?? undefined,
   }
 }
 
