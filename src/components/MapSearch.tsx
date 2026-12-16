@@ -1,7 +1,6 @@
 'use client'
 
 import {useEffect, useRef, type Ref} from 'react'
-import {CloseIcon} from './CloseIcon'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
@@ -54,21 +53,16 @@ export function SearchBar({
   onChange,
   onFocus,
   inputRef,
-  showClear,
-  onClearQuery,
   hideNativeClear,
 }: FilterProps & {
   onFocus?: () => void
   inputRef?: Ref<HTMLInputElement>
-  showClear?: boolean
-  onClearQuery?: () => void
   hideNativeClear?: boolean
 }) {
   const mounted = useMounted()
   const narrow = useMediaQuery('(max-width: 767px)')
   const placeholder =
     mounted && narrow ? 'Search' : 'Search photos, routes, and flights'
-  const hasQuery = state.query.trim().length > 0
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <SearchIcon />
@@ -84,16 +78,6 @@ export function SearchBar({
           hideNativeClear ? '[&::-webkit-search-cancel-button]:hidden' : ''
         }`}
       />
-      {showClear && hasQuery ? (
-        <button
-          type="button"
-          onClick={onClearQuery}
-          aria-label="Clear search"
-          className="tv-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
-        >
-          <CloseIcon className="h-4 w-4" />
-        </button>
-      ) : null}
     </div>
   )
 }

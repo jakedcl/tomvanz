@@ -124,8 +124,6 @@ export function MapFloatingBar({
                 inputRef={panelInputRef}
                 state={state}
                 onChange={onChange}
-                onClearQuery={() => onChange({...state, query: ''})}
-                showClear
                 hideNativeClear
               />
               <MapMoreMenu onOpenChange={setMoreMenuOpen} />
