@@ -17,7 +17,6 @@ type Props = {
   onPick: (item: ResultItem) => void
   searchOpen: boolean
   onSearchOpenChange: (open: boolean) => void
-  centered?: boolean
   /** Inside MapChrome (not absolutely positioned). */
   embedded?: boolean
 }
@@ -32,7 +31,6 @@ export function MapFloatingBar({
   onPick,
   searchOpen,
   onSearchOpenChange,
-  centered,
   embedded,
 }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
@@ -60,9 +58,7 @@ export function MapFloatingBar({
 
   const outer = embedded
     ? 'flex w-full flex-col items-center gap-2'
-    : `pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
-        centered ? 'md:pl-[416px]' : ''
-      }`
+    : 'pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6'
 
   return (
     <div className={outer}>

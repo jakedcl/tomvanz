@@ -15,7 +15,6 @@ type Props = {
   onPick: (item: ResultItem) => void
   searchOpen: boolean
   onSearchOpenChange: (open: boolean) => void
-  centered?: boolean
   threeD: boolean
   onChangeThreeD: (next: boolean) => void
   hideZoom?: boolean
@@ -39,7 +38,6 @@ export function MapChrome({
   onPick,
   searchOpen,
   onSearchOpenChange,
-  centered,
   threeD,
   onChangeThreeD,
   hideZoom,
@@ -79,7 +77,7 @@ export function MapChrome({
     >
       <div
         ref={contentRef}
-        className={`flex min-w-0 flex-col gap-2 px-4 md:px-6 ${centered ? 'md:pl-[416px]' : ''}`}
+        className="flex min-w-0 flex-col gap-2 px-4 md:px-6"
       >
         <MapFloatingBar
           siteName={siteName}
@@ -91,7 +89,6 @@ export function MapChrome({
           onPick={onPick}
           searchOpen={searchOpen}
           onSearchOpenChange={onSearchOpenChange}
-          centered={centered}
           embedded
         />
         <div className="pointer-events-auto flex justify-end">

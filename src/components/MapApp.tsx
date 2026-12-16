@@ -429,7 +429,6 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         onPick={pickResult}
         searchOpen={searchOpen}
         onSearchOpenChange={onSearchOpenChange}
-        centered={desktopPanelOpen}
         threeD={threeD}
         onChangeThreeD={changeThreeD}
         hideZoom={searchOpen}
