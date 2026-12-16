@@ -5,11 +5,11 @@ import {CloseIcon} from './CloseIcon'
 import {sanityImageAlt, stripLandscapeThumbUrl, stripPortraitThumbUrl} from '@/lib/sanity/image'
 import {formatMapDate} from '@/lib/format-map-date'
 import {droneColorForPilot, FLIGHT_PATH_COLOR, UNASSIGNED_DRONE_COLOR} from '@/lib/flight-color'
+import {stripCardMetaLine} from '@/lib/map-item-labels'
+import {trackMiles} from '@/lib/track-mileage'
 import {
   droneRegistry,
   flightDroneColor,
-  pilotAircraftLabel,
-  photoAircraftLabel,
   pinDroneColor,
   resolveFlightPilot,
   resolvePhotoPilot,
@@ -161,29 +161,6 @@ function typeBadge(item: StripItem): string {
   return item.pin.isDrone ? 'Aerial' : 'Photo'
 }
 
-/** Pilot + aircraft, shortened for narrow strip cards (keeps model readable). */
-function stripPilotLine(data: MapData, item: StripItem): string | null {
-  const line = pilotLine(data, item)
-  if (!line) return null
-  return line.replace(/\bDJI\s+/gi, '')
-}
-
-function pilotLine(data: MapData, item: StripItem): string | null {
-  const registry = droneRegistry(data.drones)
-  if (item.kind === 'flight') {
-    const pilot = resolveFlightPilot(item.flight, registry)
-    return pilotAircraftLabel(pilot, item.flight.aircraft) ?? null
-  }
-  if (item.kind === 'pin' && item.pin.isDrone) {
-    return photoAircraftLabel(item.pin, data.flights, registry) ?? null
-  }
-  if (item.kind === 'pin') {
-    const pilot = resolvePhotoPilot(item.pin, data.flights, registry)
-    return pilot?.trim() || null
-  }
-  return null
-}
-
 function pilotDotColor(data: MapData, item: StripItem): string {
   const registry = droneRegistry(data.drones)
   if (item.kind === 'flight') {
@@ -236,7 +213,8 @@ function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
     thumbAlt: cover ? sanityImageAlt(cover, titleOfStripItem(item)) : titleOfStripItem(item),
     badge: {label: typeBadge(item), dotColor: pilotDotColor(data, item)},
     routeArt,
-    metaLine: stripPilotLine(data, item) ?? undefined,
+    metaLine:
+      stripCardMetaLine(item, {flights: data.flights, milesForTrack: trackMiles}) ?? undefined,
     captionSecondary: date ?? undefined,
   }
 }

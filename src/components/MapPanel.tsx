@@ -3,6 +3,7 @@
 import type {ComponentProps} from 'react'
 import {InfoCard} from './InfoCard'
 import type {MapData, SelectedItem} from '@/lib/sanity/types'
+import type {SnapName} from '@/lib/sheet-snap'
 function BackIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -20,8 +21,15 @@ type InfoCardProps = ComponentProps<typeof InfoCard>
 export function DetailsPanel({
   onBack,
   sheetBody,
+  sheetSnap,
+  onPhotoExpandedChange,
   ...card
-}: Omit<InfoCardProps, 'onClose' | 'variant'> & {onBack: () => void; sheetBody?: boolean}) {
+}: Omit<InfoCardProps, 'onClose' | 'variant'> & {
+  onBack: () => void
+  sheetBody?: boolean
+  sheetSnap?: SnapName
+  onPhotoExpandedChange?: (expanded: boolean) => void
+}) {
   return (
     <div className={`flex min-h-0 flex-col text-white ${sheetBody ? 'shrink-0' : 'max-h-full'}`}>
       {!sheetBody ? (
@@ -45,7 +53,15 @@ export function DetailsPanel({
             : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]'
         }
       >
-        <InfoCard {...card} onClose={onBack} variant="panel" hideHeader={sheetBody} />
+        <InfoCard
+          key={`${card.selected.kind}-${card.selected.id}`}
+          {...card}
+          onClose={onBack}
+          variant="panel"
+          hideHeader={sheetBody}
+          sheetSnap={sheetSnap}
+          onPhotoExpandedChange={onPhotoExpandedChange}
+        />
       </div>
     </div>
   )

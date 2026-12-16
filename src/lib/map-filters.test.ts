@@ -388,11 +388,18 @@ describe('filterOptions', () => {
 })
 
 describe('resultList icons', () => {
-  it('carries the activity for routes, and labels photos Photo or Drone', () => {
+  it('carries activity for routes and information-first kind labels on photos', () => {
     const items = resultList(data, () => null)
     expect(items.find((i) => i.kind === 'track')?.activity).toBe('hike')
     expect(items.find((i) => i.id === 'a')).toMatchObject({kind: 'pin', label: 'Photo'})
     expect(items.find((i) => i.id === 'b')).toMatchObject({kind: 'pin', label: 'Aerial'})
+    expect(items.find((i) => i.kind === 'track')?.label).toBe('Hike')
+  })
+
+  it('labels flights with type and model, not pilot', () => {
+    const items = resultList(rich, () => null)
+    const mini = items.find((i) => i.id === 'f-mini')
+    expect(mini).toMatchObject({kind: 'flight', label: 'Flight · Mini 3'})
   })
 })
 

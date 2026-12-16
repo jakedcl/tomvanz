@@ -1,9 +1,9 @@
 import {formatMapDate} from './format-map-date'
+import {searchResultKindLabel} from './map-item-labels'
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
 import {
   droneRegistry,
   flightDroneColor,
-  photoAircraftLabel,
   pinDroneColor,
   pilotAircraftLabel,
   pilotKey,
@@ -380,9 +380,11 @@ export function resultList(
       kind: 'pin',
       id: pin._id,
       title: pin.title?.trim() || 'Untitled photo',
-      label: pin.isDrone
-        ? photoAerialResultLabel(pin, flightsForPilot, registry)
-        : 'Photo',
+      label: searchResultKindLabel('pin', {
+        isDrone: pin.isDrone,
+        pin,
+        flights: flightsForPilot,
+      }),
       date: pin.at,
       photo: pin.photo,
       miles: null,
@@ -392,21 +394,18 @@ export function resultList(
       kind: 'track',
       id: track._id,
       title: track.title?.trim() || 'Untitled route',
-      label: TRACK_LABELS[track.activity] ?? 'Route',
+      label: searchResultKindLabel('track', {activity: track.activity}),
       date: track.startedAt,
       photo: track.photo,
       miles: miles(track),
       activity: track.activity,
     })),
     ...shown.flights.map<ResultItem>((flight) => {
-      const pilot = resolveFlightPilot(flight, registry)
-      const label =
-        pilotAircraftLabel(pilot, flight.aircraft) ?? flight.aircraft?.trim() ?? 'Flight'
       return {
         kind: 'flight',
         id: flight._id,
         title: flight.title?.trim() || 'Untitled flight',
-        label,
+        label: searchResultKindLabel('flight', {aircraft: flight.aircraft}),
         date: flight.startedAt,
         photo: undefined,
         miles: flight.distanceMeters != null ? flight.distanceMeters / 1609.344 : null,
@@ -423,14 +422,6 @@ export function resultList(
     if (tb == null) return -1
     return tb - ta
   })
-}
-
-function photoAerialResultLabel(
-  pin: PinDoc,
-  flights: FlightDoc[],
-  registry: ReturnType<typeof registryOf>,
-): string {
-  return photoAircraftLabel(pin, flights, registry) ?? 'Aerial'
 }
 
 export function trackCoords(track: TrackDoc) {
