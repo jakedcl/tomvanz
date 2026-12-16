@@ -305,11 +305,8 @@ function toSelected(item: StripItem): SelectedItem {
 type ViewportProps = {
   mode: 'viewport'
   items: StripItem[]
-  totalCount: number
-  seeAllLabel?: string
   data: MapData
   onOpen: (item: SelectedItem) => void
-  onSeeAll: () => void
   hidden?: boolean
   /** Filters match items elsewhere, but none intersect the current map view. */
   emptyInView?: boolean
@@ -328,19 +325,9 @@ type PileProps = {
 
 export type MapStripProps = ViewportProps | PileProps
 
-function ViewportMapStrip({
-  items,
-  totalCount,
-  seeAllLabel,
-  onOpen,
-  onSeeAll,
-  hidden,
-  emptyInView,
-  data,
-}: ViewportProps) {
+function ViewportMapStrip({items, onOpen, hidden, emptyInView, data}: ViewportProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   if (hidden) return null
-  const seeAllText = seeAllLabel ?? String(totalCount)
   const onWheel = (event: WheelEvent<HTMLDivElement>) => {
     const el = scrollerRef.current
     if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
@@ -349,24 +336,17 @@ function ViewportMapStrip({
   }
   return (
     <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(6px+env(safe-area-inset-bottom))] z-20 md:bottom-5">
-      <div className="pointer-events-auto mb-0.5 flex items-center justify-between gap-2 px-4 md:mb-1 md:px-6">
+      <div className="pointer-events-auto mb-0.5 px-4 md:mb-1 md:px-6">
         <span className="flex min-h-11 items-center text-[11px] font-semibold leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[12px]">
           In this area
         </span>
-        <button
-          type="button"
-          onClick={onSeeAll}
-          className="tv-glass-1 tv-press flex min-h-11 items-center rounded-full px-2.5 text-[11px] font-semibold leading-none text-white/75 md:px-3 md:text-[12px]"
-        >
-          See all {seeAllText} ›
-        </button>
       </div>
       {emptyInView ? (
         <p
           role="status"
           className="pointer-events-auto px-4 pb-2 text-[13px] font-medium text-white/75 md:px-6 md:text-[14px]"
         >
-          Nothing in this part of the map. Pan or zoom to explore, or open the full list.
+          Nothing in this part of the map. Pan or zoom to explore.
         </p>
       ) : (
         <div

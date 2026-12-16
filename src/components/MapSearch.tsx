@@ -1,6 +1,6 @@
 'use client'
 
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, type Ref} from 'react'
 import {PhotoShape} from './shapes'
 import {sanityImageAlt, urlFor} from '@/lib/sanity/image'
 import {formatMiles} from '@/lib/geo'
@@ -48,23 +48,51 @@ function SearchIcon() {
   )
 }
 
-export function SearchBar({state, onChange, onFocus}: FilterProps & {onFocus?: () => void}) {
+export function SearchBar({
+  state,
+  onChange,
+  onFocus,
+  inputRef,
+  showClear,
+  onClearQuery,
+  hideNativeClear,
+}: FilterProps & {
+  onFocus?: () => void
+  inputRef?: Ref<HTMLInputElement>
+  showClear?: boolean
+  onClearQuery?: () => void
+  hideNativeClear?: boolean
+}) {
   const mounted = useMounted()
   const narrow = useMediaQuery('(max-width: 767px)')
   const placeholder =
     mounted && narrow ? 'Search' : 'Search photos, routes, and flights'
+  const hasQuery = state.query.trim().length > 0
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <SearchIcon />
       <input
+        ref={inputRef}
         type="search"
         value={state.query}
         onChange={(event) => onChange({...state, query: event.target.value})}
         onFocus={onFocus}
         placeholder={placeholder}
         aria-label="Search"
-        className="h-11 min-w-0 flex-1 bg-transparent text-[14px] leading-5 text-white outline-none placeholder:text-white/50 focus:ring-0 md:text-[15px] md:leading-[22px]"
+        className={`h-11 min-w-0 flex-1 bg-transparent text-[14px] leading-5 text-white outline-none placeholder:text-white/50 focus:ring-0 md:text-[15px] md:leading-[22px] ${
+          hideNativeClear ? '[&::-webkit-search-cancel-button]:hidden' : ''
+        }`}
       />
+      {showClear && hasQuery ? (
+        <button
+          type="button"
+          onClick={onClearQuery}
+          aria-label="Clear search"
+          className="tv-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold text-sky-400"
+        >
+          ×
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -203,6 +231,7 @@ export function ResultsList({
   countLabel,
   activeKey,
   variant = 'list',
+  embedded,
 }: {
   results: ResultItem[]
   total: number
@@ -213,6 +242,8 @@ export function ResultsList({
   /** The row to mark as the current one, as `${kind}-${id}` (kept in view). */
   activeKey?: string
   variant?: 'list' | 'panel'
+  /** Inside the unified search panel flex column. */
+  embedded?: boolean
 }) {
   const dark = variant === 'panel'
   const activeRow = useRef<HTMLLIElement | null>(null)
@@ -223,16 +254,16 @@ export function ResultsList({
     <>
       <p
         role="status"
-        className={`px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}
+        className={`shrink-0 px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}
       >
         {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
       </p>
       <div
         ref={listRef}
         data-sheet-scroll
-        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${
-          dark ? '' : 'border-t border-black/5'
-        }`}
+        className={`min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${
+          embedded ? 'flex-1' : 'flex-1'
+        } ${dark ? '' : 'border-t border-black/5'}`}
       >
         <ul>
           {results.length === 0 ? (

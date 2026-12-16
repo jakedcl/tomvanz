@@ -19,8 +19,6 @@ type Props = {
   threeD: boolean
   onChangeThreeD: (next: boolean) => void
   hideZoom?: boolean
-  /** Hide the 3D stack while search results are open. */
-  chromeReduced?: boolean
   onHeightChange: (px: number) => void
   /** Distance from the map container top to the bottom of this chrome (phone full sheet). */
   onChromeBottom?: (px: number) => void
@@ -28,11 +26,9 @@ type Props = {
   onZoomOut?: () => void
   showDesktopZoom?: boolean
   onToggleAttribution?: () => void
-  /** Y offset below the 3D / ⋯ stack (for map zoom placement on desktop). */
-  onControlStackBottom?: (px: number) => void
 }
 
-/** Search and chips on the left; map controls stay fixed top-right regardless of filter wrap. */
+/** Search and filter chips full width; map controls sit below (not beside) the bar. */
 export function MapChrome({
   siteName,
   state,
@@ -47,18 +43,15 @@ export function MapChrome({
   threeD,
   onChangeThreeD,
   hideZoom,
-  chromeReduced,
   onHeightChange,
   onChromeBottom,
   onZoomIn,
   onZoomOut,
   showDesktopZoom,
   onToggleAttribution,
-  onControlStackBottom,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
-  const stackRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const el = contentRef.current
@@ -76,21 +69,7 @@ export function MapChrome({
     const observer = new ResizeObserver(report)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [onHeightChange, onChromeBottom, searchOpen, state.query, chromeReduced])
-
-  useEffect(() => {
-    if (!onControlStackBottom) return
-    const stack = stackRef.current
-    if (!stack) return
-    const report = () => {
-      // Stack is pinned to the top-right; height alone sets where MapLibre attribution sits.
-      onControlStackBottom(Math.round(stack.getBoundingClientRect().height + 8))
-    }
-    report()
-    const observer = new ResizeObserver(report)
-    observer.observe(stack)
-    return () => observer.disconnect()
-  }, [onControlStackBottom, showDesktopZoom, hideZoom, chromeReduced])
+  }, [onHeightChange, onChromeBottom, searchOpen, state.query])
 
   return (
     <div
@@ -99,26 +78,8 @@ export function MapChrome({
       className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40"
     >
       <div
-        className={`pointer-events-none absolute right-4 top-0 md:right-6 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
-          chromeReduced ? 'invisible opacity-0 [&_*]:pointer-events-none' : ''
-        }`}
-        aria-hidden={chromeReduced}
-      >
-        <div ref={stackRef} className="pointer-events-auto">
-          <MapControlStack
-            threeD={threeD}
-            onChangeThreeD={onChangeThreeD}
-            hideZoom={hideZoom}
-            onZoomIn={onZoomIn}
-            onZoomOut={onZoomOut}
-            showDesktopZoom={showDesktopZoom}
-            onToggleAttribution={onToggleAttribution}
-          />
-        </div>
-      </div>
-      <div
         ref={contentRef}
-        className={`flex min-w-0 flex-col gap-2 px-4 pr-[68px] md:px-6 md:pr-[76px] ${centered ? 'md:pl-[416px]' : ''}`}
+        className={`flex min-w-0 flex-col gap-2 px-4 md:px-6 ${centered ? 'md:pl-[416px]' : ''}`}
       >
         <MapFloatingBar
           siteName={siteName}
@@ -133,6 +94,17 @@ export function MapChrome({
           centered={centered}
           embedded
         />
+        <div className="pointer-events-auto flex justify-end">
+          <MapControlStack
+            threeD={threeD}
+            onChangeThreeD={onChangeThreeD}
+            hideZoom={hideZoom}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            showDesktopZoom={showDesktopZoom}
+            onToggleAttribution={onToggleAttribution}
+          />
+        </div>
       </div>
     </div>
   )

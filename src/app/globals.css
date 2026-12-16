@@ -194,7 +194,7 @@ html.tv-map-page body {
 @media (min-width: 768px) {
   [data-map-ui] .maplibregl-ctrl-bottom-right {
     right: 24px !important;
-    top: calc(env(safe-area-inset-top) + 8px + var(--tv-zoom-top, 184px)) !important;
+    top: calc(env(safe-area-inset-top) + var(--tv-chrome-bottom, 184px) + 8px) !important;
   }
 }
 

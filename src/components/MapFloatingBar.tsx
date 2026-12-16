@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {SearchBar, FilterChipRow, MainFilterChips, ResultsList} from './MapSearch'
 import {MapMoreMenu} from './MapMoreMenu'
+import {CloseIcon} from './CloseIcon'
 import type {FilterOptions, MapFilterState, ResultItem} from '@/lib/map-filters'
 
 type Props = {
@@ -35,40 +36,62 @@ export function MapFloatingBar({
   embedded,
 }: Props) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const panelInputRef = useRef<HTMLInputElement | null>(null)
+
+  const closeSearch = () => onSearchOpenChange(false)
+
+  useEffect(() => {
+    if (!searchOpen) return
+    const id = window.requestAnimationFrame(() => panelInputRef.current?.focus())
+    return () => window.cancelAnimationFrame(id)
+  }, [searchOpen])
+
+  useEffect(() => {
+    if (!searchOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onSearchOpenChange(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [searchOpen, onSearchOpenChange])
+
   const outer = embedded
     ? 'flex w-full flex-col items-center gap-2'
     : `pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 flex flex-col items-center gap-2 px-4 md:px-6 ${
         centered ? 'md:pl-[416px]' : ''
       }`
 
-  const resultsOpen = searchOpen && state.query.trim()
-
   return (
     <div className={outer}>
       <div className="pointer-events-auto flex w-full max-w-[920px] flex-col gap-2">
-        <div className="tv-glass-1 flex min-h-[48px] flex-col gap-1 rounded-2xl px-2 py-0.5 md:min-h-[52px] md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-1.5">
-          <div className="flex min-h-10 items-center gap-1.5 md:min-h-11 md:gap-2 md:contents">
-            <Link
-              href="/"
-              className="flex h-11 shrink-0 items-center justify-center rounded-full px-2 md:px-1"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-5 w-auto md:h-7" />
-            </Link>
-            <SearchBar
-              state={state}
-              onChange={onChange}
-              onFocus={() => onSearchOpenChange(true)}
-            />
-            <MainFilterChips
-              state={state}
-              onChange={onChange}
-              filterGroups={filterGroups}
-              className="hidden shrink-0 md:flex"
-            />
-            <MapMoreMenu onOpenChange={setMoreMenuOpen} />
+        {!searchOpen ? (
+          <div className="tv-glass-1 flex min-h-[48px] flex-col gap-1 rounded-2xl px-2 py-0.5 md:min-h-[52px] md:flex-row md:items-center md:gap-2 md:rounded-full md:px-3 md:py-1.5">
+            <div className="flex min-h-10 items-center gap-1.5 md:min-h-11 md:gap-2 md:contents">
+              <Link
+                href="/"
+                className="flex h-11 shrink-0 items-center justify-center rounded-full px-2 md:px-1"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-5 w-auto md:h-7" />
+              </Link>
+              <SearchBar
+                state={state}
+                onChange={onChange}
+                onFocus={() => onSearchOpenChange(true)}
+              />
+              <MainFilterChips
+                state={state}
+                onChange={onChange}
+                filterGroups={filterGroups}
+                className="hidden shrink-0 md:flex"
+              />
+              <MapMoreMenu onOpenChange={setMoreMenuOpen} />
+            </div>
           </div>
-        </div>
+        ) : null}
         <div className="hidden md:block">
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
         </div>
@@ -79,18 +102,58 @@ export function MapFloatingBar({
           <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
         </div>
       </div>
-      {resultsOpen ? (
-        <div className="tv-glass-2 tv-search-panel pointer-events-auto z-30 w-full max-w-[600px] overflow-hidden rounded-3xl">
-          <ResultsList
-            results={results}
-            total={total}
-            onPick={(item) => {
-              onPick(item)
-              onSearchOpenChange(false)
-            }}
-            variant="panel"
+      {searchOpen ? (
+        <>
+          <button
+            type="button"
+            aria-label="Close search"
+            className="pointer-events-auto fixed inset-0 z-20 bg-black/45"
+            onClick={closeSearch}
           />
-        </div>
+          <div
+            className="tv-glass-2 tv-search-panel pointer-events-auto relative z-30 flex w-full max-w-[min(600px,calc(100vw-32px))] max-h-[min(72vh,560px)] flex-col overflow-hidden rounded-3xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search"
+          >
+            <div className="flex shrink-0 items-center gap-1 border-b border-white/10 px-2 py-2 md:gap-2 md:px-3">
+              <Link
+                href="/"
+                className="flex h-11 shrink-0 items-center justify-center rounded-full px-2"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/tom-vanz-logo.png" alt={siteName} width={120} height={40} className="h-5 w-auto md:h-6" />
+              </Link>
+              <SearchBar
+                inputRef={panelInputRef}
+                state={state}
+                onChange={onChange}
+                onClearQuery={() => onChange({...state, query: ''})}
+                showClear
+                hideNativeClear
+              />
+              <MapMoreMenu onOpenChange={setMoreMenuOpen} />
+              <button
+                type="button"
+                onClick={closeSearch}
+                aria-label="Close search"
+                className="tv-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <ResultsList
+              results={results}
+              total={total}
+              onPick={(item) => {
+                onPick(item)
+                onSearchOpenChange(false)
+              }}
+              variant="panel"
+              embedded
+            />
+          </div>
+        </>
       ) : null}
     </div>
   )
