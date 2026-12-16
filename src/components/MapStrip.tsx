@@ -74,7 +74,7 @@ function StripCard({
         type="button"
         onClick={onOpen}
         aria-label={ariaLabel}
-        className="tv-strip-card tv-press w-[124px] shrink-0 snap-start overflow-hidden rounded-xl text-left tv-glass-2 ring-0 md:w-[140px] md:rounded-2xl"
+        className="tv-strip-card tv-press min-h-11 w-[90px] shrink-0 snap-start overflow-hidden rounded-lg text-left tv-glass-2 ring-0 md:w-[104px] md:rounded-xl"
       >
         <div className="tv-strip-card-media relative aspect-[4/5] w-full bg-neutral-900">
           {content.thumbUrl ? (
@@ -90,23 +90,25 @@ function StripCard({
             <RouteArt color={content.routeArt.color} dashed={content.routeArt.dashed} />
           ) : null}
           {content.badge ? (
-            <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{backgroundColor: content.badge.dotColor}} aria-hidden />
+            <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/55 py-0.5 pl-1 pr-2 text-[10px] font-semibold text-white backdrop-blur-sm md:left-2 md:top-2 md:gap-1.5 md:py-0.5 md:pl-1.5 md:pr-2 md:text-[10px]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full md:h-2 md:w-2" style={{backgroundColor: content.badge.dotColor}} aria-hidden />
               {content.badge.label}
             </span>
           ) : null}
           <div className="tv-photo-caption pointer-events-none absolute inset-0" />
-          <div className="absolute inset-x-0 bottom-0 p-3">
-            <p className="tv-strip-card-title line-clamp-2 text-[15px] font-semibold leading-snug text-white">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-1.5 pb-1.5 pt-5 md:px-2 md:pb-2 md:pt-6">
+            <p className="tv-strip-card-title line-clamp-2 text-[12px] font-semibold leading-[1.15] text-white md:text-[13px]">
               {content.title}
             </p>
             {content.metaLine ? (
-              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[12px] font-medium text-white/75">
+              <p className="tv-strip-card-meta mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/82">
                 {content.metaLine}
               </p>
             ) : null}
             {content.captionSecondary ? (
-              <p className="tv-strip-card-meta mt-0.5 text-[12px] font-medium text-white/75">{content.captionSecondary}</p>
+              <p className="tv-strip-card-date mt-0.5 line-clamp-1 text-[10px] font-medium leading-tight text-white/72 tabular-nums">
+                {content.captionSecondary}
+              </p>
             ) : null}
           </div>
         </div>
@@ -158,6 +160,13 @@ function typeBadge(item: StripItem): string {
   return item.pin.isDrone ? 'Aerial' : 'Photo'
 }
 
+/** Pilot + aircraft, shortened for narrow strip cards (keeps model readable). */
+function stripPilotLine(data: MapData, item: StripItem): string | null {
+  const line = pilotLine(data, item)
+  if (!line) return null
+  return line.replace(/\bDJI\s+/gi, '')
+}
+
 function pilotLine(data: MapData, item: StripItem): string | null {
   const registry = droneRegistry(data.drones)
   if (item.kind === 'flight') {
@@ -179,6 +188,9 @@ function pilotDotColor(data: MapData, item: StripItem): string {
   if (item.kind === 'flight') {
     const pilot = resolveFlightPilot(item.flight, registry)
     return pilot ? droneColorForPilot(pilot) : UNASSIGNED_DRONE_COLOR
+  }
+  if (item.kind === 'track') {
+    return trackColor(item.track.activity ?? 'other')
   }
   if (item.kind === 'pin' && item.pin.isDrone) {
     return pinDroneColor(item.pin, data.flights, registry)
@@ -203,16 +215,28 @@ function stripItemToCard(data: MapData, item: StripItem): StripCardContent {
   const cover =
     item.kind === 'pin' ? item.pin.photo : item.kind === 'flight' ? item.cover : item.cover
   const thumbUrl = cover?.asset ? urlFor(cover).width(320).height(400).fit('crop').url() : null
-  const meta = formatMapDate(dateOfStripItem(item))
-  const pilot = pilotLine(data, item)
+  const date = formatMapDate(dateOfStripItem(item))
+  const registry = droneRegistry(data.drones)
+  let routeArt: StripCardContent['routeArt']
+  if (!thumbUrl) {
+    if (item.kind === 'track') {
+      routeArt = {
+        color: trackColor(item.track.activity ?? 'other'),
+        dashed: footRouteDashed(item.track.activity ?? 'other'),
+      }
+    } else if (item.kind === 'flight') {
+      routeArt = {color: flightDroneColor(item.flight, registry), dashed: false}
+    }
+  }
   return {
     layout: 'portrait',
     title: titleOfStripItem(item),
     thumbUrl,
     thumbAlt: cover ? sanityImageAlt(cover, titleOfStripItem(item)) : titleOfStripItem(item),
     badge: {label: typeBadge(item), dotColor: pilotDotColor(data, item)},
-    metaLine: pilot ?? undefined,
-    captionSecondary: meta ?? undefined,
+    routeArt,
+    metaLine: stripPilotLine(data, item) ?? undefined,
+    captionSecondary: date ?? undefined,
   }
 }
 
@@ -324,15 +348,15 @@ function ViewportMapStrip({
     event.preventDefault()
   }
   return (
-    <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] z-20 md:bottom-6">
-      <div className="pointer-events-auto mb-2 flex items-center justify-between gap-3 px-4 md:px-6">
-        <span className="flex min-h-11 items-center text-[12px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[13px]">
+    <div className="tv-strip pointer-events-none absolute inset-x-0 bottom-[calc(6px+env(safe-area-inset-bottom))] z-20 md:bottom-5">
+      <div className="pointer-events-auto mb-0.5 flex items-center justify-between gap-2 px-4 md:mb-1 md:px-6">
+        <span className="flex min-h-11 items-center text-[11px] font-semibold leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] md:text-[12px]">
           In this area
         </span>
         <button
           type="button"
           onClick={onSeeAll}
-          className="tv-glass-1 tv-press min-h-11 rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-white/75 md:px-3 md:py-2 md:text-[13px]"
+          className="tv-glass-1 tv-press flex min-h-11 items-center rounded-full px-2.5 text-[11px] font-semibold leading-none text-white/75 md:px-3 md:text-[12px]"
         >
           See all {seeAllText} ›
         </button>
@@ -348,7 +372,7 @@ function ViewportMapStrip({
         <div
           ref={scrollerRef}
           onWheel={onWheel}
-          className="pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
+          className="pointer-events-auto flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-px-4 px-4 [scrollbar-width:none] md:gap-2 md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden"
           style={{
             maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)',
           }}

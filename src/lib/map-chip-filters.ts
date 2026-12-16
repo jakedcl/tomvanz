@@ -81,8 +81,8 @@ export function toggleMapPilot(state: MapFilterState, pilot: string): MapFilterS
 }
 
 export type StripItem =
-  | {kind: 'flight'; id: string; flight: FlightDoc; cover: PinDoc['photo']}
-  | {kind: 'track'; id: string; track: TrackDoc; cover: TrackDoc['photo']}
+  | {kind: 'flight'; id: string; flight: FlightDoc; cover?: PinDoc['photo']}
+  | {kind: 'track'; id: string; track: TrackDoc; cover?: TrackDoc['photo']}
   | {kind: 'pin'; id: string; pin: PinDoc}
 
 /** First linked photo for a flight (by pin flightId), else undefined. */
@@ -138,14 +138,14 @@ export function stripItemsForResults(allData: MapData, shown: MapData, ordered: 
       const flight = shown.flights.find((f) => f._id === row.id)
       if (!flight) continue
       const cover = coverPhotoForFlight(allData, flight._id)
-      if (cover?.asset) items.push({kind: 'flight', id: flight._id, flight, cover})
+      items.push({kind: 'flight', id: flight._id, flight, cover})
       continue
     }
     if (row.kind === 'track') {
       const track = shown.tracks.find((t) => t._id === row.id)
       if (!track) continue
       const cover = coverPhotoForTrack(track)
-      if (cover?.asset) items.push({kind: 'track', id: track._id, track, cover})
+      items.push({kind: 'track', id: track._id, track, cover})
       continue
     }
     if (!stripPinIds.has(row.id)) continue
