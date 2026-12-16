@@ -111,7 +111,7 @@ export function MapFloatingBar({
             onClick={closeSearch}
           />
           <div
-            className="tv-glass-2 tv-search-panel pointer-events-auto relative z-30 flex w-full max-w-[min(600px,calc(100vw-32px))] max-h-[min(72vh,560px)] flex-col overflow-hidden rounded-3xl"
+            className="tv-glass-2 tv-search-panel pointer-events-auto fixed left-1/2 z-30 flex h-auto w-[calc(100vw-32px)] max-w-[min(600px,calc(100vw-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl top-[calc(8px+env(safe-area-inset-top))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-16px)]"
             role="dialog"
             aria-modal="true"
             aria-label="Search"

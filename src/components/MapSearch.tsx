@@ -235,60 +235,74 @@ export function ResultsList({
   useEffect(() => {
     activeRow.current?.scrollIntoView({block: 'nearest'})
   }, [activeKey])
+  const countLine = (
+    <p
+      role="status"
+      className={`shrink-0 px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}
+    >
+      {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
+    </p>
+  )
+  const rows = (
+    <div
+      ref={listRef}
+      data-sheet-scroll
+      className={`min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${
+        embedded ? 'shrink' : 'flex-1'
+      } ${dark ? '' : 'border-t border-black/5'}`}
+    >
+      <ul>
+        {results.length === 0 ? (
+          <li className={`px-4 py-8 text-center text-[15px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
+            Nothing matches that.
+          </li>
+        ) : (
+          results.map((item) => {
+            const date = formatMapDate(item.date)
+            const meta = [item.label, date, item.miles ? formatMiles(item.miles) : null].filter(Boolean).join(' · ')
+            return (
+              <li
+                key={`${item.kind}-${item.id}`}
+                ref={`${item.kind}-${item.id}` === activeKey ? activeRow : undefined}
+                className={`${item.kind}-${item.id}` === activeKey ? (dark ? 'bg-white/10' : 'bg-black/[0.06]') : undefined}
+                aria-current={`${item.kind}-${item.id}` === activeKey ? 'true' : undefined}
+              >
+                <button
+                  type="button"
+                  onClick={() => onPick(item)}
+                  className={`flex min-h-[72px] w-full items-center gap-3 px-4 py-2 text-left ${
+                    dark ? 'hover:bg-white/8 active:bg-white/12' : 'hover:bg-black/[0.04] active:bg-black/[0.07]'
+                  }`}
+                >
+                  <ResultThumb item={item} large />
+                  <span className="min-w-0">
+                    <span className={`block truncate text-[17px] font-semibold leading-6 ${dark ? 'text-white' : ''}`}>
+                      {item.title}
+                    </span>
+                    <span className={`block truncate text-[13px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
+                      {meta}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })
+        )}
+      </ul>
+    </div>
+  )
+  if (embedded) {
+    return (
+      <div className="flex min-h-0 flex-col overflow-hidden">
+        {countLine}
+        {rows}
+      </div>
+    )
+  }
   return (
     <>
-      <p
-        role="status"
-        className={`shrink-0 px-4 pb-2 pt-3 text-[13px] font-medium ${dark ? 'text-white/75' : 'text-black/45'}`}
-      >
-        {countLabel ?? (results.length === total ? `${total} on the map` : `${results.length} of ${total}`)}
-      </p>
-      <div
-        ref={listRef}
-        data-sheet-scroll
-        className={`min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${
-          embedded ? 'flex-1' : 'flex-1'
-        } ${dark ? '' : 'border-t border-black/5'}`}
-      >
-        <ul>
-          {results.length === 0 ? (
-            <li className={`px-4 py-8 text-center text-[15px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
-              Nothing matches that.
-            </li>
-          ) : (
-            results.map((item) => {
-              const date = formatMapDate(item.date)
-              const meta = [item.label, date, item.miles ? formatMiles(item.miles) : null].filter(Boolean).join(' · ')
-              return (
-                <li
-                  key={`${item.kind}-${item.id}`}
-                  ref={`${item.kind}-${item.id}` === activeKey ? activeRow : undefined}
-                  className={`${item.kind}-${item.id}` === activeKey ? (dark ? 'bg-white/10' : 'bg-black/[0.06]') : undefined}
-                  aria-current={`${item.kind}-${item.id}` === activeKey ? 'true' : undefined}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onPick(item)}
-                    className={`flex min-h-[72px] w-full items-center gap-3 px-4 py-2 text-left ${
-                      dark ? 'hover:bg-white/8 active:bg-white/12' : 'hover:bg-black/[0.04] active:bg-black/[0.07]'
-                    }`}
-                  >
-                    <ResultThumb item={item} large />
-                    <span className="min-w-0">
-                      <span className={`block truncate text-[17px] font-semibold leading-6 ${dark ? 'text-white' : ''}`}>
-                        {item.title}
-                      </span>
-                      <span className={`block truncate text-[13px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
-                        {meta}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })
-          )}
-        </ul>
-      </div>
+      {countLine}
+      {rows}
     </>
   )
 }

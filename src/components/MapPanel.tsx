@@ -23,7 +23,7 @@ export function DetailsPanel({
   ...card
 }: Omit<InfoCardProps, 'onClose' | 'variant'> & {onBack: () => void; sheetBody?: boolean}) {
   return (
-    <div className={`flex min-h-0 flex-col text-white ${sheetBody ? 'shrink-0' : 'flex-1'}`}>
+    <div className={`flex min-h-0 flex-col text-white ${sheetBody ? 'shrink-0' : 'max-h-full'}`}>
       {!sheetBody ? (
         <div className="flex shrink-0 items-center border-b border-white/10 px-2 py-2">
           <button
