@@ -96,10 +96,10 @@ export function MapChrome({
     <div
       ref={rootRef}
       data-map-chrome
-      className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40 px-4 md:px-6"
+      className="pointer-events-none absolute inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-40"
     >
       <div
-        className={`pointer-events-none absolute right-0 top-0 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
+        className={`pointer-events-none absolute right-4 top-0 md:right-6 transition-[opacity,visibility] duration-[200ms] motion-reduce:transition-none ${
           chromeReduced ? 'invisible opacity-0 [&_*]:pointer-events-none' : ''
         }`}
         aria-hidden={chromeReduced}
@@ -118,7 +118,7 @@ export function MapChrome({
       </div>
       <div
         ref={contentRef}
-        className={`flex min-w-0 flex-col gap-2 pr-[52px] md:pr-[56px] ${centered ? 'md:pl-[416px]' : ''}`}
+        className={`flex min-w-0 flex-col gap-2 px-4 pr-[68px] md:px-6 md:pr-[76px] ${centered ? 'md:pl-[416px]' : ''}`}
       >
         <MapFloatingBar
           siteName={siteName}
