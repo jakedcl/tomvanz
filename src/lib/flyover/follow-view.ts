@@ -17,6 +17,7 @@ export function followView(
     return {zoom: 14.2, pitch: 0}
   }
   if (kind === 'flight') {
+    // Keep chase distance steady at every replay speed (no pull-back at 32×/64×).
     return {zoom: FOLLOW_ZOOM.flight, pitch: FOLLOW_PITCH}
   }
   const base = {zoom: FOLLOW_ZOOM.route, pitch: FOLLOW_PITCH}

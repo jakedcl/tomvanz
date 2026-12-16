@@ -48,7 +48,8 @@ type Props = {
   /** The replay of this flight or route (loaded here once its path is known). */
   replay?: ReplayController
   /** Starts the replay (the map also switches 3D on). */
-  onPlay?: () => void
+  onPlay?: () => void | Promise<void>
+  replayPreparing?: boolean
   /** `panel`: shown inside the sidebar or the sheet (no floating-card frame or close button; the panel has a back control). */
   variant?: 'card' | 'panel'
   /** Phone sheet: title lives in the sheet header — skip the duplicate block here. */
@@ -363,6 +364,7 @@ export function InfoCard({
   onOpenItem,
   replay,
   onPlay,
+  replayPreparing = false,
   variant = 'card',
   hideHeader = false,
 }: Props) {
@@ -632,6 +634,7 @@ export function InfoCard({
         <ReplayControls
           replay={replay}
           onPlay={onPlay}
+          preparing={replayPreparing}
           variant={variant === 'panel' ? 'panel' : 'light'}
           compact={variant === 'panel' && hideHeader}
         />

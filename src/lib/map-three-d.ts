@@ -28,7 +28,7 @@ export function applyThreeD(map: MapLibreMap, on: boolean, options: ApplyThreeDO
     preserveBearing = false,
     animatePitch = true,
     demTiles = DEFAULT_DEM,
-    demMaxZoom = 15,
+    demMaxZoom = 16,
     exaggeration = TERRAIN_EXAGGERATION,
   } = options
   if (on) {

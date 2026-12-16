@@ -15,6 +15,7 @@ import {CraftRenderer} from './craft-renderer'
 import {MercatorCoordinate} from 'maplibre-gl'
 import type {CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap} from 'maplibre-gl'
 import {absoluteAltitudes} from '@/lib/flyover/altitude'
+import {smoothRelativeHeights} from '@/lib/flyover/path-heights'
 import {buildTube, mergeTubes, type TubeBuffers, type Vec3} from '@/lib/flyover/tube-geometry'
 import type {Point3} from '@/lib/flyover/track3d'
 
@@ -335,21 +336,22 @@ export class FlyoverLayer implements CustomLayerInterface {
       }
 
       const takeoff = map.queryTerrainElevation([first[0], first[1]]) ?? 0
-      const altitudes = absoluteAltitudes(flight.points, {
+      const smoothed = smoothRelativeHeights(flight.points, 3)
+      const altitudes = absoluteAltitudes(smoothed, {
         takeoffElevation: takeoff,
         exaggeration: this.exaggeration,
         terrainAt: (lng, lat) => map.queryTerrainElevation([lng, lat]),
       })
       const local: Vec3[] = []
       const merc = new Float64Array(flight.points.length * 3)
-      flight.points.forEach(([lng, lat], i) => {
+      smoothed.forEach(([lng, lat], i) => {
         const m = MercatorCoordinate.fromLngLat([lng, lat], 0)
         local.push({x: (m.x - cell.origin.x) / cell.origin.s, y: -(m.y - cell.origin.y) / cell.origin.s, z: altitudes[i]!})
         merc[i * 3] = m.x
         merc[i * 3 + 1] = m.y
         merc[i * 3 + 2] = altitudes[i]! * cell.origin.s
       })
-      const tube = buildTube(local, 5)
+      const tube = buildTube(local, 6)
       this.built.set(flight.id, {cellKey: key, tube, merc, takeoff})
       const lists = perCell.get(key) ?? {base: [], selected: []}
       ;(flight.id === this.selectedId ? lists.selected : lists.base).push(tube)
