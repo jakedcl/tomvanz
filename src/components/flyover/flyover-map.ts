@@ -8,9 +8,13 @@ import {CameraFollower, easeToward, type CameraPose} from '@/lib/flyover/camera-
 import {craftVisualForRouteActivity} from '@/lib/flyover/craft-models'
 import {courseOver, craftCourseWindow} from '@/lib/flyover/course-windows'
 import {
+  flightChaseLookAheadMeters,
   followDeadzoneMeters,
   initialFollowBearing,
   nudgeFramedCenter,
+  offsetLngLatMeters,
+  replayFocusFraction,
+  replayFollowPadding,
 } from '@/lib/flyover/framed-follow'
 import {browsePoseAfterExit} from '@/lib/flyover/exit-browse'
 import {followView} from '@/lib/flyover/follow-view'
@@ -60,6 +64,10 @@ export type FlyoverDeps = {
   syncBrowseMode: () => void
   /** Pixels at the bottom of the map that something (the phone sheet) covers, so the marker is kept above it. */
   getBottomInset?: () => number
+  /** Pixels from the container top to the bottom of the floating search / map chrome. */
+  getTopChromeInset?: () => number
+  /** Desktop sidebar width when the detail panel is open (shifts padding left). */
+  getDesktopInsetLeft?: () => number
   /** Draws the replay marker with plain DOM, if the 3D layer can't be used (no WebGL2, failed to load). */
   fallbackMarker: {show: (frame: ReplayFrame) => void; hide: () => void}
 }
@@ -523,7 +531,20 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
   let introWarmed = false
   let wasPlaying = false
 
-  const bottomPadding = () => ({top: 0, left: 0, right: 0, bottom: Math.max(0, deps.getBottomInset?.() ?? 0)})
+  const followPadding = (kind: 'flight' | 'route') => {
+    const mapHeight = map.getContainer().clientHeight
+    const bottomInset = Math.max(0, deps.getBottomInset?.() ?? 0)
+    const topChromeInset = Math.max(0, deps.getTopChromeInset?.() ?? 0)
+    const desktopInsetLeft = Math.max(0, deps.getDesktopInsetLeft?.() ?? 0)
+    const threeD = deps.isThreeD() && !flatFlyover()
+    return replayFollowPadding({
+      mapHeight,
+      topChromeInset,
+      bottomInset,
+      desktopInsetLeft,
+      verticalFocusFraction: replayFocusFraction(kind, threeD),
+    })
+  }
 
   const currentPose = (): CameraPose => {
     const c = map.getCenter()
@@ -564,8 +585,12 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
     const track = replay.getTrack()
     const zoom = view.zoom + followZoomOffset
     syncFramedFollow(frame, track, zoom)
-    const center = framedCenter ?? {lng: frame.lng, lat: frame.lat}
+    let center = framedCenter ?? {lng: frame.lng, lat: frame.lat}
     const bearing = flat ? 0 : lockedFollowBearing ?? craftBearing
+    if (!flat && frame.kind === 'flight') {
+      const ahead = flightChaseLookAheadMeters(center.lat, zoom, view.pitch)
+      center = offsetLngLatMeters(center, bearing, ahead)
+    }
     const pose: CameraPose = {
       lng: center.lng,
       lat: center.lat,
@@ -599,7 +624,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       bearing: pose.bearing,
       pitch: pose.pitch,
       zoom: pose.zoom,
-      padding: bottomPadding(),
+      padding: followPadding(frame.kind),
     })
     return target
   }
@@ -714,7 +739,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
       zoom: pose.zoom,
       duration,
       essential: true,
-      padding: bottomPadding(),
+      padding: followPadding(replay.getFrame()?.kind ?? 'flight'),
     }
     if (duration <= 0) {
       map.jumpTo(camera)
@@ -850,7 +875,7 @@ export function createFlyover(map: MapLibreMap, deps: FlyoverDeps): FlyoverHandl
         pitch: target.pitch,
         zoom: target.zoom,
         elevation: target.elevation,
-        padding: bottomPadding(),
+        padding: followPadding(frame.kind),
       })
       introWarmed = true
     } else {

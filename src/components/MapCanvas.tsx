@@ -505,6 +505,8 @@ export function MapCanvas({
           flyoverRef.current?.sync()
         },
         getBottomInset: () => panelHeightRef.current,
+        getTopChromeInset: () => topChromeInsetRef.current,
+        getDesktopInsetLeft: () => desktopInsetRef.current,
         fallbackMarker: fallbackMarker(),
       })
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
