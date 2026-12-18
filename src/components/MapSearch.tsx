@@ -96,10 +96,19 @@ export function MainFilterChips({
   filterGroups,
   className = '',
   mobileGlass,
-}: FilterProps & {filterGroups: FilterOptions; className?: string; mobileGlass?: boolean}) {
+  mapPassThrough,
+}: FilterProps & {
+  filterGroups: FilterOptions
+  className?: string
+  mobileGlass?: boolean
+  /** On the map: only pills catch taps; gaps let the map receive drags. */
+  mapPassThrough?: boolean
+}) {
   const active = mainChipFromState(state)
   return (
-    <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 md:gap-x-1 md:gap-y-1 ${className}`}>
+    <div
+      className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 md:gap-x-1 md:gap-y-1 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full' : ''} ${className}`}
+    >
       {MAIN_CHIPS.map((chip) => (
         <Chip
           key={chip.id}
@@ -107,6 +116,7 @@ export function MainFilterChips({
           onClick={() => onChange(stateFromMainChip(chip.id, filterGroups, state.query))}
           large
           glass={mobileGlass}
+          mapHitTarget={mapPassThrough}
         >
           {chip.label}
         </Chip>
@@ -121,14 +131,21 @@ export function FilterChipRow({
   onChange,
   filterGroups,
   showMain = true,
-}: FilterProps & {filterGroups: FilterOptions; showMain?: boolean}) {
+  mapPassThrough,
+}: FilterProps & {filterGroups: FilterOptions; showMain?: boolean; mapPassThrough?: boolean}) {
   const active = mainChipFromState(state)
   const hasFlights = active === 'flights'
   const showPhotoSubs = active === 'photos'
   const showRouteSubs = active === 'routes'
   const hasSubs = hasFlights || showPhotoSubs || showRouteSubs
 
-  const subPill = (kind: PhotoKind | RouteKind, label: string) => {
+  if (!showMain && !hasSubs && !(activeFilterCount(state) > 0 || state.query.trim())) {
+    return null
+  }
+
+  const rowWrap = mapPassThrough ? 'pointer-events-none flex flex-wrap gap-x-1.5 gap-y-1 w-fit max-w-full' : 'flex flex-wrap gap-x-1.5 gap-y-1'
+
+  const subPillWithPass = (kind: PhotoKind | RouteKind, label: string) => {
     const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
     const blockedBy = chosen ? null : pillBlockedBy(state, kind)
     return (
@@ -140,25 +157,30 @@ export function FilterChipRow({
         title={blockedBy ? `Not available with ${blockedBy}` : undefined}
         accentColor={routeLegendColor(kind)}
         onClick={() => onChange(toggleMapSubChip(state, kind, filterGroups))}
+        mapHitTarget={mapPassThrough}
       >
         {label}
       </Chip>
     )
   }
 
-  if (!showMain && !hasSubs && !(activeFilterCount(state) > 0 || state.query.trim())) {
-    return null
-  }
-
   return (
-    <div className="pointer-events-auto flex flex-col gap-1.5">
+    <div
+      className={`flex flex-col gap-1.5 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full' : 'pointer-events-auto'}`}
+    >
       {showMain ? (
-        <div className="flex flex-wrap gap-x-1.5 gap-y-1 md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent">
-          <MainFilterChips state={state} onChange={onChange} filterGroups={filterGroups} mobileGlass />
+        <div className={`${rowWrap} md:tv-chip-row md:rounded-2xl md:p-1 md:bg-transparent`}>
+          <MainFilterChips
+            state={state}
+            onChange={onChange}
+            filterGroups={filterGroups}
+            mobileGlass
+            mapPassThrough={mapPassThrough}
+          />
         </div>
       ) : null}
       {hasFlights ? (
-        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
+        <div className={rowWrap}>
           {filterGroups.pilots.map((pilot) => (
             <Chip
               key={pilot.value}
@@ -166,6 +188,7 @@ export function FilterChipRow({
               active={state.pilots.includes(pilot.value)}
               accentColor={droneColorForPilot(pilot.label)}
               onClick={() => onChange(toggleMapPilot(state, pilot.value))}
+              mapHitTarget={mapPassThrough}
             >
               {pilot.label}
             </Chip>
@@ -176,6 +199,7 @@ export function FilterChipRow({
               sub
               active={state.aircraft.includes(model.value)}
               onClick={() => onChange(toggleMapAircraft(state, model.value))}
+              mapHitTarget={mapPassThrough}
             >
               {model.label}
             </Chip>
@@ -183,22 +207,22 @@ export function FilterChipRow({
         </div>
       ) : null}
       {showPhotoSubs ? (
-        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
-          {filterGroups.photoKinds.map((pill) => subPill(pill.kind, pill.label))}
+        <div className={rowWrap}>
+          {filterGroups.photoKinds.map((pill) => subPillWithPass(pill.kind, pill.label))}
         </div>
       ) : null}
       {showRouteSubs ? (
-        <div className="flex flex-wrap gap-x-1.5 gap-y-1">
+        <div className={rowWrap}>
           {filterGroups.routeKinds
             .filter((pill) => pill.kind !== 'flights')
-            .map((pill) => subPill(pill.kind, pill.label))}
+            .map((pill) => subPillWithPass(pill.kind, pill.label))}
         </div>
       ) : null}
       {activeFilterCount(state) > 0 ? (
         <button
           type="button"
           onClick={() => onChange({...emptyMapFilters, query: state.query})}
-          className="w-fit text-[13px] font-semibold text-white/75 underline underline-offset-2"
+          className={`w-fit text-[13px] font-semibold text-white/75 underline underline-offset-2 ${mapPassThrough ? 'pointer-events-auto' : ''}`}
         >
           Clear filters
         </button>
@@ -395,6 +419,7 @@ function Chip({
   title,
   accentColor,
   glass,
+  mapHitTarget,
 }: {
   active: boolean
   onClick: () => void
@@ -405,6 +430,7 @@ function Chip({
   title?: string
   accentColor?: string
   glass?: boolean
+  mapHitTarget?: boolean
 }) {
   const look = active
     ? accentColor
@@ -450,8 +476,8 @@ function Chip({
       disabled={disabled}
       title={title}
       className={`tv-chip tv-press flex items-center justify-center rounded-full ${hit} ${
-        disabled ? 'cursor-not-allowed opacity-35' : ''
-      }`}
+        mapHitTarget ? 'pointer-events-auto' : ''
+      } ${disabled ? 'cursor-not-allowed opacity-35' : ''}`}
     >
       <span
         style={pillStyle}
