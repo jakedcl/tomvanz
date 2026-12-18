@@ -489,9 +489,11 @@ export function InfoCard({
     }
   }
 
+  const panelExpandedDesktop =
+    variant === 'panel' && showPhotoExpanded ? 'md:w-max md:max-w-full' : ''
   const frame =
     variant === 'panel'
-      ? 'tv-panel-detail w-full overflow-x-hidden'
+      ? `tv-panel-detail w-full overflow-x-hidden ${panelExpandedDesktop}`
       : 'tv-card tv-sheet w-full overflow-x-hidden rounded-3xl tv-glass-2 shadow-[0_16px_48px_rgba(0,0,0,0.45)] md:shadow-[0_16px_48px_rgba(0,0,0,0.45)]'
 
   const untitled = card.title.trim() === ''
@@ -510,8 +512,9 @@ export function InfoCard({
     ? cover.src
     : null
 
+  /** Reserve space for the panel Close row and Show less bar; title/meta sit below and scroll. */
   const expandedPhotoMaxH =
-    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-200px),900px)]'
+    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(900px,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-8px-72px))]'
 
   const panelPhotoHero =
     variant === 'panel' && card.isPhoto && cover && fullPhoto ? (
@@ -548,7 +551,7 @@ export function InfoCard({
                 alt={card.imageAlt}
                 className={
                   showPhotoExpanded
-                    ? `block h-auto w-full max-w-full ${expandedPhotoMaxH} md:w-auto md:max-w-[min(960px,calc(100vw-120px))]`
+                    ? `block h-auto w-full max-w-full ${expandedPhotoMaxH} md:h-auto md:w-auto md:max-w-[min(960px,calc(100vw-120px))]`
                     : 'h-full w-full object-cover'
                 }
               />

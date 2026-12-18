@@ -43,7 +43,7 @@ export function MapDetailPanel({
       data-photo-expanded={photoExpanded ? 'true' : 'false'}
       className={`tv-glass-2 tv-desktop-panel pointer-events-auto absolute left-6 z-30 flex h-auto max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-16px)] flex-col overflow-hidden rounded-3xl transition-[width,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none top-[calc(8px+env(safe-area-inset-top)+var(--tv-chrome-bottom,112px)+8px)] ${
         photoExpanded
-          ? 'w-fit max-w-[min(960px,calc(100vw-120px))] min-w-[384px]'
+          ? 'w-fit max-w-[min(960px,calc(100vw-120px))] min-w-0'
           : 'w-[384px] max-w-[calc(100vw-48px)]'
       }`}
       style={
