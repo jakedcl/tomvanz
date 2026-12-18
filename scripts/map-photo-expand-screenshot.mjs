@@ -36,17 +36,30 @@ async function capture(viewport, filename) {
 
     const afterPath = path.join(outDir, `_photo-after-${filename}`)
     await page.screenshot({path: afterPath, fullPage: false})
+    if (viewport.width === 1280) {
+      await page.screenshot({path: path.join(outDir, 'map-photo-expand-desktop-1280x800.png'), fullPage: false})
+    }
 
     const img = page.locator('[data-photo-expanded="true"] img').first()
     await img.waitFor({state: 'visible', timeout: 60_000})
+    const panel =
+      viewport.width >= 768 ? page.locator('aside[aria-label="Details"]').first() : null
+    const panelBox = panel ? await panel.boundingBox() : null
     const box = await img.boundingBox()
-    const dims = await img.evaluate((el) => ({
-      w: el.clientWidth,
-      h: el.clientHeight,
-      nw: el.naturalWidth,
-      nh: el.naturalHeight,
-    }))
-    console.log(`${filename} expanded img client=${dims.w}x${dims.h} natural=${dims.nw}x${dims.nh} box=${box?.width}x${box?.height}`)
+    const dims = await img.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return {
+        w: el.clientWidth,
+        h: el.clientHeight,
+        nw: el.naturalWidth,
+        nh: el.naturalHeight,
+        displayW: rect.width,
+        displayH: rect.height,
+      }
+    })
+    console.log(
+      `${filename} panel=${panelBox ? `${Math.round(panelBox.width)}x${Math.round(panelBox.height)}` : 'n/a'} expanded img client=${dims.w}x${dims.h} display=${Math.round(dims.displayW)}x${Math.round(dims.displayH)} natural=${dims.nw}x${dims.nh} box=${box ? `${Math.round(box.width)}x${Math.round(box.height)}` : 'n/a'}`,
+    )
 
     const before = await readFile(beforePath)
     const after = await readFile(afterPath)

@@ -114,6 +114,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     return () => window.removeEventListener('resize', read)
   }, [])
   const [panelPhotoExpanded, setPanelPhotoExpanded] = useState(false)
+  const [desktopPanelMeasuredWidth, setDesktopPanelMeasuredWidth] = useState(0)
+  const onDesktopPanelWidth = useCallback((widthPx: number) => {
+    setDesktopPanelMeasuredWidth(widthPx)
+  }, [])
   const [searchOpen, setSearchOpen] = useState(false)
   const onSearchOpenChange = useCallback(
     (open: boolean) => {
@@ -301,11 +305,15 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const stripMatchCount = results.length
   const stripEmptyInView = Boolean(viewportBounds && stripItems.length === 0 && stripMatchCount > 0)
   const desktopPanelOpen = Boolean(isDesktop && card)
-  const desktopInsetLeft = desktopMapInsetLeft(
-    layoutWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280),
-    desktopPanelOpen,
-    panelPhotoExpanded,
-  )
+  const desktopInsetLeft = desktopPanelOpen
+    ? desktopPanelMeasuredWidth > 0
+      ? Math.round(desktopPanelMeasuredWidth) + 32
+      : desktopMapInsetLeft(
+          layoutWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280),
+          true,
+          panelPhotoExpanded,
+        )
+    : 0
   const showViewportStrip =
     Boolean(viewportBounds) &&
     stripMatchCount > 0 &&
@@ -492,7 +500,11 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       />
 
       {isDesktop ? (
-        <MapDetailPanel open={desktopPanelOpen} photoExpanded={panelPhotoExpanded}>
+        <MapDetailPanel
+          open={desktopPanelOpen}
+          photoExpanded={panelPhotoExpanded}
+          onWidthChange={onDesktopPanelWidth}
+        >
           {desktopPanelOpen ? details : null}
         </MapDetailPanel>
       ) : null}

@@ -2,8 +2,12 @@
  * Map must receive pointer events through chrome gaps (production build).
  * Usage: PORT=3001 node scripts/map-pointer-hit-test.mjs
  */
+import {mkdir} from 'node:fs/promises'
 import {createHash} from 'crypto'
+import path from 'node:path'
 import {chromium} from 'playwright'
+
+const outDir = '/opt/cursor/artifacts'
 
 async function canvasFingerprint(page) {
   const png = await page.locator('.maplibregl-canvas').screenshot()
@@ -91,7 +95,31 @@ async function runViewport(page, label, width, height) {
     }
   }
 
-  const dragPt = samples.find((s) => s.name === 'upper-gap-right') ?? samples[0]
+  if (width < 500) {
+    const photos = page.getByRole('button', {name: 'Photos', pressed: false}).or(
+      page.getByRole('button', {name: 'Photos', pressed: true}),
+    )
+    const photosBox = await photos.first().boundingBox()
+    if (!photosBox) throw new Error(`${label}: missing Photos chip`)
+    const gapX = Math.min(width - 12, Math.round(photosBox.x + photosBox.width + 28))
+    const gapY = Math.round(photosBox.y + photosBox.height / 2)
+    const gapHit = await page.evaluate(
+      ({x, y}) => document.elementFromPoint(x, y)?.classList?.contains('maplibregl-canvas') ?? false,
+      {x: gapX, y: gapY},
+    )
+    if (!gapHit) {
+      const detail = await hitAt(page, gapX, gapY)
+      throw new Error(
+        `${label} @ right-of-photos (${gapX},${gapY}): hit <${detail?.tag} class="${detail?.className}"> not map canvas`,
+      )
+    }
+    samples.push({name: 'right-of-photos', x: gapX, y: gapY})
+  }
+
+  const dragPt =
+    samples.find((s) => s.name === 'right-of-photos') ??
+    samples.find((s) => s.name === 'upper-gap-right') ??
+    samples[0]
   const dragX = dragPt.x
   const dragY = dragPt.y
   const before = await canvasFingerprint(page)
@@ -125,9 +153,17 @@ async function runViewport(page, label, width, height) {
     throw new Error(`${label}: console errors:\n${errors.join('\n')}`)
   }
 
+  if (width === 390 && height === 844) {
+    await page.screenshot({
+      path: path.join(outDir, 'map-filter-row-mobile-390x844.png'),
+      fullPage: false,
+    })
+  }
+
   console.log(`${label}: ${samples.length} hit samples + drag OK`)
 }
 
+await mkdir(outDir, {recursive: true})
 const browser = await chromium.launch()
 try {
   await runViewport(await browser.newPage(), '1280x800', 1280, 800)

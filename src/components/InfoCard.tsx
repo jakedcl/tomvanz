@@ -510,19 +510,22 @@ export function InfoCard({
     ? cover.src
     : null
 
+  const expandedPhotoMaxH =
+    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-200px),900px)]'
+
   const panelPhotoHero =
     variant === 'panel' && card.isPhoto && cover && fullPhoto ? (
       <div
         data-photo-expanded={showPhotoExpanded ? 'true' : 'false'}
-        className="relative w-full shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none"
+        className={`relative shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none ${showPhotoExpanded ? 'w-full md:w-max md:max-w-full' : 'w-full'}`}
       >
         <div
-          className={`relative w-full ${showPhotoExpanded ? 'flex min-h-[120px] items-center justify-center max-md:px-0 max-md:py-0 md:px-2 md:py-2' : 'overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
+          className={`relative ${showPhotoExpanded ? 'w-full max-md:px-0 md:w-max md:max-w-full' : 'w-full overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
         >
           <div
             className={
               showPhotoExpanded
-                ? 'flex w-full items-center justify-center'
+                ? 'block w-full md:inline-block md:w-auto'
                 : 'relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto'
             }
           >
@@ -533,7 +536,7 @@ export function InfoCard({
               aria-expanded={showPhotoExpanded}
               className={
                 showPhotoExpanded
-                  ? 'tv-press block w-full max-w-full'
+                  ? 'tv-press block w-full max-md:max-w-full md:inline-block md:w-auto'
                   : 'tv-press block h-full w-full cursor-zoom-in'
               }
             >
@@ -545,7 +548,7 @@ export function InfoCard({
                 alt={card.imageAlt}
                 className={
                   showPhotoExpanded
-                    ? 'mx-auto w-full object-contain max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-200px),900px)]'
+                    ? `block h-auto w-full max-w-full ${expandedPhotoMaxH} md:w-auto md:max-w-[min(960px,calc(100vw-120px))]`
                     : 'h-full w-full object-cover'
                 }
               />
