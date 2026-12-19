@@ -20,6 +20,9 @@
 # production
 /build
 
+# john-pay ingest cache
+.cache/john-pay/
+
 # misc
 .DS_Store
 *.pem

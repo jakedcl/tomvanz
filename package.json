@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test",
+    "build:john-pay": "node scripts/build-john-pay-data.mjs",
     "test:droneclips": "node scripts/droneclips-browser-test.mjs",
     "typegen": "sanity schema extract --force && sanity typegen generate",
     "backfill:photos": "tsx scripts/backfill-photo-metadata.mjs"
@@ -44,10 +45,12 @@
     "@types/three": "^0.187.0",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
+    "exceljs": "^4.4.0",
     "playwright": "^1.65.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "xlsx": "^0.18.5"
   }
 }

@@ -1,0 +1,63 @@
+/** BLS OEWS Public Data API series helpers (OE + U + area type + codes). */
+
+export const BLS_DATATYPE = {
+  employment: '01',
+  annualP10: '11',
+  annualP25: '12',
+  annualMedian: '13',
+  annualP75: '14',
+  annualP90: '15',
+} as const
+
+export type BlsDatatypeCode = (typeof BLS_DATATYPE)[keyof typeof BLS_DATATYPE]
+
+export type BlsAreaType = 'N' | 'M' | 'S'
+
+export function socToBlsOccupationCode(soc: string): string {
+  const digits = soc.replace(/\D/g, '')
+  const six = digits.padStart(6, '0').slice(-6)
+  return `0${six}`
+}
+
+/** 25-character OEWS series id. Industry is always all-industries (`000000`). */
+export function buildOewsSeriesId(opts: {
+  areaType: BlsAreaType
+  areaCode: string
+  soc: string
+  datatype: BlsDatatypeCode
+}): string {
+  const area = opts.areaCode.replace(/\D/g, '').padStart(7, '0').slice(-7)
+  const occ = socToBlsOccupationCode(opts.soc)
+  const dt = opts.datatype.padStart(2, '0')
+  return `OEU${opts.areaType}${area}000000${occ}${dt}`
+}
+
+export const BLS_NATIONAL_AREA = '0000000'
+
+export const JOHN_PAY_METROS = [
+  {id: 'national', label: 'United States', areaType: 'N' as const, areaCode: BLS_NATIONAL_AREA},
+  {id: 'nyc', label: 'New York metro', areaType: 'M' as const, areaCode: '0035620'},
+  {id: 'sf', label: 'San Francisco metro', areaType: 'M' as const, areaCode: '0041860'},
+  {id: 'la', label: 'Los Angeles metro', areaType: 'M' as const, areaCode: '0031080'},
+  {id: 'sea', label: 'Seattle metro', areaType: 'M' as const, areaCode: '0042660'},
+  {id: 'austin', label: 'Austin metro', areaType: 'M' as const, areaCode: '0012420'},
+  {id: 'chi', label: 'Chicago metro', areaType: 'M' as const, areaCode: '0016980'},
+  {id: 'bos', label: 'Boston metro', areaType: 'M' as const, areaCode: '0014360'},
+  {id: 'den', label: 'Denver metro', areaType: 'M' as const, areaCode: '0019740'},
+  {id: 'atl', label: 'Atlanta metro', areaType: 'M' as const, areaCode: '0012060'},
+  {id: 'dal', label: 'Dallas metro', areaType: 'M' as const, areaCode: '0019100'},
+] as const
+
+export type JohnPayMetroId = (typeof JOHN_PAY_METROS)[number]['id']
+
+export function metroById(id: string) {
+  return JOHN_PAY_METROS.find((m) => m.id === id)
+}
+
+export const WAGE_LADDER_DATATYPES = [
+  {key: 'p10' as const, datatype: BLS_DATATYPE.annualP10},
+  {key: 'p25' as const, datatype: BLS_DATATYPE.annualP25},
+  {key: 'median' as const, datatype: BLS_DATATYPE.annualMedian},
+  {key: 'p75' as const, datatype: BLS_DATATYPE.annualP75},
+  {key: 'p90' as const, datatype: BLS_DATATYPE.annualP90},
+]
