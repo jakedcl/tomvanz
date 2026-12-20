@@ -4,21 +4,23 @@ import {humanizeLabel} from '@/components/john-pay/display'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
 import {JobPanel} from '@/components/john-pay/JobPanel'
 import {LeaderboardPanel} from '@/components/john-pay/LeaderboardPanel'
+import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar, type SearchSuggestion} from '@/components/john-pay/SearchBar'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import type {BlsOewsSnapshot} from '@/lib/john-pay/types'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
-import type {JohnPayIndex} from '@/lib/john-pay/types'
+import type {JohnPayIndex, PayCitiesMap} from '@/lib/john-pay/types'
 import {useCallback, useMemo, useState} from 'react'
 
-type Mode = 'company' | 'job' | 'leaderboard'
+type Mode = 'company' | 'job' | 'leaderboard' | 'map'
 
 type Props = {
   index: JohnPayIndex
   blsMeta: BlsOewsSnapshot['release']
+  citiesMap: PayCitiesMap
 }
 
-export function JohnPayExplorer({index, blsMeta}: Props) {
+export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<Mode>('company')
   const [companyId, setCompanyId] = useState<string | null>(
@@ -168,6 +170,15 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
         >
           Top payers
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'map'}
+          className={mode === 'map' ? 'jp-tab jp-tab-active' : 'jp-tab'}
+          onClick={() => setMode('map')}
+        >
+          Map
+        </button>
       </div>
 
       {mode === 'company' ? (
@@ -195,6 +206,14 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
       ) : null}
       {mode === 'leaderboard' ? (
         <LeaderboardPanel employers={index.employers} onOpenCompany={openCompany} />
+      ) : null}
+      {mode === 'map' ? (
+        <PayMapPanelLazy
+          citiesMap={citiesMap}
+          companyOptions={index.search.companies}
+          jobOptions={index.search.jobs}
+          onOpenCompany={openCompany}
+        />
       ) : null}
 
       <footer className="jp-footer">

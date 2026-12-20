@@ -63,6 +63,40 @@ export type BlsWageLadder = {
   employment: number | null
 }
 
+export type PayCityEmployer = {id: string; name: string; filings: number; median: number}
+export type PayCityRole = {title: string; soc: string; filings: number; median: number}
+
+/** Compact filter tuples: [employerId or roleKey, filings, median] */
+export type PayCityRecord = {
+  id: string
+  city: string
+  state: string
+  label: string
+  lat: number
+  lng: number
+  filings: number
+  median: number
+  p25: number
+  p75: number
+  metroId?: string
+  topEmployers: PayCityEmployer[]
+  topRoles: PayCityRole[]
+  employerIndex: [string, number, number][]
+  roleIndex: [string, number, number][]
+}
+
+export type PayCitiesMap = {
+  meta: {
+    generatedAt: string
+    geocodeSource: string
+    uniqueWorksiteCities: number
+    geocodedCities: number
+    mappedCities: number
+    filingRowsInMap: number
+  }
+  cities: PayCityRecord[]
+}
+
 export type BlsOewsSnapshot = {
   release: {
     year: string

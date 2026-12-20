@@ -8,8 +8,9 @@
  */
 
 import ExcelJS from 'exceljs'
+import {unzipSync} from 'fflate'
 import {mkdir, readFile, writeFile} from 'node:fs/promises'
-import {createWriteStream, existsSync} from 'node:fs'
+import {createWriteStream, existsSync, readFileSync} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -145,6 +146,196 @@ function topN(map, limit) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([k]) => k)
 }
 
+function titleCaseCity(city) {
+  const raw = String(city || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+  if (!raw) return raw
+  const lowerParticles = new Set(['of', 'the', 'and'])
+  return raw
+    .toLowerCase()
+    .split(/(\s+|-)/)
+    .map((part, i) => {
+      if (/^\s+$/.test(part) || part === '-') return part
+      if (i > 0 && lowerParticles.has(part)) return part
+      if (part.length <= 2 && /^[a-z]+$/.test(part)) return part.toUpperCase()
+      return part.charAt(0).toUpperCase() + part.slice(1)
+    })
+    .join('')
+}
+
+function normalizeUsState(state) {
+  return String(state || '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 2)
+}
+
+function normalizeCityState(city, state) {
+  const st = normalizeUsState(state)
+  const c = titleCaseCity(city)
+  if (!c || st.length !== 2 || !/^[A-Z]{2}$/.test(st)) return null
+  return {city: c, state: st, label: `${c}, ${st}`}
+}
+
+function cityMapId(city, state) {
+  return `${city}-${state}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+function placeLookupKey(name, state) {
+  const n = String(name || '')
+    .toUpperCase()
+    .replace(/\./g, '')
+    .replace(/\s+(CITY|TOWN|VILLAGE|CDP|BOROUGH)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return `${n}|${normalizeUsState(state)}`
+}
+
+const METRO_CENTROIDS = {
+  nyc: {lng: -74.006, lat: 40.7128},
+  sf: {lng: -122.4194, lat: 37.7749},
+  la: {lng: -118.2437, lat: 34.0522},
+  sea: {lng: -122.3321, lat: 47.6062},
+  austin: {lng: -97.7431, lat: 30.2672},
+  chi: {lng: -87.6298, lat: 41.8781},
+  bos: {lng: -71.0589, lat: 42.3601},
+  den: {lng: -104.9903, lat: 39.7392},
+  atl: {lng: -84.388, lat: 33.749},
+  dal: {lng: -96.797, lat: 32.7767},
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const r = 6371
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLng = ((lng2 - lng1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2
+  return 2 * r * Math.asin(Math.sqrt(a))
+}
+
+function matchMetroId(lat, lng) {
+  let best = null
+  let bestD = Infinity
+  for (const [id, c] of Object.entries(METRO_CENTROIDS)) {
+    const d = haversineKm(lat, lng, c.lat, c.lng)
+    if (d < bestD && d < 130) {
+      best = id
+      bestD = d
+    }
+  }
+  return best
+}
+
+async function loadGeonamesUsLookup() {
+  const txtPath = path.join(CACHE_DIR, 'US.txt')
+  if (!existsSync(txtPath)) {
+    const zipPath = path.join(CACHE_DIR, 'US.zip')
+    if (!existsSync(zipPath)) {
+      console.log('Downloading GeoNames US places (free, no API key)…')
+      await downloadFile('https://download.geonames.org/export/dump/US.zip', zipPath)
+    }
+    console.log('Extracting GeoNames US.txt…')
+    const zipBytes = readFileSync(zipPath)
+    const files = unzipSync(new Uint8Array(zipBytes))
+    const content = files['US.txt']
+    if (!content) throw new Error('GeoNames US.zip missing US.txt')
+    await writeFile(txtPath, content)
+  }
+  const text = await readFile(txtPath, 'utf8')
+  const lookup = new Map()
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    const cols = line.split('\t')
+    if (cols[8] !== 'US') continue
+    if (cols[6] !== 'P') continue
+    const lat = Number(cols[4])
+    const lng = Number(cols[5])
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+    const name = cols[1]
+    const state = cols[10]
+    const pop = Number(cols[14]) || 0
+    for (const key of [placeLookupKey(name, state), placeLookupKey(name.replace(/ city$/i, ''), state)]) {
+      const prev = lookup.get(key)
+      if (!prev || pop > prev.pop) lookup.set(key, {lat, lng, pop})
+    }
+  }
+  return lookup
+}
+
+function geocodeCity(lookup, city, state) {
+  const keys = [
+    placeLookupKey(city, state),
+    placeLookupKey(city.replace(/\s+City$/i, ''), state),
+    placeLookupKey(city.replace(/^St[\s.]/i, 'Saint '), state),
+    placeLookupKey(city.replace(/^Mt[\s.]/i, 'Mount '), state),
+  ]
+  for (const key of keys) {
+    const hit = lookup.get(key)
+    if (hit) return hit
+  }
+  return null
+}
+
+function buildCitiesMap(citiesGlobal, geonameLookup) {
+  const MIN_FILINGS = 5
+  const out = []
+  let filingRowsInMap = 0
+  let geocoded = 0
+  for (const agg of citiesGlobal.values()) {
+    if (agg.salaries.length < MIN_FILINGS) continue
+    const geo = geocodeCity(geonameLookup, agg.city, agg.state)
+    if (!geo) continue
+    geocoded++
+    filingRowsInMap += agg.salaries.length
+    const sorted = [...agg.salaries].sort((a, b) => a - b)
+    const employers = [...agg.employers.entries()]
+      .map(([id, e]) => {
+        const s = [...e.salaries].sort((a, b) => a - b)
+        return {id, name: e.name, filings: s.length, median: percentile(s, 0.5)}
+      })
+      .sort((a, b) => b.filings - a.filings)
+    const roles = [...agg.roles.entries()]
+      .map(([key, r]) => {
+        const s = [...r.salaries].sort((a, b) => a - b)
+        return {title: r.title, soc: r.soc, filings: s.length, median: percentile(s, 0.5), key}
+      })
+      .sort((a, b) => b.filings - a.filings)
+
+    const metroId = matchMetroId(geo.lat, geo.lng)
+    out.push({
+      id: cityMapId(agg.city, agg.state),
+      city: agg.city,
+      state: agg.state,
+      label: agg.label,
+      lat: geo.lat,
+      lng: geo.lng,
+      filings: sorted.length,
+      median: percentile(sorted, 0.5),
+      p25: percentile(sorted, 0.25),
+      p75: percentile(sorted, 0.75),
+      ...(metroId ? {metroId} : {}),
+      topEmployers: employers.slice(0, 8),
+      topRoles: roles.slice(0, 8).map(({key: _k, ...rest}) => rest),
+      employerIndex: employers.map((e) => [e.id, e.filings, e.median]),
+      roleIndex: roles.map((r) => [r.key, r.filings, r.median]),
+    })
+  }
+  out.sort((a, b) => b.filings - a.filings)
+  return {
+    meta: {
+      generatedAt: new Date().toISOString(),
+      geocodeSource: 'GeoNames US gazetteer (download.geonames.org, CC BY 4.0)',
+      uniqueWorksiteCities: citiesGlobal.size,
+      geocodedCities: geocoded,
+      mappedCities: out.length,
+      filingRowsInMap,
+    },
+    cities: out,
+  }
+}
+
 async function fetchText(url) {
   const res = await fetch(url, {
     headers: {'User-Agent': 'tomvanz-john-pay-ingest/1.0 (contact: tomvanz.com)'},
@@ -185,6 +376,7 @@ async function findLatestLcaUrl() {
 
 async function ingestLca(filePath, meta) {
   const employers = new Map()
+  const citiesGlobal = new Map()
   let totalRows = 0
   let kept = 0
 
@@ -215,9 +407,10 @@ async function ingestLca(filePath, meta) {
       if (!employerName) continue
 
       const id = slugify(employerName)
-      const city = String(val('WORKSITE_CITY') || '').trim()
-      const state = String(val('WORKSITE_STATE') || '').trim()
-      const cityLabel = city && state ? `${city}, ${state}` : city || state
+      const cityRaw = String(val('WORKSITE_CITY') || '').trim()
+      const stateRaw = String(val('WORKSITE_STATE') || '').trim()
+      const normalizedPlace = normalizeCityState(cityRaw, stateRaw)
+      const cityLabel = normalizedPlace?.label ?? (cityRaw && stateRaw ? `${titleCaseCity(cityRaw)}, ${normalizeUsState(stateRaw)}` : cityRaw || stateRaw)
       const jobTitle = String(val('JOB_TITLE') || '').trim()
       const soc = String(val('SOC_CODE') || '').trim()
       const socTitle = String(val('SOC_TITLE') || '').trim()
@@ -248,6 +441,31 @@ async function ingestLca(filePath, meta) {
       const role = emp.roles.get(roleKey)
       role.salaries.push(annual)
       if (cityLabel) role.cities.set(cityLabel, (role.cities.get(cityLabel) || 0) + 1)
+
+      if (normalizedPlace) {
+        const cityKey = `${normalizedPlace.city.toLowerCase()}|${normalizedPlace.state}`
+        if (!citiesGlobal.has(cityKey)) {
+          citiesGlobal.set(cityKey, {
+            city: normalizedPlace.city,
+            state: normalizedPlace.state,
+            label: normalizedPlace.label,
+            salaries: [],
+            employers: new Map(),
+            roles: new Map(),
+          })
+        }
+        const cityAgg = citiesGlobal.get(cityKey)
+        cityAgg.salaries.push(annual)
+        if (!cityAgg.employers.has(id)) {
+          cityAgg.employers.set(id, {id, name: employerName, salaries: []})
+        }
+        cityAgg.employers.get(id).salaries.push(annual)
+        if (!cityAgg.roles.has(roleKey)) {
+          cityAgg.roles.set(roleKey, {title: jobTitle, soc, salaries: []})
+        }
+        cityAgg.roles.get(roleKey).salaries.push(annual)
+      }
+
       kept++
     }
     break
@@ -412,6 +630,7 @@ async function ingestLca(filePath, meta) {
     starterChips: {companies: starterCompanies, jobs: starterJobs},
     employers: employersOut,
     socCodes: [...socSet],
+    citiesGlobal,
     stats: {totalRows, kept},
   }
 }
@@ -760,9 +979,19 @@ async function main() {
   const index = await ingestLca(lcaFile, lcaMeta)
   console.log('LCA:', index.stats)
 
-  const {socCodes, ...indexJson} = index
+  const {socCodes, citiesGlobal, ...indexJson} = index
   const indexPath = path.join(OUT_DIR, 'index.json')
   await writeFile(indexPath, JSON.stringify(indexJson))
+
+  console.log('Geocoding worksite cities for map view…')
+  const geonameLookup = await loadGeonamesUsLookup()
+  const citiesMap = buildCitiesMap(citiesGlobal, geonameLookup)
+  await writeFile(path.join(OUT_DIR, 'cities-map.json'), JSON.stringify(citiesMap))
+  console.log(
+    'Cities map:',
+    `${citiesMap.meta.mappedCities} geocoded metros of ${citiesMap.meta.uniqueWorksiteCities} unique worksite cities;`,
+    `${citiesMap.meta.filingRowsInMap.toLocaleString('en-US')} filing rows`,
+  )
 
   console.log('Fetching BLS OEWS snapshot…')
   const bls = await fetchBlsSnapshot(socCodes)

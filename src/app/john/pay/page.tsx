@@ -3,6 +3,8 @@ import type {JohnPayIndex} from '@/lib/john-pay/types'
 import type {Metadata} from 'next'
 import payIndex from '@/data/john-pay/index.json'
 import blsSnapshot from '@/data/john-pay/bls-oews-snapshot.json'
+import citiesMap from '@/data/john-pay/cities-map.json'
+import type {PayCitiesMap} from '@/lib/john-pay/types'
 
 export const metadata: Metadata = {
   title: 'Pay explorer · John',
@@ -14,7 +16,11 @@ export default function JohnPayPage() {
   const index = payIndex as unknown as JohnPayIndex
   return (
     <main className="john-pay-page">
-      <JohnPayExplorer index={index} blsMeta={blsSnapshot.release} />
+      <JohnPayExplorer
+        index={index}
+        blsMeta={blsSnapshot.release}
+        citiesMap={citiesMap as PayCitiesMap}
+      />
     </main>
   )
 }
