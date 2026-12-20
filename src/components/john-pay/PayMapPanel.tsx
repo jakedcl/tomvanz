@@ -1,6 +1,7 @@
 'use client'
 
 import {humanizeLabel} from '@/components/john-pay/display'
+import {mapJobSelectOptions} from '@/components/john-pay/map-job-options'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {metroById} from '@/lib/john-pay/bls-series'
 import {medianFromSnapshot} from '@/lib/john-pay/bls-snapshot'
@@ -58,7 +59,7 @@ type MapFeatureProps = {
 type Props = {
   citiesMap: PayCitiesMap
   companyOptions: {id: string; name: string}[]
-  jobOptions: {key: string; title: string}[]
+  jobOptions: {key: string; title: string; filings: number}[]
   onOpenCompany: (id: string) => void
 }
 
@@ -113,6 +114,8 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = selectedId ? citiesById[selectedId] ?? null : null
 
+  const jobSelectOptions = useMemo(() => mapJobSelectOptions(jobOptions), [jobOptions])
+
   const features = useMemo(
     () => filteredPoints(citiesMap.cities, filter),
     [citiesMap.cities, filter],
@@ -138,7 +141,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
       maxZoom: 12,
       attributionControl: {compact: true},
     })
-    map.addControl(new NavigationControl({showCompass: false}), 'top-right')
+    map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
     mapRef.current = map
     popupRef.current = new Popup({closeButton: false, closeOnClick: false, className: 'jp-map-popup'})
 
@@ -169,19 +172,19 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
             ['linear'],
             ['get', 'median'],
             70_000,
-            '#3b82f6',
+            '#2dd4bf',
             110_000,
             '#22d3ee',
-            150_000,
-            '#a78bfa',
-            190_000,
+            145_000,
+            '#fbbf24',
+            180_000,
+            '#fb923c',
+            220_000,
             '#f472b6',
-            230_000,
-            '#fb7185',
           ],
-          'circle-opacity': 0.82,
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': 'rgba(255,255,255,0.35)',
+          'circle-opacity': 0.88,
+          'circle-stroke-width': 2,
+          'circle-stroke-color': 'rgba(255,255,255,0.45)',
         },
       })
       map.on('mousemove', LAYER_ID, (e: MapLayerMouseEvent) => {
@@ -239,7 +242,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
       <div className="jp-map-toolbar">
         <h2 className="jp-panel-title jp-map-title">H-1B worksite map</h2>
         <p className="jp-muted jp-map-sub">
-          {features.length.toLocaleString('en-US')} cities · darker pink = higher median base pay · size = filing volume
+          {features.length.toLocaleString('en-US')} cities on map · teal → amber → coral = higher median · size = filings
         </p>
         <div className="jp-map-filters">
           <label className="jp-field-label" htmlFor="jp-map-company">
@@ -257,6 +260,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               }
               const name = companyOptions.find((c) => c.id === id)?.name ?? id
               setFilter({mode: 'company', companyId: id, companyName: name})
+              setSelectedId(null)
             }}
           >
             <option value="">All companies</option>
@@ -279,14 +283,15 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
                 setFilter({mode: 'all'})
                 return
               }
-              const title = jobOptions.find((j) => j.key === key)?.title ?? key
+              const title = jobSelectOptions.find((j) => j.key === key)?.label ?? key
               setFilter({mode: 'job', roleKey: key, jobTitle: title})
+              setSelectedId(null)
             }}
           >
             <option value="">All roles</option>
-            {jobOptions.slice(0, 80).map((j) => (
+            {jobSelectOptions.map((j) => (
               <option key={j.key} value={j.key}>
-                {humanizeLabel(j.title)}
+                {j.label}
               </option>
             ))}
           </select>
@@ -296,7 +301,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
             </button>
           ) : null}
         </div>
-        <div className="jp-map-jumps" role="toolbar" aria-label="Map regions">
+        <div className="jp-map-jumps-scroll" role="toolbar" aria-label="Map regions">
           {JUMP_REGIONS.map((r) => (
             <button key={r.id} type="button" className="jp-chip jp-map-jump" onClick={() => flyBounds(r.bounds)}>
               {r.label}
@@ -306,55 +311,71 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
         <div className="jp-map-legend" aria-hidden>
           <span className="jp-legend-swatch jp-legend-low" />
           <span className="jp-muted">Lower pay</span>
+          <span className="jp-legend-swatch jp-legend-mid" />
           <span className="jp-legend-swatch jp-legend-high" />
           <span className="jp-muted">Higher pay</span>
         </div>
       </div>
-      <div className="jp-map-stage">
-        <div ref={containerRef} className="jp-map-canvas" role="application" aria-label="Interactive U.S. pay map" />
-        {selected ? (
-          <aside className="jp-map-inspector">
-            <button type="button" className="jp-map-close" aria-label="Close city details" onClick={() => setSelectedId(null)}>
-              ×
-            </button>
-            <h3 className="jp-map-inspector-title">{humanizeLabel(selected.label)}</h3>
-            <p className="jp-stat-value jp-stat-value-lg">{formatUsd(selected.median)}</p>
-            <p className="jp-muted">
-              {selected.filings.toLocaleString('en-US')} filings · {formatUsdShort(selected.p25)} –{' '}
-              {formatUsdShort(selected.p75)}
-            </p>
-            {selected.metroId ? (
-              <p className="jp-muted">
-                BLS metro benchmark ({metroById(selected.metroId)?.label ?? selected.metroId}
-                {blsMetroMedian != null ? ` · SWE median ${formatUsd(blsMetroMedian)}` : ''})
+      <div className="jp-map-body">
+        <div className="jp-map-canvas-wrap">
+          <div ref={containerRef} className="jp-map-canvas" role="application" aria-label="Interactive U.S. pay map" />
+        </div>
+        <aside className="jp-map-side">
+          {selected ? (
+            <div className="jp-map-inspector">
+              <div className="jp-map-inspector-head">
+                <h3 className="jp-map-inspector-title">{humanizeLabel(selected.label)}</h3>
+                <button
+                  type="button"
+                  className="jp-map-close"
+                  aria-label="Close city details"
+                  onClick={() => setSelectedId(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="jp-stat-value jp-stat-value-lg jp-tabular">{formatUsd(selected.median)}</p>
+              <p className="jp-muted jp-tabular">
+                {selected.filings.toLocaleString('en-US')} filings · {formatUsdShort(selected.p25)} –{' '}
+                {formatUsdShort(selected.p75)}
               </p>
-            ) : null}
-            <p className="jp-field-label">Top companies here</p>
-            <ul className="jp-map-inspector-list">
-              {displayEmployers.map((e) => (
-                <li key={e.id}>
-                  <button type="button" className="jp-map-link" onClick={() => onOpenCompany(e.id)}>
-                    {humanizeLabel(e.name)}
-                  </button>
-                  <span className="jp-muted">
-                    {formatUsd(e.median)} · {e.filings} filings
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="jp-field-label">Top roles here</p>
-            <ul className="jp-map-inspector-list">
-              {displayRoles.map((r) => (
-                <li key={`${r.soc}-${r.title}`}>
-                  <span className="jp-overlap-title">{humanizeLabel(r.title)}</span>
-                  <span className="jp-muted">
-                    {formatUsd(r.median)} · {r.filings} filings
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        ) : null}
+              {selected.metroId ? (
+                <p className="jp-muted">
+                  BLS metro ({metroById(selected.metroId)?.label ?? selected.metroId}
+                  {blsMetroMedian != null ? ` · SWE ${formatUsd(blsMetroMedian)}` : ''})
+                </p>
+              ) : null}
+              <p className="jp-field-label">Top companies here</p>
+              <ul className="jp-map-inspector-list">
+                {displayEmployers.map((e) => (
+                  <li key={e.id}>
+                    <button type="button" className="jp-map-link" onClick={() => onOpenCompany(e.id)}>
+                      {humanizeLabel(e.name)}
+                    </button>
+                    <span className="jp-muted jp-tabular">
+                      {formatUsd(e.median)} · {e.filings} filings
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="jp-field-label">Top roles here</p>
+              <ul className="jp-map-inspector-list">
+                {displayRoles.map((r) => (
+                  <li key={`${r.soc}-${r.title}`}>
+                    <span className="jp-overlap-title">{humanizeLabel(r.title)}</span>
+                    <span className="jp-muted jp-tabular">
+                      {formatUsd(r.median)} · {r.filings} filings
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="jp-map-prompt jp-muted">
+              Click any city bubble to inspect pay, BLS benchmark, and top employers in that worksite.
+            </p>
+          )}
+        </aside>
       </div>
     </section>
   )

@@ -6,15 +6,24 @@ export function humanizeLabel(value: string): string {
   const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
   if (!mostlyUpper) return raw
 
-  return raw
+  const titled = raw
     .toLowerCase()
     .split(/(\s+|,\s*)/)
     .map((part) => {
       if (/^\s+$/.test(part) || /^,\s*$/.test(part)) return part
-      if (part.length <= 2) return part.toUpperCase()
+      const bare = part.replace(/[.,]/g, '')
+      if (/^(llc|llp|lp|inc|corp|ltd|plc)$/i.test(bare)) return bare.toUpperCase()
+      if (part.length <= 2 && /^[a-z]+$/i.test(bare)) return bare.toUpperCase()
       return part.charAt(0).toUpperCase() + part.slice(1)
     })
     .join('')
+
+  return titled
+    .replace(/\bLlc\b/g, 'LLC')
+    .replace(/\bLlp\b/g, 'LLP')
+    .replace(/\bLp\b/g, 'LP')
+    .replace(/\bInc\b/g, 'Inc.')
+    .replace(/\bCorp\b/g, 'Corp.')
 }
 
 export function roleMatchKey(soc: string, title: string): string {

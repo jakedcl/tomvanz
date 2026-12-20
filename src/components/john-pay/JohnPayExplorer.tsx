@@ -7,6 +7,7 @@ import {LeaderboardPanel} from '@/components/john-pay/LeaderboardPanel'
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar, type SearchSuggestion} from '@/components/john-pay/SearchBar'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
+import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
 import type {BlsOewsSnapshot} from '@/lib/john-pay/types'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {JohnPayIndex, PayCitiesMap} from '@/lib/john-pay/types'
@@ -129,20 +130,23 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
         }}
       />
 
-      <div className="jp-chips">
-        {index.starterChips.companies.map((c) => (
-          <button key={c.id} type="button" className="jp-chip" onClick={() => openCompany(c.id)}>
-            {shortEmployer(humanizeLabel(c.label))}
-          </button>
-        ))}
-        {index.starterChips.jobs.map((j) => (
-          <button key={j.key} type="button" className="jp-chip jp-chip-job" onClick={() => selectJob(j.key, j.label)}>
-            {humanizeLabel(j.label)}
+      <div className="jp-chips-scroll" role="list" aria-label="Quick start">
+        {PAY_STARTER_CHIPS.map((chip) => (
+          <button
+            key={chip.kind === 'company' ? chip.id : chip.key}
+            type="button"
+            role="listitem"
+            className={chip.kind === 'job' ? 'jp-chip jp-chip-job' : 'jp-chip'}
+            onClick={() =>
+              chip.kind === 'company' ? openCompany(chip.id) : selectJob(chip.key, chip.label)
+            }
+          >
+            {chip.label}
           </button>
         ))}
       </div>
 
-      <div className="jp-tabs" role="tablist">
+      <div className="jp-tabs jp-tabs-segmented" role="tablist" aria-label="Pay explorer mode">
         <button
           type="button"
           role="tab"
@@ -232,8 +236,4 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
       </footer>
     </div>
   )
-}
-
-function shortEmployer(name: string) {
-  return name.length > 28 ? `${name.slice(0, 26)}…` : name
 }
