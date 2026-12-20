@@ -7,6 +7,7 @@ import {
   formatUsd,
   formatUsdShort,
 } from '@/components/john-pay/format'
+import {SourceLine} from '@/components/john-pay/SourceLine'
 import {VsMarketBadge} from '@/components/john-pay/VsMarketBadge'
 import {socSixDigits} from '@/lib/john-pay/bls-snapshot'
 import type {EmployerRecord, EmployerRole, JohnPayIndex} from '@/lib/john-pay/types'
@@ -65,7 +66,10 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
       : null
 
   const maxMedian = Math.max(company.median, compareCompany?.median ?? 0, 1)
-  const visibleRoles = showAllRoles ? roles : roles.slice(0, INITIAL_ROLES)
+  const totalRoles = company.roles.length
+  const filtering = roleFilter.trim().length > 0
+  const visibleRoles =
+    filtering || showAllRoles ? roles : roles.slice(0, INITIAL_ROLES)
   const citiesLine = company.topCities.slice(0, 4).map(humanizeLabel).join(', ')
 
   const compareSummary =
@@ -96,9 +100,15 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
           onClick={() => setCompareOpen((v) => !v)}
           aria-expanded={compareOpen}
         >
-          {compareOpen ? 'Done' : 'Compare'}
+          {compareOpen ? 'Done comparing' : 'Compare with another company'}
         </button>
       </header>
+
+      {!compareCompany ? (
+        <SourceLine>
+          Source: U.S. DOL H-1B filings · corporate &amp; specialty roles, base pay only (no stock or bonuses)
+        </SourceLine>
+      ) : null}
 
       {compareOpen ? (
         <div className="jp-co-compare-picker">
@@ -138,7 +148,7 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
           </div>
           {compareSummary ? <p className="jp-compare-summary jp-compare-pill">{compareSummary}</p> : null}
           <div className="jp-overlap">
-            <p className="jp-field-label">Same jobs at both companies</p>
+            <p className="jp-field-label">Same job titles at both companies</p>
             {overlap.length > 0 ? (
               <ul className="jp-overlap-simple">
                 {overlap.map(({a, b}) => {
@@ -187,7 +197,7 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
         <input
           id="jp-role-filter"
           className="jp-input"
-          placeholder="Filter job titles…"
+          placeholder="Search roles at this company…"
           value={roleFilter}
           onChange={(e) => onRoleFilter(e.target.value)}
           aria-label="Filter job titles"
@@ -210,9 +220,9 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
           </li>
         ))}
       </ul>
-      {!showAllRoles && roles.length > INITIAL_ROLES ? (
+      {!showAllRoles && !filtering && totalRoles > INITIAL_ROLES ? (
         <button type="button" className="jp-btn-secondary jp-show-all" onClick={() => setShowAllRoles(true)}>
-          Show all roles ({roles.length})
+          Show all {totalRoles} roles
         </button>
       ) : null}
     </section>

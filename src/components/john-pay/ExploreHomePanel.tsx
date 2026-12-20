@@ -2,6 +2,7 @@
 
 import {humanizeLabel} from '@/components/john-pay/display'
 import {formatUsd} from '@/components/john-pay/format'
+import {SourceLine} from '@/components/john-pay/SourceLine'
 import type {JohnPayIndex} from '@/lib/john-pay/types'
 import {useMemo, useState} from 'react'
 
@@ -11,12 +12,19 @@ export type TopSort = 'median' | 'filings'
 
 type Props = {
   employers: JohnPayIndex['employers']
+  employerListSize: number
   popularJobs: {key: string; title: string}[]
   onOpenCompany: (id: string) => void
   onPickJob: (key: string, label: string) => void
 }
 
-export function ExploreHomePanel({employers, popularJobs, onOpenCompany, onPickJob}: Props) {
+export function ExploreHomePanel({
+  employers,
+  employerListSize,
+  popularJobs,
+  onOpenCompany,
+  onPickJob,
+}: Props) {
   const [sort, setSort] = useState<TopSort>('median')
 
   const rows = useMemo(() => {
@@ -36,20 +44,20 @@ export function ExploreHomePanel({employers, popularJobs, onOpenCompany, onPickJ
           className={sort === 'median' ? 'jp-sort-btn jp-sort-active' : 'jp-sort-btn'}
           onClick={() => setSort('median')}
         >
-          Highest paid
+          Highest median pay
         </button>
         <button
           type="button"
           className={sort === 'filings' ? 'jp-sort-btn jp-sort-active' : 'jp-sort-btn'}
           onClick={() => setSort('filings')}
         >
-          Most salaries
+          Most filings
         </button>
       </div>
 
       {popularJobs.length > 0 ? (
         <div className="jp-popular-jobs">
-          <p className="jp-popular-label">Popular jobs</p>
+          <p className="jp-popular-label">Popular jobs (BLS)</p>
           <div className="jp-chips-scroll jp-scroll-hide" role="list">
             {popularJobs.map((j) => (
               <button
@@ -66,7 +74,11 @@ export function ExploreHomePanel({employers, popularJobs, onOpenCompany, onPickJ
         </div>
       ) : null}
 
-      <h2 className="jp-home-heading">Top paying companies</h2>
+      <h2 className="jp-home-heading">Companies by H-1B median base pay</h2>
+      <SourceLine>
+        U.S. DOL H-1B filings · top {employerListSize.toLocaleString('en-US')} employers by filing volume · base pay
+        only
+      </SourceLine>
       <ol className="jp-top-list">
         {rows.map((e, i) => (
           <li key={e.id}>

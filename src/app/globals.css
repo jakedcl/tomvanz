@@ -1453,6 +1453,22 @@ html:has(.john-pay-page) body {
   font-weight: 600;
 }
 
+.jp-source-line {
+  margin: 0 0 0.85rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.jp-job-heading,
+.jp-map-heading {
+  margin-bottom: 0.35rem;
+}
+
+.jp-show-all {
+  min-height: 44px;
+}
+
 .jp-suggestion-empty {
   padding: 0.75rem 1rem;
   color: rgba(255, 255, 255, 0.55);
@@ -1845,18 +1861,29 @@ html:has(.john-pay-page) body {
   }
 }
 
-.jp-map-canvas-wrap .maplibregl-ctrl-bottom-right {
-  bottom: 8px;
+.jp-map-canvas-wrap .maplibregl-ctrl-top-right {
+  top: 8px;
   right: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  pointer-events: none;
 }
 
-.jp-map-canvas-wrap .maplibregl-ctrl-bottom-right > * {
-  pointer-events: auto;
+.jp-map-canvas-wrap .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+  background: rgba(12, 12, 16, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.jp-map-canvas-wrap .maplibregl-ctrl-bottom-right {
+  bottom: 6px;
+  right: 6px;
+  left: auto;
+  top: auto;
+  display: block;
+}
+
+.jp-map-canvas-wrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  background: rgba(12, 12, 16, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-bottom-left {
@@ -1987,6 +2014,38 @@ html:has(.john-pay-page) body {
 
 .jp-map-link:hover {
   text-decoration: underline;
+}
+
+.jp-map-cta {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.15rem 0 0;
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  color: #7dd3fc;
+  font-weight: 550;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.jp-map-cta:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 420px) {
+  .jp-sort-btn {
+    font-size: 0.72rem;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .jp-co-compare-btn {
+    font-size: 0.78rem;
+    padding: 0.45rem 0.55rem;
+  }
 }
 
 .jp-map-popup .maplibregl-popup-content {

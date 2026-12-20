@@ -52,7 +52,7 @@ export function SearchBar({query, onQueryChange, suggestions, onPick}: Props) {
       <input
         id={inputId}
         className="jp-search"
-        placeholder="Search any company or job..."
+        placeholder="Search a company (e.g. Apple) or job (e.g. Pilot)..."
         value={query}
         onChange={(e) => {
           onQueryChange(e.target.value)

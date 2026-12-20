@@ -1,6 +1,7 @@
 'use client'
 
 import {humanizeLabel} from '@/components/john-pay/display'
+import {SourceLine} from '@/components/john-pay/SourceLine'
 import {mapJobSelectOptions} from '@/components/john-pay/map-job-options'
 import {formatSalaryCount, formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {metroById} from '@/lib/john-pay/bls-series'
@@ -147,7 +148,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
       maxZoom: 12,
       attributionControl: false,
     })
-    map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    map.addControl(new NavigationControl({showCompass: false}), 'top-right')
     map.addControl(new AttributionControl({compact: true}), 'bottom-right')
     mapRef.current = map
     popupRef.current = new Popup({closeButton: false, closeOnClick: false, className: 'jp-map-popup'})
@@ -248,12 +249,18 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
         })()
       : null
 
+  const cityCount = citiesMap.cities.length
+
   return (
     <section className="jp-panel jp-map-panel">
+      <h2 className="jp-panel-title jp-map-heading">H-1B pay by city</h2>
+      <SourceLine>
+        Source: U.S. DOL H-1B worksite filings · {cityCount.toLocaleString('en-US')} U.S. cities
+      </SourceLine>
       <div className="jp-map-toolbar">
         <div className="jp-map-filters">
           <label className="jp-picker-label" htmlFor="jp-map-company">
-            Company
+            Filter by company
           </label>
           <select
             id="jp-map-company"
@@ -270,7 +277,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               setSelectedId(null)
             }}
           >
-            <option value="">Any company</option>
+            <option value="">All companies</option>
             {companyOptions.slice(0, 120).map((c) => (
               <option key={c.id} value={c.id}>
                 {humanizeLabel(c.name)}
@@ -278,7 +285,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
             ))}
           </select>
           <label className="jp-picker-label" htmlFor="jp-map-job">
-            Job
+            Filter by job
           </label>
           <select
             id="jp-map-job"
@@ -295,7 +302,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               setSelectedId(null)
             }}
           >
-            <option value="">Any job</option>
+            <option value="">All jobs</option>
             {jobSelectOptions.map((j) => (
               <option key={j.key} value={j.key}>
                 {j.label}
@@ -304,7 +311,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
           </select>
           {filter.mode !== 'all' ? (
             <button type="button" className="jp-btn-quiet jp-map-clear" onClick={() => setFilter({mode: 'all'})}>
-              Clear
+              Clear filters
             </button>
           ) : null}
         </div>
@@ -341,18 +348,21 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
                 {formatSalaryCount(selected.filings)}
               </p>
               {localAvgLine ? <p className="jp-muted jp-map-local-avg">{localAvgLine}</p> : null}
-              <p className="jp-field-label">Top companies here</p>
+              <p className="jp-field-label">Top employers in this city</p>
               <ul className="jp-map-inspector-list">
-                {displayEmployers.map((e) => (
-                  <li key={e.id}>
-                    <button type="button" className="jp-map-link" onClick={() => onOpenCompany(e.id)}>
-                      {humanizeLabel(e.name)}
-                    </button>
-                    <span className="jp-muted jp-tabular">
-                      {formatUsd(e.median)} · {formatSalaryCount(e.filings)}
-                    </span>
-                  </li>
-                ))}
+                {displayEmployers.map((e) => {
+                  const name = humanizeLabel(e.name)
+                  return (
+                    <li key={e.id}>
+                      <span className="jp-muted jp-tabular">
+                        {formatUsd(e.median)} · {formatSalaryCount(e.filings)}
+                      </span>
+                      <button type="button" className="jp-map-cta" onClick={() => onOpenCompany(e.id)}>
+                        View all {name} roles →
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ) : (

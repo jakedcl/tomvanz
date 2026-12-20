@@ -25,7 +25,7 @@ export function formatCeoVsWorkerLine(
   workerPay: number,
 ): string {
   const mult = ratio.toLocaleString('en-US')
-  return `CEO makes ${mult}× typical worker (${formatUsdShort(ceoPay)} vs ${formatUsdShort(workerPay)})`
+  return `CEO makes ${mult}× typical worker (${formatUsdShort(ceoPay)} vs ${formatUsdShort(workerPay)}) (SEC proxy filing)`
 }
 
 export function formatUsdShort(n: number | null | undefined): string {

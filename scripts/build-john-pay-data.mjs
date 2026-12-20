@@ -478,7 +478,7 @@ async function ingestLca(filePath, meta) {
 
   const employersOut = ranked.map(({e, filings}) => {
     const sorted = [...e.salaries].sort((a, b) => a - b)
-    const rolesSorted = [...e.roles.values()]
+    const allRoles = [...e.roles.values()]
       .map((r) => {
         const rs = [...r.salaries].sort((a, b) => a - b)
         return {
@@ -492,7 +492,10 @@ async function ingestLca(filePath, meta) {
         }
       })
       .sort((a, b) => b.filings - a.filings)
-      .slice(0, 10)
+    const rolesSorted =
+      allRoles.length < 10
+        ? allRoles.slice(0, 60)
+        : allRoles.filter((r) => r.filings >= 2).slice(0, 60)
 
     return {
       id: e.id,

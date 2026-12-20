@@ -6,8 +6,9 @@ import citiesMap from '@/data/john-pay/cities-map.json'
 import type {PayCitiesMap} from '@/lib/john-pay/types'
 
 export const metadata: Metadata = {
-  title: 'Pay explorer · John',
-  description: 'Look up what companies and jobs pay across the U.S.',
+  title: 'Public Salary Search · John',
+  description:
+    'Search real U.S. government pay records: company H-1B filings (DOL), job and city averages (BLS), and CEO pay ratios (SEC).',
   robots: {index: false, follow: false},
 }
 

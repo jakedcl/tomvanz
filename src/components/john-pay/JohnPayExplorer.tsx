@@ -12,7 +12,7 @@ import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {JohnPayIndex, PayCitiesMap} from '@/lib/john-pay/types'
 import {useCallback, useMemo, useState} from 'react'
 
-type Tab = 'explore' | 'map'
+type Tab = 'search' | 'map'
 type ExploreView = 'home' | 'company' | 'job'
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
 
 export function JohnPayExplorer({index, citiesMap}: Props) {
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<Tab>('explore')
+  const [tab, setTab] = useState<Tab>('search')
   const [exploreView, setExploreView] = useState<ExploreView>('home')
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [jobKey, setJobKey] = useState<string | null>(null)
@@ -98,7 +98,7 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
   }, [])
 
   const selectJob = useCallback((key: string, label: string) => {
-    setTab('explore')
+    setTab('search')
     setExploreView('job')
     setCompanyId(null)
     setJobKey(key)
@@ -107,7 +107,7 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
 
   const openCompany = useCallback(
     (id: string) => {
-      setTab('explore')
+      setTab('search')
       setExploreView('company')
       setJobKey(null)
       setCompanyId(id)
@@ -137,19 +137,22 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
   return (
     <div className="jp-shell">
       <header className="jp-header">
-        <h1 className="jp-title">Pay Explorer</h1>
-        <p className="jp-lead">Look up what companies and jobs pay across the U.S.</p>
+        <h1 className="jp-title">Public Salary Search</h1>
+        <p className="jp-lead">
+          Search real U.S. government pay records: company H-1B filings (DOL), job &amp; city averages
+          (BLS), and CEO pay ratios (SEC).
+        </p>
       </header>
 
-      <div className="jp-tabs jp-tabs-segmented jp-tabs-two" role="tablist" aria-label="Pay explorer">
+      <div className="jp-tabs jp-tabs-segmented jp-tabs-two" role="tablist" aria-label="Public salary search">
         <button
           type="button"
           role="tab"
-          aria-selected={tab === 'explore'}
-          className={tab === 'explore' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setTab('explore')}
+          aria-selected={tab === 'search'}
+          className={tab === 'search' ? 'jp-tab jp-tab-active' : 'jp-tab'}
+          onClick={() => setTab('search')}
         >
-          Explore
+          Search
         </button>
         <button
           type="button"
@@ -162,7 +165,7 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
         </button>
       </div>
 
-      {tab === 'explore' ? (
+      {tab === 'search' ? (
         <>
           <SearchBar
             query={query}
@@ -193,6 +196,7 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
           {exploreView === 'home' ? (
             <ExploreHomePanel
               employers={index.employers}
+              employerListSize={index.meta.employerCount}
               popularJobs={popularJobs}
               onOpenCompany={openCompany}
               onPickJob={selectJob}
@@ -202,9 +206,10 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
           {exploreView === 'company' ? (
             <>
               <button type="button" className="jp-back" onClick={goHome}>
-                ← Back to top companies
+                ← All companies
               </button>
               <CompanyPanel
+                key={companyId ?? 'none'}
                 company={selectedCompany}
                 employers={index.employers}
                 roleFilter={roleFilter}
@@ -217,7 +222,7 @@ export function JohnPayExplorer({index, citiesMap}: Props) {
           {exploreView === 'job' ? (
             <>
               <button type="button" className="jp-back" onClick={goHome}>
-                ← Back to top companies
+                ← All companies
               </button>
               <JobPanel
                 job={selectedJob}

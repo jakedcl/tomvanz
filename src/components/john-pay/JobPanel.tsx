@@ -3,6 +3,7 @@
 import {humanizeLabel} from '@/components/john-pay/display'
 import {formatUsd} from '@/components/john-pay/format'
 import {PayRangeBar} from '@/components/john-pay/PayRangeBar'
+import {SourceLine} from '@/components/john-pay/SourceLine'
 import {ladderHasData} from '@/components/john-pay/WageLadder'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import {placementOnLadder} from '@/lib/john-pay/ladder-percentile'
@@ -77,6 +78,8 @@ export function JobPanel({
 
   return (
     <section className="jp-panel jp-job-panel">
+      <h2 className="jp-panel-title jp-job-heading">{jobTitle}</h2>
+      <SourceLine>Source: Bureau of Labor Statistics (BLS) · all U.S. workers in this metro</SourceLine>
       <div className="jp-job-pickers">
         <div className="jp-picker">
           <label className="jp-picker-label" htmlFor="jp-job-select">
@@ -97,7 +100,7 @@ export function JobPanel({
         </div>
         <div className="jp-picker">
           <label className="jp-picker-label" htmlFor="jp-metro">
-            City
+            Metro area
           </label>
           <select id="jp-metro" className="jp-select" value={metroId} onChange={(e) => onMetro(e.target.value)}>
             {JOHN_PAY_METROS.map((m) => (
@@ -120,13 +123,13 @@ export function JobPanel({
       )}
 
       <label className="jp-picker-label" htmlFor="jp-salary-check">
-        Check a salary
+        See where a salary ranks
       </label>
       <input
         id="jp-salary-check"
         className="jp-input"
         inputMode="numeric"
-        placeholder="Type a salary…"
+        placeholder="Enter yearly pay, e.g. 150000"
         value={salaryInput}
         onChange={(e) => setSalaryInput(e.target.value)}
       />
@@ -140,14 +143,14 @@ export function JobPanel({
         onClick={() => onCompare(!compare)}
         aria-expanded={compare}
       >
-        {compare ? 'Hide second city' : 'Compare with another city'}
+        {compare ? 'Hide city comparison' : 'Compare with another city'}
       </button>
 
       {compare ? (
         <div className="jp-job-compare-block">
           <div className="jp-picker">
             <label className="jp-picker-label" htmlFor="jp-metro-b">
-              Other city
+              Compare metro area
             </label>
             <select id="jp-metro-b" className="jp-select" value={metroB} onChange={(e) => onMetroB(e.target.value)}>
               {JOHN_PAY_METROS.filter((m) => m.id !== metroId).map((m) => (
