@@ -1172,6 +1172,35 @@ html:has(.john-pay-page) body {
   font-weight: 500;
 }
 
+.jp-overlap-soc {
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.jp-overlap-diff {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.jp-overlap-list li {
+  flex-wrap: wrap;
+}
+
+.jp-bls-badge-wrap {
+  margin: 0.35rem 0 0.75rem;
+}
+
+.jp-bls-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+}
+
 .jp-bar-track-wrap {
   position: relative;
   display: block;

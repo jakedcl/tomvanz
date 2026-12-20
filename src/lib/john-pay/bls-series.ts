@@ -36,13 +36,14 @@ export function buildOewsSeriesId(opts: {
 
 export const BLS_NATIONAL_AREA = '0000000'
 
+/** OEWS metro area codes (7-digit CBSA, leading zeros). Names match BLS MSA titles. */
 export const JOHN_PAY_METROS = [
   {id: 'national', label: 'United States', areaType: 'N' as const, areaCode: BLS_NATIONAL_AREA},
-  {id: 'nyc', label: 'New York metro', areaType: 'M' as const, areaCode: '0035620'},
-  {id: 'sf', label: 'San Francisco metro', areaType: 'M' as const, areaCode: '0041860'},
-  {id: 'la', label: 'Los Angeles metro', areaType: 'M' as const, areaCode: '0031080'},
-  {id: 'sea', label: 'Seattle metro', areaType: 'M' as const, areaCode: '0042660'},
-  {id: 'austin', label: 'Austin metro', areaType: 'M' as const, areaCode: '0012420'},
+  {id: 'nyc', label: 'New York metro', areaType: 'M' as const, areaCode: '0035620'}, // New York-Newark-Jersey City
+  {id: 'sf', label: 'San Francisco metro', areaType: 'M' as const, areaCode: '0041860'}, // San Francisco-Oakland-Fremont
+  {id: 'la', label: 'Los Angeles metro', areaType: 'M' as const, areaCode: '0031080'}, // Los Angeles-Long Beach-Anaheim
+  {id: 'sea', label: 'Seattle metro', areaType: 'M' as const, areaCode: '0042660'}, // Seattle-Tacoma-Bellevue
+  {id: 'austin', label: 'Austin metro', areaType: 'M' as const, areaCode: '0012420'}, // Austin-Round Rock-San Marcos
   {id: 'chi', label: 'Chicago metro', areaType: 'M' as const, areaCode: '0016980'},
   {id: 'bos', label: 'Boston metro', areaType: 'M' as const, areaCode: '0014360'},
   {id: 'den', label: 'Denver metro', areaType: 'M' as const, areaCode: '0019740'},

@@ -20,7 +20,6 @@ type Props = {
   ladderA: BlsWageLadder | null
   ladderB: BlsWageLadder | null
   metroLabel: (id: string) => string
-  liveSource: string | null
 }
 
 function parseSalaryInput(raw: string): number | null {
@@ -41,7 +40,6 @@ export function JobPanel({
   ladderA,
   ladderB,
   metroLabel,
-  liveSource,
 }: Props) {
   const [salaryInput, setSalaryInput] = useState('')
 
@@ -112,8 +110,10 @@ export function JobPanel({
         </div>
       ) : null}
 
-      {liveSource ? (
-        <p className="jp-muted jp-source-hint">Wage ladder source: {liveSource.replace('bls-', 'BLS ')}</p>
+      {ladderHasData(ladderA) ? (
+        <p className="jp-bls-badge-wrap">
+          <span className="jp-bls-badge">BLS OEWS</span>
+        </p>
       ) : null}
 
       {placementA?.label && checkSalary ? (

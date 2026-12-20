@@ -545,7 +545,24 @@ async function fetchBlsSnapshot(socSixList) {
     }
   }
 
+  const areaCodes = METROS.map((m) => m.areaCode)
+  if (new Set(areaCodes).size !== areaCodes.length) {
+    throw new Error('Duplicate BLS area codes in METROS definition')
+  }
+
   const withMedian = Object.values(wages).filter((w) => w.median != null).length
+  for (const [six, idA, idB] of [
+    ['151252', 'sf', 'austin'],
+    ['151252', 'sf', 'sea'],
+    ['152051', 'sf', 'nyc'],
+  ]) {
+    const a = wages[`${six}:${idA}`]?.median
+    const b = wages[`${six}:${idB}`]?.median
+    if (a != null && b != null && a === b) {
+      throw new Error(`BLS snapshot: identical medians for ${six} in ${idA} and ${idB} (${a})`)
+    }
+  }
+
   const requiredAnchors = [
     ['151252', 'national'],
     ['151252', 'sea'],

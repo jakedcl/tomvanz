@@ -5,6 +5,17 @@ export type SalaryPlacement = {
   label: string
 }
 
+export function formatOrdinal(n: number): string {
+  const abs = Math.abs(Math.round(n))
+  const mod100 = abs % 100
+  if (mod100 >= 11 && mod100 <= 13) return `${abs}th`
+  const mod10 = abs % 10
+  if (mod10 === 1) return `${abs}st`
+  if (mod10 === 2) return `${abs}nd`
+  if (mod10 === 3) return `${abs}rd`
+  return `${abs}th`
+}
+
 export function placementOnLadder(salary: number, ladder: BlsWageLadder): SalaryPlacement {
   const points = [
     {p: 10, v: ladder.p10},
@@ -46,9 +57,10 @@ export function placementOnLadder(salary: number, ladder: BlsWageLadder): Salary
     if (salary >= lo.v && salary <= hi.v) {
       const t = (salary - lo.v) / (hi.v - lo.v)
       const pct = Math.round(lo.p + t * (hi.p - lo.p))
+      const ord = formatOrdinal(pct)
       return {
         percentile: pct,
-        label: `~${pct}th percentile — higher than about ${pct}% of workers in this occupation in this area.`,
+        label: `~${ord} percentile — higher than about ${pct}% of workers in this occupation in this area.`,
       }
     }
   }

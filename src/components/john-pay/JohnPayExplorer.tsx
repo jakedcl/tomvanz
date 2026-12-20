@@ -9,7 +9,6 @@ import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import type {BlsOewsSnapshot} from '@/lib/john-pay/types'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {JohnPayIndex} from '@/lib/john-pay/types'
-import type {BlsWageLadder} from '@/lib/john-pay/types'
 import {useCallback, useMemo, useState} from 'react'
 
 type Mode = 'company' | 'job' | 'leaderboard'
@@ -32,10 +31,6 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
   const [metroId, setMetroId] = useState('national')
   const [compare, setCompare] = useState(false)
   const [metroB, setMetroB] = useState('austin')
-  const [liveLadder, setLiveLadder] = useState<BlsWageLadder | null>(null)
-  const [liveLadderB, setLiveLadderB] = useState<BlsWageLadder | null>(null)
-  const [liveSource, setLiveSource] = useState<string | null>(null)
-
   const employersById = useMemo(
     () => Object.fromEntries(index.employers.map((e) => [e.id, e])),
     [index.employers],
@@ -83,39 +78,11 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
   const selectedCompany = companyId ? employersById[companyId] ?? null : null
   const selectedJob = jobKey ? jobMeta.get(jobKey) ?? null : null
 
-  const fetchLadder = useCallback(async (soc: string, area: string) => {
-    const res = await fetch(`/api/john/pay/bls?soc=${encodeURIComponent(soc)}&area=${encodeURIComponent(area)}`)
-    if (!res.ok) return null
-    return (await res.json()) as {ladder: BlsWageLadder; source: string}
+  const selectJob = useCallback((key: string, label: string) => {
+    setMode('job')
+    setJobKey(key)
+    setQuery(label)
   }, [])
-
-  const refreshJobLadders = useCallback(
-    async (job: {soc: string}, area: string, areaB: string, comparing: boolean) => {
-      const a = await fetchLadder(job.soc, area)
-      setLiveLadder(a?.ladder ?? null)
-      setLiveSource(a?.source ?? null)
-      if (comparing) {
-        const b = await fetchLadder(job.soc, areaB)
-        setLiveLadderB(b?.ladder ?? null)
-      } else {
-        setLiveLadderB(null)
-      }
-    },
-    [fetchLadder],
-  )
-
-  const selectJob = useCallback(
-    (key: string, label: string) => {
-      setMode('job')
-      setJobKey(key)
-      setQuery(label)
-      setLiveLadder(null)
-      setLiveLadderB(null)
-      const job = jobMeta.get(key)
-      if (job) void refreshJobLadders(job, metroId, metroB, compare)
-    },
-    [compare, jobMeta, metroB, metroId, refreshJobLadders],
-  )
 
   const openCompany = useCallback((id: string) => {
     setMode('company')
@@ -130,9 +97,14 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
     return selectedCompany.roles.filter((r) => !q || r.title.toLowerCase().includes(q))
   }, [roleFilter, selectedCompany])
 
-  const ladderA = liveLadder ?? (selectedJob ? ladderFromSnapshot(selectedJob.soc, metroId) : null)
-  const ladderB =
-    liveLadderB ?? (selectedJob && compare ? ladderFromSnapshot(selectedJob.soc, metroB) : null)
+  const ladderA = useMemo(
+    () => (selectedJob ? ladderFromSnapshot(selectedJob.soc, metroId) : null),
+    [selectedJob, metroId],
+  )
+  const ladderB = useMemo(
+    () => (selectedJob && compare ? ladderFromSnapshot(selectedJob.soc, metroB) : null),
+    [compare, metroB, selectedJob],
+  )
 
   const metroLabel = (id: string) => JOHN_PAY_METROS.find((m) => m.id === id)?.label ?? id
 
@@ -183,10 +155,7 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
           role="tab"
           aria-selected={mode === 'job'}
           className={mode === 'job' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => {
-            setMode('job')
-            if (selectedJob) void refreshJobLadders(selectedJob, metroId, metroB, compare)
-          }}
+          onClick={() => setMode('job')}
         >
           Explore a job &amp; city
         </button>
@@ -214,24 +183,14 @@ export function JohnPayExplorer({index, blsMeta}: Props) {
         <JobPanel
           job={selectedJob}
           metroId={metroId}
-          onMetro={(id) => {
-            setMetroId(id)
-            if (selectedJob) void refreshJobLadders(selectedJob, id, metroB, compare)
-          }}
+          onMetro={setMetroId}
           compare={compare}
-          onCompare={(next) => {
-            setCompare(next)
-            if (selectedJob) void refreshJobLadders(selectedJob, metroId, metroB, next)
-          }}
+          onCompare={setCompare}
           metroB={metroB}
-          onMetroB={(id) => {
-            setMetroB(id)
-            if (selectedJob) void refreshJobLadders(selectedJob, metroId, id, compare)
-          }}
+          onMetroB={setMetroB}
           ladderA={ladderA}
           ladderB={ladderB}
           metroLabel={metroLabel}
-          liveSource={liveSource}
         />
       ) : null}
       {mode === 'leaderboard' ? (

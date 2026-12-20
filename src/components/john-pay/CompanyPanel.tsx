@@ -1,6 +1,8 @@
 'use client'
 
-import {humanizeLabel, roleMatchKey} from '@/components/john-pay/display'
+import {humanizeLabel} from '@/components/john-pay/display'
+import {socSixDigits} from '@/lib/john-pay/bls-snapshot'
+import type {EmployerRole} from '@/lib/john-pay/types'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {VsMarketBadge} from '@/components/john-pay/VsMarketBadge'
 import type {EmployerRecord, JohnPayIndex} from '@/lib/john-pay/types'
@@ -32,14 +34,11 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
 
   const overlap = useMemo(() => {
     if (!company || !compareCompany) return []
-    const byKey = new Map(compareCompany.roles.map((r) => [roleMatchKey(r.soc, r.title), r]))
-    return company.roles
-      .map((a) => {
-        const b = byKey.get(roleMatchKey(a.soc, a.title))
-        return b ? {a, b} : null
-      })
-      .filter((x): x is {a: EmployerRecord['roles'][0]; b: EmployerRecord['roles'][0]} => x != null)
-      .slice(0, 20)
+    const aBySoc = strongestRolePerSoc(company.roles)
+    const bBySoc = strongestRolePerSoc(compareCompany.roles)
+    const shared = [...aBySoc.keys()].filter((six) => bBySoc.has(six))
+    shared.sort((x, y) => (bBySoc.get(y)!.filings + aBySoc.get(y)!.filings) - (bBySoc.get(x)!.filings + aBySoc.get(x)!.filings))
+    return shared.slice(0, 24).map((six) => ({a: aBySoc.get(six)!, b: bBySoc.get(six)!}))
   }, [company, compareCompany])
 
   if (!company) {
@@ -114,21 +113,37 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
               {medianDiff.pct}%) vs {displayLabelFixed(compareCompany.name)}.
             </p>
           ) : null}
-          {overlap.length > 0 ? (
-            <div className="jp-overlap">
-              <p className="jp-field-label">Overlapping roles (same title &amp; SOC)</p>
+          <div className="jp-overlap">
+            <p className="jp-field-label">Overlapping roles (shared SOC)</p>
+            {overlap.length > 0 ? (
               <ul className="jp-overlap-list">
-                {overlap.map(({a, b}) => (
-                  <li key={`${a.soc}-${a.title}`}>
-                    <span className="jp-overlap-title">{humanizeLabel(a.title)}</span>
-                    <span>
-                      {formatUsd(a.median)} vs {formatUsd(b.median)}
-                    </span>
-                  </li>
-                ))}
+                {overlap.map(({a, b}) => {
+                  const diffUsd = a.median - b.median
+                  const diffPct =
+                    b.median > 0 ? Math.round((diffUsd / b.median) * 100) : null
+                  return (
+                    <li key={`${a.soc}-${b.soc}`}>
+                      <span className="jp-overlap-title">{humanizeLabel(a.title)}</span>
+                      <span className="jp-muted jp-overlap-soc">{a.soc}</span>
+                      <span>
+                        {formatUsd(a.median)} vs {formatUsd(b.median)}
+                        {diffPct != null ? (
+                          <span className="jp-overlap-diff">
+                            {' '}
+                            ({diffUsd >= 0 ? '+' : ''}
+                            {formatUsd(diffUsd)}, {diffPct >= 0 ? '+' : ''}
+                            {diffPct}%)
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
-            </div>
-          ) : null}
+            ) : (
+              <p className="jp-muted">No shared occupation codes between these companies in our H-1B sample.</p>
+            )}
+          </div>
         </div>
       ) : (
         <div className="jp-stat-grid">
@@ -202,6 +217,16 @@ function CompanyStatBars({
       </p>
     </div>
   )
+}
+
+function strongestRolePerSoc(roles: EmployerRole[]) {
+  const map = new Map<string, EmployerRole>()
+  for (const r of roles) {
+    const six = socSixDigits(r.soc)
+    const prev = map.get(six)
+    if (!prev || r.filings > prev.filings) map.set(six, r)
+  }
+  return map
 }
 
 function Stat({label, value, large}: {label: string; value: string; large?: boolean}) {

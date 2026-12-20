@@ -50,10 +50,17 @@ function parseLadderFromSeries(
   return {ladder, year}
 }
 
+function ladderComplete(ladder: BlsWageLadder | null): boolean {
+  return ladder?.median != null && Number.isFinite(ladder.median)
+}
+
 export async function fetchOewsLadder(soc: string, areaId: string): Promise<BlsApiResult> {
-  const fallback = ladderFromSnapshot(soc, areaId)
   const snap = getBlsSnapshot()
   const fallbackRelease = snap.release.year
+  const fallback = ladderFromSnapshot(soc, areaId)
+  if (ladderComplete(fallback)) {
+    return {ladder: fallback!, source: 'bls-snapshot', releaseYear: fallbackRelease}
+  }
 
   const metro = metroById(areaId) ?? metroById('national')!
   const six = socSixDigits(soc)
@@ -126,8 +133,9 @@ export async function fetchOewsLadder(soc: string, areaId: string): Promise<BlsA
     }
 
     const {ladder, year} = parseLadderFromSeries(series)
-    const complete = ladder.median != null
-    if (!complete && fallback) {
+    const expectedArea = metro.areaCode.replace(/\D/g, '').padStart(7, '0').slice(-7)
+    const seriesAreaOk = series.every((s) => (s.seriesID ?? '').includes(expectedArea))
+    if ((!seriesAreaOk || !ladderComplete(ladder)) && fallback) {
       return {ladder: fallback, source: 'bls-snapshot', releaseYear: fallbackRelease}
     }
     return {ladder, source: 'bls-api', releaseYear: year ?? fallbackRelease}
