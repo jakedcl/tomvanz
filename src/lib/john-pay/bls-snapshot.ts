@@ -6,7 +6,9 @@ export function getBlsSnapshot(): BlsOewsSnapshot {
 }
 
 export function socSixDigits(soc: string): string {
-  return soc.replace(/\D/g, '').padStart(6, '0').slice(-6)
+  const digits = soc.replace(/\D/g, '')
+  if (digits.length >= 6) return digits.slice(0, 6)
+  return digits.padStart(6, '0')
 }
 
 export function wageKey(soc: string, areaId: string): string {

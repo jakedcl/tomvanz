@@ -13,6 +13,7 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test",
     "build:john-pay": "node scripts/build-john-pay-data.mjs",
+    "build:john-pay:bls": "node scripts/build-john-pay-data.mjs --bls-only",
     "test:droneclips": "node scripts/droneclips-browser-test.mjs",
     "typegen": "sanity schema extract --force && sanity typegen generate",
     "backfill:photos": "tsx scripts/backfill-photo-metadata.mjs"

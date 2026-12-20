@@ -13,10 +13,12 @@ export type BlsDatatypeCode = (typeof BLS_DATATYPE)[keyof typeof BLS_DATATYPE]
 
 export type BlsAreaType = 'N' | 'M' | 'S'
 
+/** Six-digit SOC occupation code in the 25-char OEWS series id (no dash or decimal). */
+/** Six-digit OEWS occupation code (drops SOC decimal suffix e.g. `.00`). */
 export function socToBlsOccupationCode(soc: string): string {
   const digits = soc.replace(/\D/g, '')
-  const six = digits.padStart(6, '0').slice(-6)
-  return `0${six}`
+  if (digits.length >= 6) return digits.slice(0, 6)
+  return digits.padStart(6, '0')
 }
 
 /** 25-character OEWS series id. Industry is always all-industries (`000000`). */

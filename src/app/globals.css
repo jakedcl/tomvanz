@@ -1048,6 +1048,166 @@ html:has(.john-pay-page) body {
   color: rgba(147, 197, 253, 0.95);
 }
 
+.jp-suggestion-empty {
+  padding: 0.75rem 1rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.9rem;
+}
+
+.jp-filter-grid {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 640px) {
+  .jp-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.jp-leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jp-leaderboard-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.65rem;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.65rem 0;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jp-leaderboard-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.jp-lb-rank {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.45);
+  min-width: 1.75rem;
+}
+
+.jp-lb-name {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.jp-lb-bar {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.jp-lb-median {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-sec-card {
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.jp-sec-title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+
+.jp-sec-stats {
+  margin: 0 0 0.35rem;
+}
+
+.jp-company-compare {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 640px) {
+  .jp-company-compare {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.jp-co-compare-col {
+  padding: 0.65rem 0;
+}
+
+.jp-compare-select {
+  flex: 1;
+  min-width: 12rem;
+  margin-bottom: 0;
+}
+
+.jp-overlap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.jp-overlap-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.jp-overlap-title {
+  font-weight: 500;
+}
+
+.jp-bar-track-wrap {
+  position: relative;
+  display: block;
+}
+
+.jp-salary-marker {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 14px;
+  background: #fbbf24;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+}
+
+.jp-placement {
+  font-size: 0.9rem;
+  margin: 0 0 0.65rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.jp-no-bls {
+  padding: 0.75rem 0;
+}
+
+.jp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.jp-tab {
+  flex: 1 1 8rem;
+}
+
 .jp-sr-only {
   position: absolute;
   width: 1px;
