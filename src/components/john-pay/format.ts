@@ -10,9 +10,22 @@ export function formatUsd(n: number | null | undefined): string {
 export function formatVsMarket(companyMedian: number, blsMedian: number | null): string | null {
   if (blsMedian == null || blsMedian <= 0) return null
   const pct = Math.round(((companyMedian - blsMedian) / blsMedian) * 100)
-  if (pct === 0) return 'In line with BLS median'
-  if (pct > 0) return `+${pct}% above BLS median`
-  return `${pct}% vs BLS median`
+  if (pct === 0) return 'Near U.S. avg'
+  const sign = pct > 0 ? '+' : ''
+  return `${sign}${pct}% vs U.S. avg`
+}
+
+export function formatSalaryCount(n: number): string {
+  return `${n.toLocaleString('en-US')} ${n === 1 ? 'salary' : 'salaries'}`
+}
+
+export function formatCeoVsWorkerLine(
+  ratio: number,
+  ceoPay: number,
+  workerPay: number,
+): string {
+  const mult = ratio.toLocaleString('en-US')
+  return `CEO makes ${mult}× typical worker (${formatUsdShort(ceoPay)} vs ${formatUsdShort(workerPay)})`
 }
 
 export function formatUsdShort(n: number | null | undefined): string {

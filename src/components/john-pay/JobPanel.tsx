@@ -2,15 +2,18 @@
 
 import {humanizeLabel} from '@/components/john-pay/display'
 import {formatUsd} from '@/components/john-pay/format'
-import {ladderHasData, WageLadder} from '@/components/john-pay/WageLadder'
+import {PayRangeBar} from '@/components/john-pay/PayRangeBar'
+import {ladderHasData} from '@/components/john-pay/WageLadder'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import {placementOnLadder} from '@/lib/john-pay/ladder-percentile'
-import {medianFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {BlsWageLadder} from '@/lib/john-pay/types'
 import {useMemo, useState} from 'react'
 
 type Props = {
   job: {title: string; soc: string} | null
+  jobOptions: {key: string; title: string}[]
+  onJobKey: (key: string) => void
+  jobKey: string | null
   metroId: string
   onMetro: (id: string) => void
   compare: boolean
@@ -31,6 +34,9 @@ function parseSalaryInput(raw: string): number | null {
 
 export function JobPanel({
   job,
+  jobOptions,
+  onJobKey,
+  jobKey,
   metroId,
   onMetro,
   compare,
@@ -46,8 +52,12 @@ export function JobPanel({
   const checkSalary = useMemo(() => parseSalaryInput(salaryInput), [salaryInput])
 
   if (!job) {
-    return <p className="jp-panel jp-muted">Pick a job from search or a chip above.</p>
+    return <p className="jp-panel jp-muted">Search for a job or tap a starter pill above.</p>
   }
+
+  const jobTitle = humanizeLabel(job.title)
+  const areaA = metroLabel(metroId)
+  const areaB = metroLabel(metroB)
 
   const diff =
     ladderA?.median != null && ladderB?.median != null
@@ -60,105 +70,126 @@ export function JobPanel({
   const placementA = checkSalary && ladderA ? placementOnLadder(checkSalary, ladderA) : null
   const placementB = checkSalary && compare && ladderB ? placementOnLadder(checkSalary, ladderB) : null
 
-  const natMedian = medianFromSnapshot(job.soc, 'national')
+  const placementLine = (placement: typeof placementA, area: string) => {
+    if (!placement?.percentile) return null
+    return `Higher than ~${placement.percentile}% of ${jobTitle} in ${area}`
+  }
 
   return (
-    <section className="jp-panel">
-      <h2 className="jp-panel-title">{humanizeLabel(job.title)}</h2>
-      <p className="jp-muted">BLS market wages for this occupation by metro area or U.S. national.</p>
-
-      <label className="jp-field-label" htmlFor="jp-salary-check">
-        Check a salary
-      </label>
-      <input
-        id="jp-salary-check"
-        className="jp-input"
-        inputMode="numeric"
-        placeholder="e.g. 120000"
-        value={salaryInput}
-        onChange={(e) => setSalaryInput(e.target.value)}
-      />
-
-      <div className="jp-metro-row">
-        <label className="jp-field-label" htmlFor="jp-metro">
-          Area
-        </label>
-        <select id="jp-metro" className="jp-select" value={metroId} onChange={(e) => onMetro(e.target.value)}>
-          {JOHN_PAY_METROS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="jp-btn-secondary" onClick={() => onCompare(!compare)}>
-          {compare ? 'Single city' : 'Compare two cities'}
-        </button>
-      </div>
-
-      {compare ? (
-        <div className="jp-metro-row">
-          <label className="jp-field-label" htmlFor="jp-metro-b">
-            Compare with
+    <section className="jp-panel jp-job-panel">
+      <div className="jp-job-pickers">
+        <div className="jp-picker">
+          <label className="jp-picker-label" htmlFor="jp-job-select">
+            Job
           </label>
-          <select id="jp-metro-b" className="jp-select" value={metroB} onChange={(e) => onMetroB(e.target.value)}>
-            {JOHN_PAY_METROS.filter((m) => m.id !== metroId).map((m) => (
+          <select
+            id="jp-job-select"
+            className="jp-select"
+            value={jobKey ?? ''}
+            onChange={(e) => onJobKey(e.target.value)}
+          >
+            {jobOptions.map((j) => (
+              <option key={j.key} value={j.key}>
+                {humanizeLabel(j.title)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="jp-picker">
+          <label className="jp-picker-label" htmlFor="jp-metro">
+            City
+          </label>
+          <select id="jp-metro" className="jp-select" value={metroId} onChange={(e) => onMetro(e.target.value)}>
+            {JOHN_PAY_METROS.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
             ))}
           </select>
         </div>
-      ) : null}
-
-      {ladderHasData(ladderA) ? (
-        <p className="jp-bls-badge-wrap">
-          <span className="jp-bls-badge">BLS OEWS</span>
-        </p>
-      ) : null}
-
-      {placementA?.label && checkSalary ? (
-        <p className="jp-placement jp-placement-a">{metroLabel(metroId)}: {placementA.label}</p>
-      ) : null}
-      {placementB?.label && checkSalary && compare ? (
-        <p className="jp-placement jp-placement-b">
-          {metroLabel(metroB)}: {placementB.label}
-        </p>
-      ) : null}
-
-      <div className={compare ? 'jp-ladder-compare' : ''}>
-        {ladderHasData(ladderA) ? (
-          <WageLadder ladder={ladderA!} label={metroLabel(metroId)} salaryMarker={checkSalary} />
-        ) : (
-          <NoBlsNote area={metroLabel(metroId)} />
-        )}
-        {compare ? (
-          ladderHasData(ladderB) ? (
-            <WageLadder ladder={ladderB!} label={metroLabel(metroB)} salaryMarker={checkSalary} />
-          ) : (
-            <NoBlsNote area={metroLabel(metroB)} />
-          )
-        ) : null}
       </div>
 
-      {compare && diff ? (
-        <p className="jp-compare-summary">
-          Median in {metroLabel(metroId)} is {formatUsd(diff.usd)} ({diff.pct >= 0 ? '+' : ''}
-          {diff.pct}%) vs {metroLabel(metroB)}.
-        </p>
+      {ladderHasData(ladderA) && ladderA?.median != null ? (
+        <div className="jp-hero">
+          <p className="jp-hero-label">Typical pay in {areaA}</p>
+          <p className="jp-hero-value jp-tabular">{formatUsd(ladderA.median)}</p>
+          <PayRangeBar ladder={ladderA} salaryMarker={checkSalary} />
+        </div>
+      ) : (
+        <NoDataNote area={areaA} />
+      )}
+
+      <label className="jp-picker-label" htmlFor="jp-salary-check">
+        Check a salary
+      </label>
+      <input
+        id="jp-salary-check"
+        className="jp-input"
+        inputMode="numeric"
+        placeholder="Type a salary…"
+        value={salaryInput}
+        onChange={(e) => setSalaryInput(e.target.value)}
+      />
+      {placementLine(placementA, areaA) ? (
+        <p className="jp-placement">{placementLine(placementA, areaA)}</p>
       ) : null}
 
-      <p className="jp-muted jp-national-hint">
-        U.S. national BLS median: {natMedian != null ? formatUsd(natMedian) : 'Not published for this occupation at national level in our BLS snapshot.'}
-      </p>
+      <button
+        type="button"
+        className="jp-btn-quiet"
+        onClick={() => onCompare(!compare)}
+        aria-expanded={compare}
+      >
+        {compare ? 'Hide second city' : 'Compare with another city'}
+      </button>
+
+      {compare ? (
+        <div className="jp-job-compare-block">
+          <div className="jp-picker">
+            <label className="jp-picker-label" htmlFor="jp-metro-b">
+              Other city
+            </label>
+            <select id="jp-metro-b" className="jp-select" value={metroB} onChange={(e) => onMetroB(e.target.value)}>
+              {JOHN_PAY_METROS.filter((m) => m.id !== metroId).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {ladderHasData(ladderB) && ladderB?.median != null ? (
+            <CompactHero area={areaB} median={ladderB.median} />
+          ) : (
+            <NoDataNote area={areaB} />
+          )}
+          {placementLine(placementB, areaB) ? (
+            <p className="jp-placement">{placementLine(placementB, areaB)}</p>
+          ) : null}
+          {diff ? (
+            <p className="jp-compare-summary">
+              {areaA} pays {formatUsd(Math.abs(diff.usd))} ({diff.pct >= 0 ? '+' : ''}
+              {diff.pct}%) {diff.usd >= 0 ? 'more' : 'less'} than {areaB} for this job.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }
 
-function NoBlsNote({area}: {area: string}) {
+function CompactHero({area, median}: {area: string; median: number}) {
+  return (
+    <div className="jp-hero jp-hero-compact">
+      <p className="jp-hero-label">Typical pay in {area}</p>
+      <p className="jp-hero-value jp-tabular">{formatUsd(median)}</p>
+    </div>
+  )
+}
+
+function NoDataNote({area}: {area: string}) {
   return (
     <p className="jp-muted jp-no-bls">
-      BLS does not publish OEWS wage percentiles for this job in {area} (or data is unavailable). Try U.S. national
-      or a larger metro.
+      We don&apos;t have enough public wage data for this job in {area}. Try U.S. national or a bigger city.
     </p>
   )
 }

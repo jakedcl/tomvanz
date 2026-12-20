@@ -2,16 +2,7 @@ import {humanizeLabel} from '@/components/john-pay/display'
 
 export type MapJobOption = {key: string; label: string; filings: number}
 
-function socShort(soc: string): string {
-  const digits = soc.replace(/\D/g, '')
-  if (digits.length >= 6) {
-    const six = digits.slice(0, 6)
-    return `${six.slice(0, 2)}-${six.slice(2)}`
-  }
-  return soc
-}
-
-/** Dropdown options with disambiguation when the same title maps to multiple SOCs. */
+/** Dropdown options with disambiguation when the same title maps to multiple occupation codes. */
 export function mapJobSelectOptions(jobs: {key: string; title: string; filings: number}[]): MapJobOption[] {
   const sorted = [...jobs].sort((a, b) => b.filings - a.filings)
   const titleCounts = new Map<string, number>()
@@ -27,8 +18,7 @@ export function mapJobSelectOptions(jobs: {key: string; title: string; filings: 
     const base = humanizeLabel(j.title)
     let label = base
     if (dup) {
-      const soc = j.key.split('::')[0] ?? ''
-      label = `${base} (${socShort(soc)})`
+      label = `${base} · ${j.filings.toLocaleString('en-US')} salaries`
     }
     const dedupe = label.toLowerCase()
     if (seenLabel.has(dedupe)) continue

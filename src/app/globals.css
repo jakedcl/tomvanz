@@ -796,7 +796,8 @@ html:has(.john-pay-page) body {
   align-self: center;
 }
 
-.jp-chips-scroll {
+.jp-chips-scroll,
+.jp-scroll-hide {
   display: flex;
   flex-wrap: nowrap;
   gap: 0.5rem;
@@ -806,8 +807,12 @@ html:has(.john-pay-page) body {
   padding-left: 0.25rem;
   padding-right: 0.25rem;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-width: none;
+}
+
+.jp-chips-scroll::-webkit-scrollbar,
+.jp-scroll-hide::-webkit-scrollbar {
+  display: none;
 }
 
 .jp-chip {
@@ -829,37 +834,28 @@ html:has(.john-pay-page) body {
 
 .jp-tabs-segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  padding: 0.3rem;
+  gap: 0.2rem;
+  padding: 0.28rem;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-@media (min-width: 720px) {
-  .jp-tabs-segmented {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.jp-tabs-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .jp-tab {
   min-height: 44px;
-  padding: 0.45rem 0.5rem;
+  padding: 0.45rem 0.35rem;
   border-radius: 10px;
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.62);
-  font-weight: 550;
-  font-size: 0.78rem;
+  font-weight: 600;
+  font-size: 0.82rem;
   line-height: 1.2;
   cursor: pointer;
-}
-
-@media (min-width: 720px) {
-  .jp-tab {
-    font-size: 0.82rem;
-  }
 }
 
 .jp-tab-active {
@@ -1146,14 +1142,315 @@ html:has(.john-pay-page) body {
 }
 
 .jp-footer {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.38);
+  text-align: center;
+}
+
+.jp-hero {
+  margin: 0 0 1.25rem;
+}
+
+.jp-hero-label {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.jp-hero-value {
+  margin: 0.2rem 0 0.35rem;
+  font-size: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-hero-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.jp-hero-compact .jp-hero-value {
+  font-size: 1.45rem;
+}
+
+.jp-sec-oneline {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.jp-job-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-bottom: 1.1rem;
+}
+
+.jp-picker-label {
+  display: block;
+  margin-bottom: 0.3rem;
   font-size: 0.78rem;
-  line-height: 1.5;
+  font-weight: 550;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.jp-picker .jp-select {
+  width: 100%;
+}
+
+.jp-btn-quiet {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(147, 197, 253, 0.9);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.jp-btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.jp-job-compare-block {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.jp-pay-range {
+  margin-top: 0.85rem;
+}
+
+.jp-pay-range-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 0.45rem;
+}
+
+.jp-pay-range-mid {
+  text-align: center;
+}
+
+.jp-pay-range-labels strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #fff;
+  font-weight: 600;
+}
+
+.jp-pay-range-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 0.25rem 0 0.5rem;
+}
+
+.jp-pay-range-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(45, 212, 191, 0.5), rgba(251, 191, 36, 0.85));
+}
+
+.jp-pay-range-tick {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-left: -1.5px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.jp-pay-range-tick-mid {
+  height: 18px;
+  margin-top: -9px;
+  background: #7dd3fc;
+}
+
+.jp-pay-range-marker {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(10, 10, 14, 0.9);
+}
+
+.jp-pay-range-jobs {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.jp-show-all {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.jp-top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jp-top-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.65rem;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.55rem 0;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jp-top-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.jp-top-rank {
+  min-width: 1.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-top-name {
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.jp-top-pay {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.jp-overlap-simple {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jp-overlap-simple-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.jp-overlap-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.jp-placement {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: rgba(167, 243, 208, 0.95);
+}
+
+.jp-map-local-avg {
+  margin: 0.35rem 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.jp-back {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0;
+  border: none;
+  background: transparent;
+  color: rgba(147, 197, 253, 0.95);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jp-back:hover {
+  text-decoration: underline;
+}
+
+.jp-sort-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.jp-sort-btn {
+  min-height: 44px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.85rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.jp-sort-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.jp-popular-jobs {
+  margin-bottom: 1.1rem;
+}
+
+.jp-popular-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 550;
   color: rgba(255, 255, 255, 0.5);
 }
 
-.jp-footer a {
-  color: rgba(147, 197, 253, 0.95);
+.jp-home-heading {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 600;
 }
 
 .jp-suggestion-empty {
@@ -1549,8 +1846,21 @@ html:has(.john-pay-page) body {
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-bottom-right {
-  bottom: 6px;
-  right: 6px;
+  bottom: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.jp-map-canvas-wrap .maplibregl-ctrl-bottom-right > * {
+  pointer-events: auto;
+}
+
+.jp-map-canvas-wrap .maplibregl-ctrl-bottom-left {
+  display: none;
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
@@ -1604,8 +1914,11 @@ html:has(.john-pay-page) body {
   padding: 0.85rem 0.9rem 1rem;
   max-height: min(52vh, 520px);
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-width: none;
+}
+
+.jp-map-inspector::-webkit-scrollbar {
+  display: none;
 }
 
 .jp-map-inspector-head {

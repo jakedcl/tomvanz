@@ -2,11 +2,17 @@
 
 import {humanizeLabel} from '@/components/john-pay/display'
 import {mapJobSelectOptions} from '@/components/john-pay/map-job-options'
-import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
+import {formatSalaryCount, formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {metroById} from '@/lib/john-pay/bls-series'
 import {medianFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {PayCitiesMap, PayCityRecord} from '@/lib/john-pay/types'
-import {LngLatBounds, Map as MapLibreMap, NavigationControl, Popup} from 'maplibre-gl'
+import {
+  AttributionControl,
+  LngLatBounds,
+  Map as MapLibreMap,
+  NavigationControl,
+  Popup,
+} from 'maplibre-gl'
 import type {GeoJSONSource, MapLayerMouseEvent} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
@@ -18,7 +24,7 @@ const SOURCE_ID = 'jp-cities'
 const LAYER_ID = 'jp-cities-circles'
 
 const JUMP_REGIONS: {id: string; label: string; bounds: LngLatBounds}[] = [
-  {id: 'us', label: 'All U.S.', bounds: new LngLatBounds([-125, 24], [-66, 50])},
+  {id: 'us', label: 'U.S.', bounds: new LngLatBounds([-125, 24], [-66, 50])},
   {
     id: 'bay',
     label: 'Bay Area',
@@ -139,9 +145,10 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
       zoom: 3.4,
       minZoom: 2.5,
       maxZoom: 12,
-      attributionControl: {compact: true},
+      attributionControl: false,
     })
     map.addControl(new NavigationControl({showCompass: false}), 'bottom-right')
+    map.addControl(new AttributionControl({compact: true}), 'bottom-right')
     mapRef.current = map
     popupRef.current = new Popup({closeButton: false, closeOnClick: false, className: 'jp-map-popup'})
 
@@ -195,7 +202,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
         popupRef.current
           .setLngLat(e.lngLat)
           .setHTML(
-            `<strong>${p.label}</strong><br/>Median ${formatUsd(p.median)} · ${p.filings.toLocaleString('en-US')} filings`,
+            `<strong>${humanizeLabel(p.label)}</strong><br/>Typical ${formatUsd(p.median)} · ${formatSalaryCount(p.filings)}`,
           )
           .addTo(map)
       })
@@ -230,22 +237,22 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
 
   const displayEmployers = selected?.topEmployers ?? []
   const displayRoles = selected?.topRoles ?? []
-  const blsMetroMedian =
-    selected?.metroId && displayRoles[0]?.soc
-      ? medianFromSnapshot(displayRoles[0].soc, selected.metroId)
-      : selected?.metroId
-        ? medianFromSnapshot('15-1252.00', selected.metroId)
-        : null
+
+  const localAvgLine =
+    selected?.metroId && displayRoles[0]
+      ? (() => {
+          const m = medianFromSnapshot(displayRoles[0].soc, selected.metroId!)
+          const area = metroById(selected.metroId)?.label ?? 'this area'
+          if (m == null) return null
+          return `Typical ${humanizeLabel(displayRoles[0].title)} pay in ${area}: ${formatUsd(m)}`
+        })()
+      : null
 
   return (
     <section className="jp-panel jp-map-panel">
       <div className="jp-map-toolbar">
-        <h2 className="jp-panel-title jp-map-title">H-1B worksite map</h2>
-        <p className="jp-muted jp-map-sub">
-          {features.length.toLocaleString('en-US')} cities on map · teal → amber → coral = higher median · size = filings
-        </p>
         <div className="jp-map-filters">
-          <label className="jp-field-label" htmlFor="jp-map-company">
+          <label className="jp-picker-label" htmlFor="jp-map-company">
             Company
           </label>
           <select
@@ -263,15 +270,15 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               setSelectedId(null)
             }}
           >
-            <option value="">All companies</option>
+            <option value="">Any company</option>
             {companyOptions.slice(0, 120).map((c) => (
               <option key={c.id} value={c.id}>
                 {humanizeLabel(c.name)}
               </option>
             ))}
           </select>
-          <label className="jp-field-label" htmlFor="jp-map-job">
-            Role
+          <label className="jp-picker-label" htmlFor="jp-map-job">
+            Job
           </label>
           <select
             id="jp-map-job"
@@ -288,7 +295,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               setSelectedId(null)
             }}
           >
-            <option value="">All roles</option>
+            <option value="">Any job</option>
             {jobSelectOptions.map((j) => (
               <option key={j.key} value={j.key}>
                 {j.label}
@@ -296,24 +303,17 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
             ))}
           </select>
           {filter.mode !== 'all' ? (
-            <button type="button" className="jp-btn-secondary jp-map-clear" onClick={() => setFilter({mode: 'all'})}>
-              Clear filters
+            <button type="button" className="jp-btn-quiet jp-map-clear" onClick={() => setFilter({mode: 'all'})}>
+              Clear
             </button>
           ) : null}
         </div>
-        <div className="jp-map-jumps-scroll" role="toolbar" aria-label="Map regions">
+        <div className="jp-map-jumps-scroll jp-scroll-hide" role="toolbar" aria-label="Map regions">
           {JUMP_REGIONS.map((r) => (
             <button key={r.id} type="button" className="jp-chip jp-map-jump" onClick={() => flyBounds(r.bounds)}>
               {r.label}
             </button>
           ))}
-        </div>
-        <div className="jp-map-legend" aria-hidden>
-          <span className="jp-legend-swatch jp-legend-low" />
-          <span className="jp-muted">Lower pay</span>
-          <span className="jp-legend-swatch jp-legend-mid" />
-          <span className="jp-legend-swatch jp-legend-high" />
-          <span className="jp-muted">Higher pay</span>
         </div>
       </div>
       <div className="jp-map-body">
@@ -334,17 +334,13 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
                   ×
                 </button>
               </div>
-              <p className="jp-stat-value jp-stat-value-lg jp-tabular">{formatUsd(selected.median)}</p>
+              <p className="jp-hero-label">Typical base pay</p>
+              <p className="jp-hero-value jp-tabular">{formatUsd(selected.median)}</p>
               <p className="jp-muted jp-tabular">
-                {selected.filings.toLocaleString('en-US')} filings · {formatUsdShort(selected.p25)} –{' '}
-                {formatUsdShort(selected.p75)}
+                Usual range {formatUsdShort(selected.p25)}–{formatUsdShort(selected.p75)} ·{' '}
+                {formatSalaryCount(selected.filings)}
               </p>
-              {selected.metroId ? (
-                <p className="jp-muted">
-                  BLS metro ({metroById(selected.metroId)?.label ?? selected.metroId}
-                  {blsMetroMedian != null ? ` · SWE ${formatUsd(blsMetroMedian)}` : ''})
-                </p>
-              ) : null}
+              {localAvgLine ? <p className="jp-muted jp-map-local-avg">{localAvgLine}</p> : null}
               <p className="jp-field-label">Top companies here</p>
               <ul className="jp-map-inspector-list">
                 {displayEmployers.map((e) => (
@@ -353,27 +349,14 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
                       {humanizeLabel(e.name)}
                     </button>
                     <span className="jp-muted jp-tabular">
-                      {formatUsd(e.median)} · {e.filings} filings
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="jp-field-label">Top roles here</p>
-              <ul className="jp-map-inspector-list">
-                {displayRoles.map((r) => (
-                  <li key={`${r.soc}-${r.title}`}>
-                    <span className="jp-overlap-title">{humanizeLabel(r.title)}</span>
-                    <span className="jp-muted jp-tabular">
-                      {formatUsd(r.median)} · {r.filings} filings
+                      {formatUsd(e.median)} · {formatSalaryCount(e.filings)}
                     </span>
                   </li>
                 ))}
               </ul>
             </div>
           ) : (
-            <p className="jp-map-prompt jp-muted">
-              Click any city bubble to inspect pay, BLS benchmark, and top employers in that worksite.
-            </p>
+            <p className="jp-map-prompt jp-muted">Tap a city on the map to see typical pay and who hires there.</p>
           )}
         </aside>
       </div>

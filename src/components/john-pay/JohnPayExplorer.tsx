@@ -1,39 +1,36 @@
 'use client'
 
-import {humanizeLabel} from '@/components/john-pay/display'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
+import {ExploreHomePanel} from '@/components/john-pay/ExploreHomePanel'
 import {JobPanel} from '@/components/john-pay/JobPanel'
-import {LeaderboardPanel} from '@/components/john-pay/LeaderboardPanel'
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar, type SearchSuggestion} from '@/components/john-pay/SearchBar'
+import {humanizeLabel} from '@/components/john-pay/display'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
-import type {BlsOewsSnapshot} from '@/lib/john-pay/types'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import type {JohnPayIndex, PayCitiesMap} from '@/lib/john-pay/types'
 import {useCallback, useMemo, useState} from 'react'
 
-type Mode = 'company' | 'job' | 'leaderboard' | 'map'
+type Tab = 'explore' | 'map'
+type ExploreView = 'home' | 'company' | 'job'
 
 type Props = {
   index: JohnPayIndex
-  blsMeta: BlsOewsSnapshot['release']
   citiesMap: PayCitiesMap
 }
 
-export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
+export function JohnPayExplorer({index, citiesMap}: Props) {
   const [query, setQuery] = useState('')
-  const [mode, setMode] = useState<Mode>('company')
-  const [companyId, setCompanyId] = useState<string | null>(
-    index.starterChips.companies[0]?.id ?? index.search.companies[0]?.id ?? null,
-  )
-  const [jobKey, setJobKey] = useState<string | null>(
-    index.starterChips.jobs[0]?.key ?? index.search.jobs[0]?.key ?? null,
-  )
+  const [tab, setTab] = useState<Tab>('explore')
+  const [exploreView, setExploreView] = useState<ExploreView>('home')
+  const [companyId, setCompanyId] = useState<string | null>(null)
+  const [jobKey, setJobKey] = useState<string | null>(null)
   const [roleFilter, setRoleFilter] = useState('')
-  const [metroId, setMetroId] = useState('national')
+  const [metroId, setMetroId] = useState('sf')
   const [compare, setCompare] = useState(false)
   const [metroB, setMetroB] = useState('austin')
+
   const employersById = useMemo(
     () => Object.fromEntries(index.employers.map((e) => [e.id, e])),
     [index.employers],
@@ -57,20 +54,30 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
     return map
   }, [index])
 
+  const popularJobs = useMemo(
+    () =>
+      index.search.jobs
+        .slice()
+        .sort((a, b) => b.filings - a.filings)
+        .slice(0, 8)
+        .map((j) => ({key: j.key, title: j.title})),
+    [index.search.jobs],
+  )
+
   const suggestions = useMemo((): SearchSuggestion[] => {
     const q = query.trim().toLowerCase()
     if (q.length < 1) return []
     const out: SearchSuggestion[] = []
     for (const c of index.search.companies) {
       if (c.name.toLowerCase().includes(q)) {
-        out.push({kind: 'company', id: c.id, label: c.name, sub: `${c.filings} certified filings`})
+        out.push({kind: 'company', id: c.id, label: c.name, sub: `${c.filings.toLocaleString('en-US')} salaries`})
       }
       if (out.length >= 8) break
     }
     if (out.length < 12) {
       for (const j of index.search.jobs) {
         if (j.title.toLowerCase().includes(q)) {
-          out.push({kind: 'job', key: j.key, label: j.title, sub: j.soc})
+          out.push({kind: 'job', key: j.key, label: j.title})
         }
         if (out.length >= 12) break
       }
@@ -81,18 +88,34 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
   const selectedCompany = companyId ? employersById[companyId] ?? null : null
   const selectedJob = jobKey ? jobMeta.get(jobKey) ?? null : null
 
+  const goHome = useCallback(() => {
+    setExploreView('home')
+    setCompanyId(null)
+    setJobKey(null)
+    setRoleFilter('')
+    setQuery('')
+    setCompare(false)
+  }, [])
+
   const selectJob = useCallback((key: string, label: string) => {
-    setMode('job')
+    setTab('explore')
+    setExploreView('job')
+    setCompanyId(null)
     setJobKey(key)
     setQuery(label)
   }, [])
 
-  const openCompany = useCallback((id: string) => {
-    setMode('company')
-    setCompanyId(id)
-    const name = employersById[id]?.name
-    if (name) setQuery(name)
-  }, [employersById])
+  const openCompany = useCallback(
+    (id: string) => {
+      setTab('explore')
+      setExploreView('company')
+      setJobKey(null)
+      setCompanyId(id)
+      const name = employersById[id]?.name
+      if (name) setQuery(humanizeLabel(name))
+    },
+    [employersById],
+  )
 
   const filteredRoles = useMemo(() => {
     if (!selectedCompany) return []
@@ -114,104 +137,113 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
   return (
     <div className="jp-shell">
       <header className="jp-header">
-        <h1 className="jp-title">Pay explorer</h1>
-        <p className="jp-lead">
-          Official H-1B salary disclosures and BLS market wages — base pay only, no stock or bonuses.
-        </p>
+        <h1 className="jp-title">Pay Explorer</h1>
+        <p className="jp-lead">Look up what companies and jobs pay across the U.S.</p>
       </header>
 
-      <SearchBar
-        query={query}
-        onQueryChange={setQuery}
-        suggestions={suggestions}
-        onPick={(s) => {
-          if (s.kind === 'company') openCompany(s.id)
-          else selectJob(s.key, s.label)
-        }}
-      />
-
-      <div className="jp-chips-scroll" role="list" aria-label="Quick start">
-        {PAY_STARTER_CHIPS.map((chip) => (
-          <button
-            key={chip.kind === 'company' ? chip.id : chip.key}
-            type="button"
-            role="listitem"
-            className={chip.kind === 'job' ? 'jp-chip jp-chip-job' : 'jp-chip'}
-            onClick={() =>
-              chip.kind === 'company' ? openCompany(chip.id) : selectJob(chip.key, chip.label)
-            }
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="jp-tabs jp-tabs-segmented" role="tablist" aria-label="Pay explorer mode">
+      <div className="jp-tabs jp-tabs-segmented jp-tabs-two" role="tablist" aria-label="Pay explorer">
         <button
           type="button"
           role="tab"
-          aria-selected={mode === 'company'}
-          className={mode === 'company' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setMode('company')}
+          aria-selected={tab === 'explore'}
+          className={tab === 'explore' ? 'jp-tab jp-tab-active' : 'jp-tab'}
+          onClick={() => setTab('explore')}
         >
-          Stalk a company
+          Explore
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={mode === 'job'}
-          className={mode === 'job' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setMode('job')}
-        >
-          Explore a job &amp; city
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'leaderboard'}
-          className={mode === 'leaderboard' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setMode('leaderboard')}
-        >
-          Top payers
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'map'}
-          className={mode === 'map' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setMode('map')}
+          aria-selected={tab === 'map'}
+          className={tab === 'map' ? 'jp-tab jp-tab-active' : 'jp-tab'}
+          onClick={() => setTab('map')}
         >
           Map
         </button>
       </div>
 
-      {mode === 'company' ? (
-        <CompanyPanel
-          company={selectedCompany}
-          employers={index.employers}
-          roleFilter={roleFilter}
-          onRoleFilter={setRoleFilter}
-          roles={filteredRoles}
-        />
+      {tab === 'explore' ? (
+        <>
+          <SearchBar
+            query={query}
+            onQueryChange={setQuery}
+            suggestions={suggestions}
+            onPick={(s) => {
+              if (s.kind === 'company') openCompany(s.id)
+              else selectJob(s.key, s.label)
+            }}
+          />
+
+          <div className="jp-chips-scroll jp-scroll-hide" role="list" aria-label="Quick picks">
+            {PAY_STARTER_CHIPS.map((chip) => (
+              <button
+                key={chip.kind === 'company' ? chip.id : chip.key}
+                type="button"
+                role="listitem"
+                className={chip.kind === 'job' ? 'jp-chip jp-chip-job' : 'jp-chip'}
+                onClick={() =>
+                  chip.kind === 'company' ? openCompany(chip.id) : selectJob(chip.key, chip.label)
+                }
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          {exploreView === 'home' ? (
+            <ExploreHomePanel
+              employers={index.employers}
+              popularJobs={popularJobs}
+              onOpenCompany={openCompany}
+              onPickJob={selectJob}
+            />
+          ) : null}
+
+          {exploreView === 'company' ? (
+            <>
+              <button type="button" className="jp-back" onClick={goHome}>
+                ← Back to top companies
+              </button>
+              <CompanyPanel
+                company={selectedCompany}
+                employers={index.employers}
+                roleFilter={roleFilter}
+                onRoleFilter={setRoleFilter}
+                roles={filteredRoles}
+              />
+            </>
+          ) : null}
+
+          {exploreView === 'job' ? (
+            <>
+              <button type="button" className="jp-back" onClick={goHome}>
+                ← Back to top companies
+              </button>
+              <JobPanel
+                job={selectedJob}
+                jobKey={jobKey}
+                jobOptions={index.search.jobs.slice(0, 120)}
+                onJobKey={(key) => {
+                  setJobKey(key)
+                  const meta = jobMeta.get(key)
+                  if (meta) setQuery(meta.title)
+                }}
+                metroId={metroId}
+                onMetro={setMetroId}
+                compare={compare}
+                onCompare={setCompare}
+                metroB={metroB}
+                onMetroB={setMetroB}
+                ladderA={ladderA}
+                ladderB={ladderB}
+                metroLabel={metroLabel}
+              />
+            </>
+          ) : null}
+        </>
       ) : null}
-      {mode === 'job' ? (
-        <JobPanel
-          job={selectedJob}
-          metroId={metroId}
-          onMetro={setMetroId}
-          compare={compare}
-          onCompare={setCompare}
-          metroB={metroB}
-          onMetroB={setMetroB}
-          ladderA={ladderA}
-          ladderB={ladderB}
-          metroLabel={metroLabel}
-        />
-      ) : null}
-      {mode === 'leaderboard' ? (
-        <LeaderboardPanel employers={index.employers} onOpenCompany={openCompany} />
-      ) : null}
-      {mode === 'map' ? (
+
+      {tab === 'map' ? (
         <PayMapPanelLazy
           citiesMap={citiesMap}
           companyOptions={index.search.companies}
@@ -221,18 +253,7 @@ export function JohnPayExplorer({index, blsMeta, citiesMap}: Props) {
       ) : null}
 
       <footer className="jp-footer">
-        <p>
-          H-1B figures: U.S. DOL OFLC certified LCA disclosures, {index.meta.dol.label} (base salary only; excludes
-          equity and bonuses). Source:{' '}
-          <a href={index.meta.dol.sourceUrl} target="_blank" rel="noreferrer">
-            dol.gov foreign labor performance data
-          </a>
-          .
-        </p>
-        <p>
-          Market wages: U.S. BLS Occupational Employment and Wage Statistics (OEWS), release year {blsMeta.year} (
-          {blsMeta.period}). CEO pay ratios from SEC EDGAR DEF 14A where available. {index.meta.filters.description}
-        </p>
+        <p>Base pay only (no stock/bonuses) · U.S. DOL, BLS &amp; SEC public data</p>
       </footer>
     </div>
   )

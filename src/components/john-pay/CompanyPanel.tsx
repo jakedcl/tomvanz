@@ -1,12 +1,19 @@
 'use client'
 
 import {humanizeLabel} from '@/components/john-pay/display'
-import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
+import {
+  formatCeoVsWorkerLine,
+  formatSalaryCount,
+  formatUsd,
+  formatUsdShort,
+} from '@/components/john-pay/format'
 import {VsMarketBadge} from '@/components/john-pay/VsMarketBadge'
 import {socSixDigits} from '@/lib/john-pay/bls-snapshot'
 import type {EmployerRecord, EmployerRole, JohnPayIndex} from '@/lib/john-pay/types'
 import {secRatioForEmployer} from '@/lib/john-pay/sec-snapshot'
 import {useMemo, useState} from 'react'
+
+const INITIAL_ROLES = 12
 
 type Props = {
   company: EmployerRecord | null
@@ -19,6 +26,7 @@ type Props = {
 export function CompanyPanel({company, employers, roleFilter, onRoleFilter, roles}: Props) {
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareId, setCompareId] = useState<string | null>(null)
+  const [showAllRoles, setShowAllRoles] = useState(false)
 
   const compareCompany = useMemo(
     () => (compareId ? employers.find((e) => e.id === compareId) ?? null : null),
@@ -38,11 +46,11 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
         aBySoc.get(y)!.filings -
         (bBySoc.get(x)!.filings + aBySoc.get(x)!.filings),
     )
-    return shared.slice(0, 24).map((six) => ({a: aBySoc.get(six)!, b: bBySoc.get(six)!}))
+    return shared.slice(0, 16).map((six) => ({a: aBySoc.get(six)!, b: bBySoc.get(six)!}))
   }, [company, compareCompany])
 
   if (!company) {
-    return <p className="jp-panel jp-muted">Pick a company from search, the leaderboard, or a chip above.</p>
+    return null
   }
 
   const nameA = humanizeLabel(company.name)
@@ -57,6 +65,26 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
       : null
 
   const maxMedian = Math.max(company.median, compareCompany?.median ?? 0, 1)
+  const visibleRoles = showAllRoles ? roles : roles.slice(0, INITIAL_ROLES)
+  const citiesLine = company.topCities.slice(0, 4).map(humanizeLabel).join(', ')
+
+  const compareSummary =
+    compareCompany && medianDiff
+      ? (() => {
+          const abs = formatUsd(Math.abs(medianDiff.usd))
+          const pct = `${medianDiff.pct >= 0 ? '+' : ''}${medianDiff.pct}%`
+          if (medianDiff.usd > 0) {
+            return `${nameA} pays ${abs} (${pct}) more than ${nameB}.`
+          }
+          if (medianDiff.usd < 0) {
+            const bPct = Math.round(
+              ((compareCompany!.median - company.median) / company.median) * 100,
+            )
+            return `${nameB} pays ${abs} (+${bPct}%) more than ${nameA}.`
+          }
+          return `${nameA} and ${nameB} pay about the same on average.`
+        })()
+      : null
 
   return (
     <section className="jp-panel jp-co-panel">
@@ -66,15 +94,16 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
           type="button"
           className="jp-btn-secondary jp-co-compare-btn"
           onClick={() => setCompareOpen((v) => !v)}
+          aria-expanded={compareOpen}
         >
-          {compareOpen ? 'Hide compare' : 'Compare'}
+          {compareOpen ? 'Done' : 'Compare'}
         </button>
       </header>
 
       {compareOpen ? (
         <div className="jp-co-compare-picker">
-          <label className="jp-sr-only" htmlFor="jp-compare-co">
-            Compare with
+          <label className="jp-muted" htmlFor="jp-compare-co">
+            Compare with…
           </label>
           <select
             id="jp-compare-co"
@@ -82,7 +111,7 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
             value={compareId ?? ''}
             onChange={(e) => setCompareId(e.target.value || null)}
           >
-            <option value="">Choose another company…</option>
+            <option value="">Pick a company</option>
             {employers
               .filter((e) => e.id !== company.id)
               .slice(0, 200)
@@ -95,22 +124,10 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
         </div>
       ) : null}
 
-      {sec ? (
-        <div className="jp-sec-card">
-          <div className="jp-sec-card-head">
-            <p className="jp-sec-title">CEO vs. median employee</p>
-            <span className="jp-sec-ratio-badge">{sec.ratioToOne.toLocaleString('en-US')}:1</span>
-          </div>
-          <p className="jp-sec-stats jp-tabular">
-            CEO {formatUsd(sec.ceoPay)} · Median employee {formatUsd(sec.medianEmployeePay)}
-          </p>
-          <p className="jp-muted">
-            {sec.filingYear} SEC DEF 14A ·{' '}
-            <a href={sec.filingUrl} target="_blank" rel="noreferrer">
-              Proxy filing
-            </a>
-          </p>
-        </div>
+      {sec && !compareCompany ? (
+        <p className="jp-sec-oneline">
+          {formatCeoVsWorkerLine(sec.ratioToOne, sec.ceoPay, sec.medianEmployeePay)}
+        </p>
       ) : null}
 
       {compareCompany ? (
@@ -119,105 +136,71 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
             <CompanyStatBars label={nameA} employer={company} max={maxMedian} accent />
             <CompanyStatBars label={nameB} employer={compareCompany} max={maxMedian} />
           </div>
-          {medianDiff ? (
-            <p className="jp-compare-summary jp-compare-pill">
-              <span>
-                {nameA} vs {nameB}:
-              </span>
-              <strong className="jp-tabular">
-                {formatUsd(medianDiff.usd)} ({medianDiff.pct >= 0 ? '+' : ''}
-                {medianDiff.pct}%)
-              </strong>
-              <span className="jp-muted"> median base</span>
-            </p>
-          ) : null}
+          {compareSummary ? <p className="jp-compare-summary jp-compare-pill">{compareSummary}</p> : null}
           <div className="jp-overlap">
-            <p className="jp-field-label">Overlapping roles</p>
+            <p className="jp-field-label">Same jobs at both companies</p>
             {overlap.length > 0 ? (
-              <div className="jp-overlap-table-wrap">
-                <table className="jp-overlap-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Role</th>
-                      <th scope="col">{nameA}</th>
-                      <th scope="col">{nameB}</th>
-                      <th scope="col">Diff</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {overlap.map(({a, b}) => {
-                      const diffUsd = a.median - b.median
-                      const diffPct = b.median > 0 ? Math.round((diffUsd / b.median) * 100) : null
-                      return (
-                        <tr key={`${a.soc}-${b.soc}`}>
-                          <td>
-                            <span className="jp-overlap-title">{humanizeLabel(a.title)}</span>
-                            <span className="jp-muted jp-overlap-soc">{a.soc}</span>
-                          </td>
-                          <td className="jp-tabular">{formatUsd(a.median)}</td>
-                          <td className="jp-tabular">{formatUsd(b.median)}</td>
-                          <td>
-                            {diffPct != null ? (
-                              <span
-                                className={
-                                  diffUsd >= 0 ? 'jp-diff-pill jp-diff-up' : 'jp-diff-pill jp-diff-down'
-                                }
-                              >
-                                {diffUsd >= 0 ? '+' : ''}
-                                {formatUsd(diffUsd)} ({diffPct >= 0 ? '+' : ''}
-                                {diffPct}%)
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="jp-overlap-simple">
+                {overlap.map(({a, b}) => {
+                  const diffUsd = a.median - b.median
+                  const diffPct = b.median > 0 ? Math.round((diffUsd / b.median) * 100) : null
+                  return (
+                    <li key={`${a.soc}-${b.soc}`} className="jp-overlap-simple-row">
+                      <span className="jp-overlap-title">{humanizeLabel(a.title)}</span>
+                      <span className="jp-overlap-cols">
+                        <span className="jp-tabular">{formatUsd(a.median)}</span>
+                        <span className="jp-tabular">{formatUsd(b.median)}</span>
+                        {diffPct != null ? (
+                          <span
+                            className={
+                              diffUsd >= 0 ? 'jp-diff-pill jp-diff-up' : 'jp-diff-pill jp-diff-down'
+                            }
+                          >
+                            {diffUsd >= 0 ? '+' : ''}
+                            {formatUsdShort(diffUsd)} ({diffPct >= 0 ? '+' : ''}
+                            {diffPct}%)
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
             ) : (
-              <p className="jp-muted">No shared occupation codes between these companies in our H-1B sample.</p>
+              <p className="jp-muted">No matching job titles in our data for both companies.</p>
             )}
           </div>
         </div>
       ) : (
-        <div className="jp-stat-grid jp-stat-grid-co">
-          <Stat label="Median base salary" value={formatUsd(company.median)} large />
-          <Stat
-            label="Typical range (25th–75th)"
-            value={`${formatUsdShort(company.p25)} – ${formatUsdShort(company.p75)}`}
-          />
-          <Stat label="Certified filings" value={company.filings.toLocaleString('en-US')} />
-          <Stat
-            label="Top cities"
-            value={company.topCities.slice(0, 4).map(humanizeLabel).join(' · ') || '—'}
-          />
+        <div className="jp-hero">
+          <p className="jp-hero-label">Typical base pay</p>
+          <p className="jp-hero-value jp-tabular">{formatUsd(company.median)}</p>
+          <p className="jp-hero-sub jp-muted jp-tabular">
+            Usual range {formatUsdShort(company.p25)}–{formatUsdShort(company.p75)} ·{' '}
+            {formatSalaryCount(company.filings)}
+            {citiesLine ? ` · ${citiesLine}` : ''}
+          </p>
         </div>
       )}
 
       <div className="jp-role-filter-wrap">
-        <label className="jp-field-label" htmlFor="jp-role-filter">
-          Filter roles
-        </label>
         <input
           id="jp-role-filter"
           className="jp-input"
-          placeholder="Search job titles at this company…"
+          placeholder="Filter job titles…"
           value={roleFilter}
           onChange={(e) => onRoleFilter(e.target.value)}
+          aria-label="Filter job titles"
         />
       </div>
 
       <ul className="jp-role-list">
-        {roles.map((r) => (
+        {visibleRoles.map((r) => (
           <li key={`${r.soc}-${r.title}`} className="jp-role-row">
             <div className="jp-role-main">
               <h3 className="jp-role-title">{humanizeLabel(r.title)}</h3>
               <p className="jp-muted jp-role-meta">
-                {r.filings} filings · {formatUsdShort(r.min)} – {formatUsdShort(r.max)}
-                {r.sampleCities.length ? ` · ${r.sampleCities.map(humanizeLabel).join(', ')}` : ''}
+                {formatUsdShort(r.min)}–{formatUsdShort(r.max)} · {formatSalaryCount(r.filings)}
               </p>
             </div>
             <div className="jp-role-pay">
@@ -227,6 +210,11 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
           </li>
         ))}
       </ul>
+      {!showAllRoles && roles.length > INITIAL_ROLES ? (
+        <button type="button" className="jp-btn-secondary jp-show-all" onClick={() => setShowAllRoles(true)}>
+          Show all roles ({roles.length})
+        </button>
+      ) : null}
     </section>
   )
 }
@@ -254,8 +242,7 @@ function CompanyStatBars({
         />
       </span>
       <p className="jp-muted jp-tabular">
-        {formatUsdShort(employer.p25)} – {formatUsdShort(employer.p75)} · {employer.filings.toLocaleString('en-US')}{' '}
-        filings
+        {formatUsdShort(employer.p25)}–{formatUsdShort(employer.p75)} · {formatSalaryCount(employer.filings)}
       </p>
     </div>
   )
@@ -269,13 +256,4 @@ function strongestRolePerSoc(roles: EmployerRole[]) {
     if (!prev || r.filings > prev.filings) map.set(six, r)
   }
   return map
-}
-
-function Stat({label, value, large}: {label: string; value: string; large?: boolean}) {
-  return (
-    <div className="jp-stat">
-      <span className="jp-stat-label">{label}</span>
-      <span className={`jp-stat-value jp-tabular${large ? ' jp-stat-value-lg' : ''}`}>{value}</span>
-    </div>
-  )
 }
