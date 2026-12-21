@@ -27,6 +27,7 @@ export function MoneyApiSortSelect<T extends string>({
   const [highlightIndex, setHighlightIndex] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   useDismissibleOpen(open, setOpen, rootRef)
 
@@ -53,12 +54,17 @@ export function MoneyApiSortSelect<T extends string>({
     node?.scrollIntoView({block: 'nearest'})
   }, [open, highlightIndex])
 
+  const returnFocusToTrigger = useCallback(() => {
+    requestAnimationFrame(() => triggerRef.current?.focus())
+  }, [])
+
   const pick = useCallback(
-    (next: T) => {
+    (next: T, returnFocus = false) => {
       onChange(next)
       setOpen(false)
+      if (returnFocus) returnFocusToTrigger()
     },
-    [onChange],
+    [onChange, returnFocusToTrigger],
   )
 
   const onTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -73,6 +79,7 @@ export function MoneyApiSortSelect<T extends string>({
     if (event.key === 'Escape') {
       event.preventDefault()
       setOpen(false)
+      returnFocusToTrigger()
       return
     }
     if (event.key === 'ArrowDown') {
@@ -88,7 +95,7 @@ export function MoneyApiSortSelect<T extends string>({
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       const option = options[highlightIndex]
-      if (option) pick(option.id)
+      if (option) pick(option.id, true)
     }
     if (event.key === 'Home') {
       event.preventDefault()
@@ -103,6 +110,7 @@ export function MoneyApiSortSelect<T extends string>({
   return (
     <div ref={rootRef} className="jp-sort-dropdown">
       <button
+        ref={triggerRef}
         type="button"
         id={id}
         className="jp-sort-trigger"

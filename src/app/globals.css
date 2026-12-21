@@ -1073,14 +1073,47 @@ html:has(.john-pay-page) body {
   margin: 0.15rem 0 0.5rem;
   width: 100%;
   max-width: 100%;
-  overflow: visible;
+  overflow: hidden;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 767px) {
+  .jp-dataset-tabs-row {
+    align-items: stretch;
+  }
 }
 
 .jp-dataset-tabs-pin {
   position: relative;
   flex-shrink: 0;
   z-index: 20;
+}
+
+@media (max-width: 767px) {
+  .jp-dataset-tabs-pin--mobile {
+    background: var(--jp-bg-canvas);
+  }
+}
+
+.jp-dataset-tabs-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+@media (max-width: 767px) {
+  .jp-dataset-tabs-scroll::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 6px;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to right, var(--jp-bg-canvas), transparent);
+  }
 }
 
 /* Mobile: pinned All + category menu; desktop: All lives in the scrollable tab row */
@@ -1101,25 +1134,34 @@ html:has(.john-pay-page) body {
 .jp-dataset-tab-menu-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.35rem;
-  padding-right: 0.75rem;
+  padding-top: 0.65rem;
+  padding-bottom: 0.55rem;
+  padding-right: 0.65rem;
+  box-sizing: border-box;
 }
 
-.jp-dataset-tab-menu-trigger::before {
-  content: '';
+.jp-dataset-tab-menu-label {
+  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.jp-dataset-tab-menu-chevron {
   display: inline-block;
   width: 0.4rem;
   height: 0.4rem;
-  margin-left: 0.05rem;
+  flex-shrink: 0;
+  align-self: center;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg) translateY(-2px);
   opacity: 0.72;
   transition: transform 0.15s ease;
-  order: 2;
 }
 
-.jp-dataset-tab-menu-trigger[aria-expanded='true']::before {
+.jp-dataset-tab-menu-trigger[aria-expanded='true'] .jp-dataset-tab-menu-chevron {
   transform: rotate(-135deg) translateY(1px);
 }
 
@@ -1129,8 +1171,8 @@ html:has(.john-pay-page) body {
   gap: 0;
   margin: 0;
   padding: 0;
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  min-width: min-content;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
