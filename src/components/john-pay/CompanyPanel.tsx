@@ -8,6 +8,7 @@ import {
   formatUsdShort,
 } from '@/components/john-pay/format'
 import {SourceLine} from '@/components/john-pay/SourceLine'
+import {CompanyRoleDetail} from '@/components/john-pay/CompanyRoleDetail'
 import {VsMarketBadge} from '@/components/john-pay/VsMarketBadge'
 import {socSixDigits} from '@/lib/john-pay/bls-snapshot'
 import type {EmployerRecord, EmployerRole, JohnPayIndex} from '@/lib/john-pay/types'
@@ -16,15 +17,31 @@ import {useMemo, useState} from 'react'
 
 const INITIAL_ROLES = 12
 
+function roleKey(r: EmployerRole): string {
+  return `${r.soc}::${r.title}`
+}
+
 type Props = {
   company: EmployerRecord | null
   employers: JohnPayIndex['employers']
   roleFilter: string
   onRoleFilter: (v: string) => void
   roles: EmployerRecord['roles']
+  companyRoleKey: string | null
+  onCompanyRoleKey: (key: string | null) => void
+  onOpenBlsFromRole?: (jobDetailKey: string) => void
 }
 
-export function CompanyPanel({company, employers, roleFilter, onRoleFilter, roles}: Props) {
+export function CompanyPanel({
+  company,
+  employers,
+  roleFilter,
+  onRoleFilter,
+  roles,
+  companyRoleKey,
+  onCompanyRoleKey,
+  onOpenBlsFromRole,
+}: Props) {
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareId, setCompareId] = useState<string | null>(null)
   const [showAllRoles, setShowAllRoles] = useState(false)
@@ -52,6 +69,22 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
 
   if (!company) {
     return null
+  }
+
+  const selectedRole =
+    companyRoleKey != null
+      ? company.roles.find((r) => roleKey(r) === companyRoleKey) ?? null
+      : null
+
+  if (selectedRole) {
+    return (
+      <CompanyRoleDetail
+        company={company}
+        role={selectedRole}
+        onBack={() => onCompanyRoleKey(null)}
+        onOpenBlsJob={onOpenBlsFromRole}
+      />
+    )
   }
 
   const nameA = humanizeLabel(company.name)
@@ -204,19 +237,28 @@ export function CompanyPanel({company, employers, roleFilter, onRoleFilter, role
         />
       </div>
 
-      <ul className="jp-role-list">
+      <ul className="jp-role-list jp-company-role-list">
         {visibleRoles.map((r) => (
-          <li key={`${r.soc}-${r.title}`} className="jp-role-row">
-            <div className="jp-role-main">
-              <h3 className="jp-role-title">{humanizeLabel(r.title)}</h3>
-              <p className="jp-muted jp-role-meta">
-                {formatUsdShort(r.min)}–{formatUsdShort(r.max)} · {formatSalaryCount(r.filings)}
-              </p>
-            </div>
-            <div className="jp-role-pay">
-              <span className="jp-role-median jp-tabular">{formatUsd(r.median)}</span>
-              <VsMarketBadge companyMedian={r.median} soc={r.soc} />
-            </div>
+          <li key={`${r.soc}-${r.title}`}>
+            <button
+              type="button"
+              className="jp-role-row jp-company-role-row"
+              onClick={() => onCompanyRoleKey(roleKey(r))}
+            >
+              <div className="jp-role-main">
+                <h3 className="jp-role-title">{humanizeLabel(r.title)}</h3>
+                <p className="jp-muted jp-role-meta">
+                  {formatUsdShort(r.min)}–{formatUsdShort(r.max)} · {formatSalaryCount(r.filings)}
+                </p>
+              </div>
+              <div className="jp-role-pay">
+                <span className="jp-role-median jp-tabular">{formatUsd(r.median)}</span>
+                <VsMarketBadge companyMedian={r.median} soc={r.soc} />
+                <span className="jp-result-chevron" aria-hidden>
+                  ›
+                </span>
+              </div>
+            </button>
           </li>
         ))}
       </ul>

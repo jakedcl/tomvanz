@@ -2,7 +2,11 @@
 
 import {AgencyPanel} from '@/components/john-pay/AgencyPanel'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
+import type {PayDetailState} from '@/components/john-pay/JohnPayExplorer'
 import {JobPanel} from '@/components/john-pay/JobPanel'
+import {NonprofitExplorerDetail} from '@/components/john-pay/NonprofitExplorerDetail'
+import {NonprofitLiveSection} from '@/components/john-pay/NonprofitLiveSection'
+import {humanizeLabel} from '@/components/john-pay/display'
 import {
   FederalPayDetail,
   NonprofitDetail,
@@ -43,7 +47,7 @@ import {useCallback, useMemo, useState} from 'react'
 
 const RESULTS_PAGE_SIZE = 60
 
-type DetailState = {kind: UnifiedSearchKind; detailKey: string} | null
+type DetailState = PayDetailState | null
 
 type PublicLookups = {
   nycRows: Map<string, NycPayrollRow>
@@ -64,8 +68,11 @@ type Props = {
   query: string
   dataset: DatasetFilter
   detail: DetailState
+  detailReturn: PayDetailState | null
   onDetail: (d: DetailState) => void
+  onPushDetail: (d: PayDetailState) => void
   onDataset: (dataset: DatasetFilter) => void
+  staticNonprofitEins: Set<string>
 }
 
 export function UnifiedSearchView({
@@ -75,8 +82,11 @@ export function UnifiedSearchView({
   query,
   dataset,
   detail,
+  detailReturn,
   onDetail,
+  onPushDetail,
   onDataset,
+  staticNonprofitEins,
 }: Props) {
   const [sort, setSort] = useState<SortMode>('pay')
   const [paginationByListKey, setPaginationByListKey] = useState<
@@ -183,17 +193,32 @@ export function UnifiedSearchView({
     [onDetail, jobMeta],
   )
 
-  const backToSearch = useCallback(() => {
+  const backFromDetail = useCallback(() => {
+    if (detail?.kind === 'company' && detail.companyRoleKey && !detailReturn) {
+      onDetail({kind: 'company', detailKey: detail.detailKey})
+      setRoleFilter('')
+      return
+    }
     onDetail(null)
     setRoleFilter('')
     setCompare(false)
-  }, [onDetail])
+  }, [detail, detailReturn, onDetail])
+
+  const backLabel = useMemo(() => {
+    if (!detailReturn) return '← Back to Search'
+    if (detailReturn.kind === 'company') {
+      const co = employersById[detailReturn.detailKey]
+      const name = co ? humanizeLabel(co.name) : 'company'
+      return `← Back to ${name}`
+    }
+    return '← Back to Search'
+  }, [detailReturn, employersById])
 
   if (detail) {
     return (
       <>
-        <button type="button" className="jp-back" onClick={backToSearch}>
-          ← Back to Search
+        <button type="button" className="jp-back" onClick={backFromDetail}>
+          {backLabel}
         </button>
         <DetailBody
           detail={detail}
@@ -211,8 +236,9 @@ export function UnifiedSearchView({
           onMetroB={setMetroB}
           blsJobOptions={blsJobOptions}
           onDetail={onDetail}
+          onPushDetail={onPushDetail}
           onJobDetailKey={(detailKey) => {
-            onDetail({kind: 'job', detailKey})
+            onPushDetail({kind: 'job', detailKey})
             const meta = resolveJobDetailMeta(detailKey, jobMeta)
             if (meta) setJobMetroId(defaultMetroIdForSoc(meta.soc))
           }}
@@ -316,6 +342,15 @@ export function UnifiedSearchView({
           </button>
         </div>
       ) : null}
+
+      {(dataset === 'all' || dataset === 'nonprofit') && (
+        <NonprofitLiveSection
+          query={query}
+          dataset={dataset}
+          staticEins={staticNonprofitEins}
+          onOpenEin={(ein) => onDetail({kind: 'nonprofit', detailKey: ein})}
+        />
+      )}
     </>
   )
 }
@@ -336,6 +371,7 @@ function DetailBody({
   onMetroB,
   blsJobOptions,
   onDetail,
+  onPushDetail,
   onJobDetailKey,
 }: {
   detail: NonNullable<DetailState>
@@ -353,6 +389,7 @@ function DetailBody({
   onMetroB: (id: string) => void
   blsJobOptions: {key: string; title: string}[]
   onDetail: (d: DetailState) => void
+  onPushDetail: (d: PayDetailState) => void
   onJobDetailKey: (detailKey: string) => void
 }) {
   const metroLabel = (id: string) => JOHN_PAY_METROS.find((m) => m.id === id)?.label ?? id
@@ -366,12 +403,25 @@ function DetailBody({
       : []
     return (
       <CompanyPanel
-        key={detail.detailKey}
+        key={`${detail.detailKey}:${detail.companyRoleKey ?? ''}`}
         company={company}
         employers={index.employers}
         roleFilter={roleFilter}
         onRoleFilter={onRoleFilter}
         roles={roles}
+        companyRoleKey={detail.companyRoleKey ?? null}
+        onCompanyRoleKey={(key) =>
+          onDetail({
+            kind: 'company',
+            detailKey: detail.detailKey,
+            companyRoleKey: key ?? undefined,
+          })
+        }
+        onOpenBlsFromRole={(jobDetailKey) => {
+          onPushDetail({kind: 'job', detailKey: jobDetailKey})
+          const meta = resolveJobDetailMeta(jobDetailKey, jobMeta)
+          if (meta) onMetro(defaultMetroIdForSoc(meta.soc))
+        }}
       />
     )
   }
@@ -460,8 +510,8 @@ function DetailBody({
 
   if (detail.kind === 'nonprofit') {
     const row = lookups.nonprofitByEin.get(detail.detailKey)
-    if (!row) return <p className="jp-muted">Nonprofit not found.</p>
-    return <NonprofitDetail row={row} sourceApi={lookups.nonprofitApi} />
+    if (row) return <NonprofitDetail row={row} sourceApi={lookups.nonprofitApi} />
+    return <NonprofitExplorerDetail key={detail.detailKey} ein={detail.detailKey} />
   }
 
   if (detail.kind === 'sec-company') {

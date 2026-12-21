@@ -56,6 +56,7 @@ export function cleanNycPayrollTitle(raw: string): string {
   s = s.replace(/,?\s*D\/A\s*/gi, ', ')
   s = s.replace(/\bSTt\b/gi, '')
   s = s.replace(/\bNDd\b/gi, '')
+  s = s.replace(/\bSTt\s+GR\b/gi, '')
   s = s.replace(/,?\s*\bST\s+GR\b/gi, '')
   s = s.replace(/\bSERGEANT\s*-\s*$/gi, 'SERGEANT')
   s = s.replace(/\s+,/g, ',')

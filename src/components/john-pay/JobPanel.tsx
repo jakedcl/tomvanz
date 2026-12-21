@@ -2,13 +2,10 @@
 
 import {humanizeLabel} from '@/components/john-pay/display'
 import {formatUsd} from '@/components/john-pay/format'
-import {PayRangeBar} from '@/components/john-pay/PayRangeBar'
+import {employmentLineForLadder, WageStatRow} from '@/components/john-pay/WageStatRow'
 import {SourceLine} from '@/components/john-pay/SourceLine'
-import {ladderHasData} from '@/components/john-pay/WageLadder'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
-import {placementOnLadder} from '@/lib/john-pay/ladder-percentile'
 import type {BlsWageLadder} from '@/lib/john-pay/types'
-import {useMemo, useState} from 'react'
 
 type Props = {
   job: {title: string; soc: string} | null
@@ -26,11 +23,8 @@ type Props = {
   metroLabel: (id: string) => string
 }
 
-function parseSalaryInput(raw: string): number | null {
-  const digits = raw.replace(/[^\d]/g, '')
-  if (!digits) return null
-  const n = Number(digits)
-  return Number.isFinite(n) && n > 0 ? n : null
+function ladderHasData(ladder: BlsWageLadder | null | undefined): boolean {
+  return Boolean(ladder?.median != null && ladder.median > 0)
 }
 
 export function JobPanel({
@@ -48,10 +42,6 @@ export function JobPanel({
   ladderB,
   metroLabel,
 }: Props) {
-  const [salaryInput, setSalaryInput] = useState('')
-
-  const checkSalary = useMemo(() => parseSalaryInput(salaryInput), [salaryInput])
-
   if (!job) {
     return <p className="jp-panel jp-muted">Search for a job or tap a starter pill above.</p>
   }
@@ -70,14 +60,6 @@ export function JobPanel({
           pct: Math.round(((medianA - medianB) / medianB) * 100),
         }
       : null
-
-  const placementA = checkSalary && ladderA ? placementOnLadder(checkSalary, ladderA) : null
-  const placementB = checkSalary && compare && ladderB ? placementOnLadder(checkSalary, ladderB) : null
-
-  const placementLine = (placement: typeof placementA, area: string) => {
-    if (!placement?.percentile) return null
-    return `Higher than ~${placement.percentile}% of ${jobTitle} in ${area}`
-  }
 
   return (
     <section className="jp-panel jp-job-panel">
@@ -118,30 +100,17 @@ export function JobPanel({
         </div>
       </div>
 
-      {ladderHasData(ladderA) && medianA != null ? (
-        <div className="jp-hero">
-          <p className="jp-hero-label">Typical pay in {areaA}</p>
-          <p className="jp-hero-value jp-tabular">{formatUsd(medianA)}</p>
-          {ladderA ? <PayRangeBar ladder={ladderA} salaryMarker={checkSalary} /> : null}
+      {ladderHasData(ladderA) && ladderA ? (
+        <div className="jp-hero jp-hero-wage-stats">
+          <p className="jp-hero-label">Pay in {areaA}</p>
+          <WageStatRow
+            ladder={ladderA}
+            employmentLine={employmentLineForLadder(ladderA, areaA)}
+          />
         </div>
       ) : (
         <NoDataNote area={areaA} />
       )}
-
-      <label className="jp-picker-label" htmlFor="jp-salary-check">
-        See where a salary ranks
-      </label>
-      <input
-        id="jp-salary-check"
-        className="jp-input"
-        inputMode="numeric"
-        placeholder="Enter yearly pay, e.g. 150000"
-        value={salaryInput}
-        onChange={(e) => setSalaryInput(e.target.value)}
-      />
-      {placementLine(placementA, areaA) ? (
-        <p className="jp-placement">{placementLine(placementA, areaA)}</p>
-      ) : null}
 
       <button
         type="button"
@@ -166,14 +135,17 @@ export function JobPanel({
               ))}
             </select>
           </div>
-          {ladderHasData(ladderB) && medianB != null ? (
-            <CompactHero area={areaB} median={medianB} />
+          {ladderHasData(ladderB) && ladderB ? (
+            <div className="jp-hero jp-hero-compact jp-hero-wage-stats">
+              <p className="jp-hero-label">Pay in {areaB}</p>
+              <WageStatRow
+                ladder={ladderB}
+                employmentLine={employmentLineForLadder(ladderB, areaB)}
+              />
+            </div>
           ) : (
             <NoDataNote area={areaB} />
           )}
-          {placementLine(placementB, areaB) ? (
-            <p className="jp-placement">{placementLine(placementB, areaB)}</p>
-          ) : null}
           {diff ? (
             <p className="jp-compare-summary">
               {areaA} pays {formatUsd(Math.abs(diff.usd))} ({diff.pct >= 0 ? '+' : ''}
@@ -183,15 +155,6 @@ export function JobPanel({
         </div>
       ) : null}
     </section>
-  )
-}
-
-function CompactHero({area, median}: {area: string; median: number}) {
-  return (
-    <div className="jp-hero jp-hero-compact">
-      <p className="jp-hero-label">Typical pay in {area}</p>
-      <p className="jp-hero-value jp-tabular">{formatUsd(median)}</p>
-    </div>
   )
 }
 

@@ -170,6 +170,9 @@ export function AgencyPanel(props: Props) {
                   </div>
                   <div className="jp-role-pay">
                     <span className="jp-role-median jp-tabular">{formatUsd(total)}</span>
+                    <span className="jp-result-chevron" aria-hidden>
+                      ›
+                    </span>
                   </div>
                 </button>
               </li>
@@ -191,6 +194,9 @@ export function AgencyPanel(props: Props) {
                 </div>
                 <div className="jp-role-pay">
                   <span className="jp-role-median jp-tabular">{formatUsd(r.avgSalary)}</span>
+                  <span className="jp-result-chevron" aria-hidden>
+                    ›
+                  </span>
                 </div>
               </button>
             </li>

@@ -1292,6 +1292,128 @@ button.jp-agency-role-row:hover {
   background: rgba(255, 255, 255, 0.03);
 }
 
+.jp-company-role-list {
+  gap: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.jp-company-role-list li + li .jp-company-role-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+button.jp-company-role-row {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.75rem 0.65rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+}
+
+@media (min-width: 520px) {
+  button.jp-company-role-row {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+}
+
+button.jp-company-role-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+button.jp-company-role-row .jp-role-pay {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.jp-back-inline {
+  margin: 0 0 0.75rem;
+  padding: 0.35rem 0;
+  min-height: 44px;
+}
+
+.jp-wage-stat-block {
+  margin: 0.5rem 0 1rem;
+}
+
+.jp-wage-stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.jp-wage-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.jp-wage-stat-cell-typical {
+  text-align: center;
+}
+
+.jp-wage-stat-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.jp-wage-stat-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.jp-wage-stat-value-typical {
+  font-size: 1.2rem;
+}
+
+.jp-wage-stat-employment {
+  margin: 0.65rem 0 0;
+  font-size: 0.85rem;
+}
+
+.jp-hero-wage-stats .jp-hero-label {
+  margin-bottom: 0;
+}
+
+.jp-bls-link-btn {
+  margin-top: 1rem;
+  width: 100%;
+  text-align: left;
+}
+
+.jp-live-nonprofits {
+  margin: 1.25rem 0 1.5rem;
+}
+
+.jp-live-nonprofits-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.jp-live-nonprofit-list {
+  margin-top: 0.5rem;
+}
+
 .jp-role-main {
   flex: 1;
   min-width: 0;

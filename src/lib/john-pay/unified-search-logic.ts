@@ -6,7 +6,7 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'job', label: 'Jobs'},
   {id: 'nyc', label: 'NYC'},
   {id: 'federal', label: 'Federal'},
-  {id: 'nonprofit', label: 'Nonprofits'},
+  {id: 'nonprofit', label: 'Charities & Nonprofits'},
 ]
 
 export type DatasetFilter =

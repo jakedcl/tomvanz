@@ -25,7 +25,13 @@ import type {
 import {useMemo, useState} from 'react'
 
 type ViewMode = 'list' | 'map'
-type DetailState = {kind: UnifiedSearchKind; detailKey: string} | null
+
+export type PayDetailState = {
+  kind: UnifiedSearchKind
+  detailKey: string
+  companyRoleKey?: string
+}
+type DetailState = PayDetailState | null
 
 export type JohnPayPublicBundle = {
   unified: UnifiedSearchIndex
@@ -47,6 +53,25 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [dataset, setDataset] = useState<DatasetFilter>('all')
   const [detail, setDetail] = useState<DetailState>(null)
+  const [detailReturn, setDetailReturn] = useState<PayDetailState | null>(null)
+
+  const setPayDetail = (next: DetailState) => {
+    if (!next) {
+      if (detailReturn) {
+        setDetail(detailReturn)
+        setDetailReturn(null)
+      } else {
+        setDetail(null)
+      }
+      return
+    }
+    setDetail(next)
+  }
+
+  const pushPayDetail = (next: PayDetailState) => {
+    if (detail) setDetailReturn(detail)
+    setDetail(next)
+  }
 
   const lookups = useMemo(() => {
     const nycRows = new Map<string, NycPayrollRow>()
@@ -91,7 +116,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
         <div className="jp-header-main">
           <h1 className="jp-title">Public Salary Search</h1>
           <p className="jp-lead">
-            Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits (990), and SEC.
+            Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits &amp; charities (IRS 990), and SEC.
           </p>
         </div>
         <ViewModeToggle mode={viewMode} onChange={setViewMode} />
@@ -111,7 +136,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
             onClick={() => {
               setDataset(d.id)
-              setDetail(null)
+              setPayDetail(null)
+              setDetailReturn(null)
             }}
           >
             {d.label}
@@ -125,12 +151,14 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             query={query}
             onQueryChange={(q) => {
               setQuery(q)
-              setDetail(null)
+              setPayDetail(null)
+              setDetailReturn(null)
             }}
             starterChips={starterChipsForDataset(dataset)}
             onStarterChip={(q) => {
               setQuery(q)
-              setDetail(null)
+              setPayDetail(null)
+              setDetailReturn(null)
             }}
           />
 
@@ -141,8 +169,11 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             query={query}
             dataset={dataset}
             detail={detail}
-            onDetail={setDetail}
+            detailReturn={detailReturn}
+            onDetail={setPayDetail}
+            onPushDetail={pushPayDetail}
             onDataset={setDataset}
+            staticNonprofitEins={new Set(publicBundle.nonprofit.rows.map((r) => String(r.ein)))}
           />
         </>
       ) : null}
@@ -161,25 +192,29 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
           onOpenCompany={(id) => {
             setViewMode('list')
             setDataset('company')
-            setDetail({kind: 'company', detailKey: id})
+            setPayDetail({kind: 'company', detailKey: id})
+            setDetailReturn(null)
             const name = index.search.companies.find((c) => c.id === id)?.name
             if (name) setQuery(name)
           }}
           onOpenJob={(detailKey) => {
             setViewMode('list')
             setDataset('job')
-            setDetail({kind: 'job', detailKey})
+            setPayDetail({kind: 'job', detailKey})
+            setDetailReturn(null)
             setQuery('')
           }}
           onOpenNyc={(detailKey) => {
             setViewMode('list')
             setDataset('nyc')
-            setDetail({kind: 'nyc', detailKey})
+            setPayDetail({kind: 'nyc', detailKey})
+            setDetailReturn(null)
           }}
           onOpenNonprofit={(ein) => {
             setViewMode('list')
             setDataset('nonprofit')
-            setDetail({kind: 'nonprofit', detailKey: ein})
+            setPayDetail({kind: 'nonprofit', detailKey: ein})
+            setDetailReturn(null)
           }}
         />
       ) : null}

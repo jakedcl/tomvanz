@@ -247,7 +247,7 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
-  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC']) {
+  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Charities & Nonprofits', 'NYC']) {
     await assertStep(`dataset tab ${tabName}`, async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.waitForTimeout(200)
@@ -296,7 +296,7 @@ async function runViewport(browser, width, height, label) {
           {timeout: 15_000},
         )
       })
-      await mapTab('Nonprofits', async () => {
+      await mapTab('Charities & Nonprofits', async () => {
         await page.getByRole('heading', {name: /Nonprofit HQs/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })

@@ -41,11 +41,11 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
     {label: 'Forest Service', query: 'Forest Service'},
   ],
   nonprofit: [
-    {label: 'NYU Langone', query: 'NYU Langone'},
-    {label: 'Princeton', query: 'Princeton'},
-    {label: 'Mayo Clinic', query: 'Mayo Clinic'},
-    {label: 'Sloan-Kettering', query: 'Memorial Sloan'},
     {label: 'Red Cross', query: 'Red Cross'},
+    {label: 'St. Jude', query: 'St Jude'},
+    {label: 'NYU Langone', query: 'NYU Langone'},
+    {label: 'Feeding America', query: 'Feeding America'},
+    {label: 'Princeton', query: 'Princeton'},
   ],
 }
 

@@ -23,7 +23,7 @@ import mapLayers from '@/data/john-pay/map-layers.json'
 export const metadata: Metadata = {
   title: 'Public Salary Search · John',
   description:
-    'Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits (990), and SEC.',
+    'Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits & charities (IRS 990), and SEC.',
   robots: {index: false, follow: false},
 }
 
