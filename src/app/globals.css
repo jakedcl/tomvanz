@@ -3132,18 +3132,17 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-legend-ticks {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.35rem;
-  flex-wrap: wrap;
+  display: grid;
+  gap: 0.25rem 0.35rem;
   margin-top: 0.35rem;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: rgba(255, 255, 255, 0.72);
-  max-width: 28rem;
+  max-width: 36rem;
 }
 
-.jp-legend-mid {
-  opacity: 0.85;
+.jp-legend-range {
+  text-align: center;
+  line-height: 1.25;
 }
 
 .jp-map-legend-float {
@@ -3183,8 +3182,7 @@ button.jp-company-role-row .jp-role-pay {
   }
 
   .jp-map-canvas-wrap[data-map-detail-open='true'] .jp-map-legend-float {
-    bottom: min(46vh, 22rem);
-    margin-bottom: 0.35rem;
+    display: none;
   }
 }
 

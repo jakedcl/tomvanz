@@ -754,6 +754,11 @@ async function runViewport(browser, width, height, label) {
         await page.locator('#jp-map-zip-metric').waitFor()
         await page.getByRole('heading', {name: /by ZIP code/i}).waitFor()
         await page.locator('.jp-map-legend-bar').waitFor()
+        await page.locator('.jp-legend-range').first().waitFor()
+        const rangeText = await page.locator('.jp-legend-range').first().textContent()
+        if (!rangeText || !/[$0-9]/.test(rangeText)) {
+          throw new Error(`expected dollar range legend, got ${rangeText}`)
+        }
       })
       await mapTab('Nonprofits', async () => {
         await page.getByRole('heading', {name: /Nonprofit officer comp/i}).waitFor()

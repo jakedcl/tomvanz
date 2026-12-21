@@ -20,7 +20,9 @@ import {
   computeMapColorScale,
   maplibreSequentialColor,
   maplibreZoomOpacity,
+  maplibreZoomOpacityBls,
   maplibreZoomRadius,
+  maplibreZoomRadiusBls,
 } from '@/lib/john-pay/map-color-scale'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 
@@ -230,25 +232,28 @@ function buildFeatures(
   }
 
   if (dataset === 'nonprofit') {
-    return mapLayers.nonprofitCities.map((c) => {
+    const feats: CityPointFeature[] = []
+    for (const c of mapLayers.nonprofitCities) {
+      const withOfficer = c.nonprofits.filter((n) => (n.compnsatncurrofcr ?? 0) > 0)
+      if (!withOfficer.length) continue
       const median =
-        c.nonprofits.reduce((s, n) => s + (n.compnsatncurrofcr ?? n.totrevenue ?? 0), 0) /
-        Math.max(1, c.nonprofits.length)
-      return {
+        withOfficer.reduce((s, n) => s + (n.compnsatncurrofcr ?? 0), 0) / withOfficer.length
+      feats.push({
         type: 'Feature',
         geometry: {type: 'Point', coordinates: [c.lng, c.lat]},
         properties: {
           id: c.id,
           label: c.label,
           source: 'nonprofit',
-          weight: c.nonprofits.length * 40,
+          weight: withOfficer.length * 40,
           median,
           badge: '990',
           placeLine: c.label,
-          tooltipValue: median > 0 ? `Officer comp avg ${formatUsd(median)}` : undefined,
+          tooltipValue: `Officer comp avg ${formatUsd(median)}`,
         },
-      }
-    })
+      })
+    }
+    return feats
   }
 
   if (dataset === 'nyc') {
@@ -365,7 +370,7 @@ export function PayMapPanel({
     if (dataset === 'nonprofit') {
       return {
         title: 'Nonprofit officer comp by HQ city',
-        subtitle: 'Each dot is a city with Form 990 filers · color = avg officer compensation',
+        subtitle: 'Each dot is a city · color = average officer compensation (orgs without officer pay excluded)',
         formatMedian: formatUsd,
       }
     }
@@ -406,13 +411,15 @@ export function PayMapPanel({
         '#38bdf8',
       ]
       const colorExpr = colorScale ? maplibreSequentialColor(colorScale) : fallbackColor
+      const radiusExpr = dataset === 'job' ? maplibreZoomRadiusBls() : maplibreZoomRadius()
+      const opacityExpr = dataset === 'job' ? maplibreZoomOpacityBls() : maplibreZoomOpacity()
       map.setPaintProperty(LAYER_ID, 'circle-color', colorExpr)
-      map.setPaintProperty(LAYER_ID, 'circle-radius', maplibreZoomRadius())
-      map.setPaintProperty(LAYER_ID, 'circle-opacity', maplibreZoomOpacity())
+      map.setPaintProperty(LAYER_ID, 'circle-radius', radiusExpr)
+      map.setPaintProperty(LAYER_ID, 'circle-opacity', opacityExpr)
       map.setPaintProperty(LAYER_ID, 'circle-stroke-width', 1.25)
       map.setPaintProperty(LAYER_ID, 'circle-stroke-color', 'rgba(255,255,255,0.28)')
     },
-    [colorScale],
+    [colorScale, dataset],
   )
 
   const applyGeojson = useCallback((map: MapLibreMap) => {
@@ -459,6 +466,8 @@ export function PayMapPanel({
         if (!f || !popupRef.current) return
         const raw = f.properties as Record<string, string | number | undefined>
         const place = String(raw.placeLine ?? raw.label ?? '')
+        const isZip = raw.source === 'irs-zip'
+        const displayPlace = isZip ? place : humanizeLabel(place)
         const value =
           raw.tooltipValue != null
             ? String(raw.tooltipValue)
@@ -467,7 +476,7 @@ export function PayMapPanel({
               : 'Tap for details'
         popupRef.current
           .setLngLat(e.lngLat)
-          .setHTML(`<strong>${humanizeLabel(place)}</strong><br/><span class="jp-tabular">${value}</span>`)
+          .setHTML(`<strong>${displayPlace}</strong><br/><span class="jp-tabular">${value}</span>`)
           .addTo(map)
       })
       map.on('mouseleave', LAYER_ID, () => {
@@ -488,6 +497,8 @@ export function PayMapPanel({
           p75: raw.p75 != null ? Number(raw.p75) : undefined,
           metroId: raw.metroId != null ? String(raw.metroId) : undefined,
           badge: raw.badge != null ? String(raw.badge) : undefined,
+          placeLine: raw.placeLine != null ? String(raw.placeLine) : undefined,
+          tooltipValue: raw.tooltipValue != null ? String(raw.tooltipValue) : undefined,
         })
       })
       flyToDataset(map, datasetRef.current)
@@ -758,14 +769,15 @@ export function PayMapPanel({
       {colorScale ? (
         <div className="jp-map-legend" role="group" aria-label="Color scale legend">
           <div className="jp-map-legend-bar" style={{background: colorScale.gradientCss}} />
-          <div className="jp-map-legend-ticks">
-            <span className="jp-tabular">{colorScale.lowLabel}</span>
-            {colorScale.midLabels.slice(0, 3).map((label) => (
-              <span key={label} className="jp-tabular jp-legend-mid">
+          <div
+            className="jp-map-legend-ticks"
+            style={{gridTemplateColumns: `repeat(${colorScale.rangeLabels.length}, minmax(0, 1fr))`}}
+          >
+            {colorScale.rangeLabels.map((label) => (
+              <span key={label} className="jp-tabular jp-legend-range">
                 {label}
               </span>
             ))}
-            <span className="jp-tabular">{colorScale.highLabel}</span>
           </div>
         </div>
       ) : null}
@@ -776,7 +788,7 @@ export function PayMapPanel({
           data-map-detail-open={showIsland ? 'true' : undefined}
         >
           <div ref={containerRef} className="jp-map-canvas" role="application" aria-label="Interactive U.S. pay map" />
-          {colorScale ? (
+          {colorScale && !showIsland ? (
             <div className="jp-map-legend-float" aria-hidden="true">
               <span className="jp-map-legend-float-label">Low</span>
               <span className="jp-map-legend-float-bar" style={{background: colorScale.gradientCss}} />
@@ -843,7 +855,12 @@ export function PayMapPanel({
                   ×
                 </button>
               </div>
-              <p className="jp-muted jp-tabular">{selected.label}</p>
+              <p className="jp-muted jp-tabular">{selected.placeLine ?? selected.label}</p>
+              <p className="jp-hero-label">{zipMetricShort(zipMetric)}</p>
+              <p className="jp-hero-value jp-tabular">{formatUsd(selected.median)}</p>
+              <p className="jp-muted jp-tabular jp-map-metric-source">
+                {zipMetricSource(zipMetric, taxYear)}
+              </p>
               <button type="button" className="jp-map-cta" onClick={() => onOpenZip(selected.id)}>
                 Open ZIP income detail →
               </button>
