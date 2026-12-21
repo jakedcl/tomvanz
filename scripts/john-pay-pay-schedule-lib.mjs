@@ -872,12 +872,26 @@ async function loadUftScheduleHtml() {
   return candidates.at(-1) ?? ''
 }
 
-function parseUftLaneLabel(cellHtml) {
+function decodeUftCellText(cellHtml) {
   return cellHtml
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(?:0*160|xa0);/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+function isUftBlankCell(text) {
+  return !text || /^[\s\u00a0]*$/.test(text)
+}
+
+function parseUftLaneLabel(cellHtml) {
+  return decodeUftCellText(cellHtml)
 }
 
 function parseUftTeacherTable2025(html) {
@@ -903,8 +917,8 @@ function parseUftTeacherTable2025(html) {
   const laneCells = [...headerRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
     parseUftLaneLabel(m[1]),
   )
-  const lanes = laneCells.filter((l) => l && l !== '\u00a0' && !/divide/i.test(l))
-  if (lanes.length < 8) throw new Error(`UFT: expected 8 lanes, saw ${lanes.length}`)
+  const lanes = laneCells.filter((l) => !isUftBlankCell(l) && !/divide/i.test(l))
+  if (lanes.length !== 8) throw new Error(`UFT: expected 8 lanes, saw ${lanes.length} (${lanes.join(' | ')})`)
 
   const laneIds = [
     'bac1',
@@ -922,9 +936,9 @@ function parseUftTeacherTable2025(html) {
 
   for (const row of rows) {
     const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
-      m[1].replace(/<[^>]+>/g, '').trim(),
+      decodeUftCellText(m[1]),
     )
-    if (!cells.length || cells[0] === '\u00a0') continue
+    if (!cells.length || isUftBlankCell(cells[0])) continue
     const stepLabel = cells[0]
     if (/^L\d+$/i.test(stepLabel) || stepLabel === 'L5') break
     if (!/^\d+[AB]/i.test(stepLabel) && !/\+L\d+/i.test(stepLabel)) continue

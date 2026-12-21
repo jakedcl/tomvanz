@@ -135,7 +135,7 @@ export function enrichRecordMultitab(record) {
     if (NY_NONPROFIT_RE.test(blob)) extra.add('nyc')
   }
 
-  if (record.kind === 'college-scorecard' && /^cuny\b/i.test(record.title ?? '')) {
+  if (record.kind === 'college-scorecard' && /\bCUNY\b/i.test(record.title ?? '')) {
     extra.add('nyc')
   }
 

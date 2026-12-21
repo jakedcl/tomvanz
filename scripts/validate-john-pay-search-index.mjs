@@ -436,10 +436,51 @@ async function main() {
   }
   const fdny = (paySchedules.schedules ?? []).find((s) => s.id === 'schedule-fdny-firefighter')
   if (!fdny?.promotions?.length) errors.push('pay-schedules: FDNY missing promotion maximums')
+  const htmlEntityRe = /&(nbsp|#\d+|#x[0-9a-f]+);/i
+  for (const sched of paySchedules.schedules ?? []) {
+    for (const track of sched.tracks ?? []) {
+      const label = track.label ?? ''
+      if (htmlEntityRe.test(label) || label.includes('\u00a0')) {
+        errors.push(`pay-schedules ${sched.id}: track label contains HTML/nbsp: ${label}`)
+      }
+    }
+  }
+
   const uft = (paySchedules.schedules ?? []).find((s) => s.id === 'schedule-uft-nyc-teacher')
   if (!uft) errors.push('pay-schedules: missing UFT NYC teacher schedule')
-  if (uft && uft.tracks.length < 8) errors.push('pay-schedules: UFT expected 8 differential lanes')
+  if (uft && uft.tracks.length !== 8) errors.push('pay-schedules: UFT expected 8 differential lanes')
   if (uft && uft.payMin !== 68_902) errors.push(`pay-schedules: UFT step 1A BAC1 expected 68902, got ${uft.payMin}`)
+  const uftLaneLabels = [
+    'BAC1',
+    'C1+PD',
+    'BA+30 C2',
+    'C2+ID',
+    'MA C2+PD',
+    'C2+ID+PD',
+    'MA+30 C6',
+    'MA+30 C6+PD',
+  ]
+  if (uft) {
+    for (let i = 0; i < uftLaneLabels.length; i++) {
+      const got = uft.tracks[i]?.label ?? ''
+      if (got !== uftLaneLabels[i]) {
+        errors.push(`pay-schedules: UFT lane ${i + 1} expected "${uftLaneLabels[i]}", got "${got}"`)
+      }
+    }
+    const bac1 = uft.tracks.find((t) => t.id === 'bac1')
+    const topLane = uft.tracks.find((t) => t.id === 'ma30-c6-pd')
+    const bac1a = bac1?.steps?.find((s) => s.label === '1A')?.annual
+    const top8b = topLane?.steps?.find((s) => s.label === '8B+L22')?.annual
+    if (bac1a !== 68_902) errors.push(`pay-schedules: UFT BAC1 step 1A expected 68902, got ${bac1a}`)
+    if (top8b !== 145_156) errors.push(`pay-schedules: UFT MA+30 C6+PD 8B+L22 expected 145156, got ${top8b}`)
+  }
+
+  const cunyNycRows = unified.records.filter(
+    (r) => r.kind === 'college-scorecard' && /\bCUNY\b/i.test(r.title ?? '') && r.extraTabs?.includes('nyc'),
+  )
+  if (cunyNycRows.length !== 18) {
+    errors.push(`multitab: expected 18 CUNY colleges in NY/NJ via extraTabs, saw ${cunyNycRows.length}`)
+  }
 
   const sportsSeen = new Set()
   for (const row of sportsRows) {
