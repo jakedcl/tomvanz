@@ -6,7 +6,8 @@ import {mapJobSelectOptions} from '@/components/john-pay/map-job-options'
 import {formatSalaryCount, formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {metroById} from '@/lib/john-pay/bls-series'
 import {medianFromSnapshot} from '@/lib/john-pay/bls-snapshot'
-import type {PayCitiesMap, PayCityRecord} from '@/lib/john-pay/types'
+import {adjustNominalPay, formatColHint, rppForMetro} from '@/lib/john-pay/col-adjust'
+import type {BeaRppSnapshot, PayCitiesMap, PayCityRecord} from '@/lib/john-pay/types'
 import {
   AttributionControl,
   LngLatBounds,
@@ -68,9 +69,28 @@ type Props = {
   companyOptions: {id: string; name: string}[]
   jobOptions: {key: string; title: string; filings: number}[]
   onOpenCompany: (id: string) => void
+  bea?: BeaRppSnapshot | null
+  colAdjusted?: boolean
+  onColAdjusted?: (v: boolean) => void
 }
 
-function filteredPoints(cities: PayCityRecord[], filter: MapFilter) {
+function displayMedian(
+  median: number,
+  metroId: string | undefined,
+  bea: BeaRppSnapshot | null | undefined,
+  colAdjusted: boolean,
+) {
+  if (!colAdjusted || !bea || !metroId) return median
+  const rpp = rppForMetro(bea, metroId)
+  return adjustNominalPay(median, rpp) ?? median
+}
+
+function filteredPoints(
+  cities: PayCityRecord[],
+  filter: MapFilter,
+  bea: BeaRppSnapshot | null | undefined,
+  colAdjusted: boolean,
+) {
   const feats: CityPointFeature[] = []
   for (const c of cities) {
     let filings = c.filings
@@ -91,6 +111,7 @@ function filteredPoints(cities: PayCityRecord[], filter: MapFilter) {
       median = row[2]
     }
     if (filings < 1) continue
+    median = displayMedian(median, c.metroId, bea, colAdjusted)
     feats.push({
       type: 'Feature',
       geometry: {type: 'Point', coordinates: [c.lng, c.lat]},
@@ -108,7 +129,15 @@ function filteredPoints(cities: PayCityRecord[], filter: MapFilter) {
   return feats
 }
 
-export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompany}: Props) {
+export function PayMapPanel({
+  citiesMap,
+  companyOptions,
+  jobOptions,
+  onOpenCompany,
+  bea = null,
+  colAdjusted = false,
+  onColAdjusted,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const popupRef = useRef<Popup | null>(null)
@@ -120,12 +149,16 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
   const [filter, setFilter] = useState<MapFilter>({mode: 'all'})
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = selectedId ? citiesById[selectedId] ?? null : null
+  const colRef = useRef(colAdjusted)
+  useEffect(() => {
+    colRef.current = colAdjusted
+  }, [colAdjusted])
 
   const jobSelectOptions = useMemo(() => mapJobSelectOptions(jobOptions), [jobOptions])
 
   const features = useMemo(
-    () => filteredPoints(citiesMap.cities, filter),
-    [citiesMap.cities, filter],
+    () => filteredPoints(citiesMap.cities, filter, bea, colAdjusted),
+    [citiesMap.cities, filter, bea, colAdjusted],
   )
 
   const geojson = useMemo((): CityFeatureCollection => ({type: 'FeatureCollection', features}), [features])
@@ -203,7 +236,7 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
         popupRef.current
           .setLngLat(e.lngLat)
           .setHTML(
-            `<strong>${humanizeLabel(p.label)}</strong><br/>Typical ${formatUsd(p.median)} · ${formatSalaryCount(p.filings)}`,
+            `<strong>${humanizeLabel(p.label)}</strong><br/>Typical ${formatUsd(p.median)}${colRef.current ? ' (COL-adj)' : ''} · ${formatSalaryCount(p.filings)}`,
           )
           .addTo(map)
       })
@@ -250,6 +283,30 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
       : null
 
   const cityCount = citiesMap.cities.length
+
+  const inspectorMedian = useMemo(() => {
+    if (!selected) return null
+    let median = selected.median
+    let filings = selected.filings
+    if (filter.mode === 'company') {
+      const row = selected.employerIndex.find(([id]) => id === filter.companyId)
+      if (!row) return null
+      filings = row[1]
+      median = row[2]
+    } else if (filter.mode === 'job') {
+      const row = selected.roleIndex.find(
+        ([key]) => key === filter.roleKey || key.toLowerCase() === filter.roleKey.toLowerCase(),
+      )
+      if (!row) return null
+      filings = row[1]
+      median = row[2]
+    }
+    return {
+      median: displayMedian(median, selected.metroId, bea, colAdjusted),
+      filings,
+      rpp: colAdjusted && selected.metroId ? rppForMetro(bea, selected.metroId) : null,
+    }
+  }, [selected, filter, bea, colAdjusted])
 
   return (
     <section className="jp-panel jp-map-panel">
@@ -314,6 +371,16 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
               Clear filters
             </button>
           ) : null}
+          {onColAdjusted ? (
+            <label className="jp-col-toggle jp-map-col">
+              <input
+                type="checkbox"
+                checked={colAdjusted}
+                onChange={(e) => onColAdjusted(e.target.checked)}
+              />
+              <span>Cost-of-living adjusted</span>
+            </label>
+          ) : null}
         </div>
         <div className="jp-map-jumps-scroll jp-scroll-hide" role="toolbar" aria-label="Map regions">
           {JUMP_REGIONS.map((r) => (
@@ -341,11 +408,14 @@ export function PayMapPanel({citiesMap, companyOptions, jobOptions, onOpenCompan
                   ×
                 </button>
               </div>
-              <p className="jp-hero-label">Typical base pay</p>
-              <p className="jp-hero-value jp-tabular">{formatUsd(selected.median)}</p>
+              <p className="jp-hero-label">
+                Typical base pay
+                {inspectorMedian?.rpp != null ? ` · ${formatColHint(inspectorMedian.rpp)}` : ''}
+              </p>
+              <p className="jp-hero-value jp-tabular">{formatUsd(inspectorMedian?.median ?? selected.median)}</p>
               <p className="jp-muted jp-tabular">
                 Usual range {formatUsdShort(selected.p25)}–{formatUsdShort(selected.p75)} ·{' '}
-                {formatSalaryCount(selected.filings)}
+                {formatSalaryCount(inspectorMedian?.filings ?? selected.filings)}
               </p>
               {localAvgLine ? <p className="jp-muted jp-map-local-avg">{localAvgLine}</p> : null}
               <p className="jp-field-label">Top employers in this city</p>

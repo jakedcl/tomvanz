@@ -97,6 +97,98 @@ export type PayCitiesMap = {
   cities: PayCityRecord[]
 }
 
+export type BeaRppSnapshot = {
+  generatedAt: string
+  year: number
+  sources: {metro: string; state: string}
+  metrosByCbsa: Record<string, number>
+  metrosById: Record<string, number>
+  statesByAbbr: Record<string, number>
+}
+
+export type UnifiedSearchKind =
+  | 'company'
+  | 'job'
+  | 'nyc'
+  | 'federal'
+  | 'nonprofit'
+  | 'sec-company'
+
+export type UnifiedSearchRecord = {
+  id: string
+  kind: UnifiedSearchKind
+  title: string
+  subtitle: string | null
+  badge: string | null
+  pay: number | null
+  records: number | null
+  secondaryStat: number | null
+  secondaryLabel?: string | null
+  sortKeys: {
+    pay: number
+    volume: number
+    overtime?: number
+    ceoRatio?: number
+    revPerEmp?: number
+    title: string
+  }
+  detailKey: string
+  metroId?: string | null
+  searchText?: string
+}
+
+export type UnifiedSearchIndex = {
+  generatedAt: string
+  sources: Record<string, unknown>
+  countsByKind: Record<string, number>
+  records: UnifiedSearchRecord[]
+}
+
+export type NycPayrollRow = {
+  agency: string
+  title: string
+  headcount: number
+  avgBaseSalary: number
+  avgOvertime?: number
+  avgTotalPay?: number
+}
+
+export type FederalPayRow = {
+  key: string
+  agysub: string
+  occ: string
+  agency: string
+  occupation: string
+  headcount: number
+  avgSalary: number
+}
+
+export type NonprofitPayRow = {
+  ein: number
+  name: string
+  city?: string
+  state?: string
+  filingYear?: number
+  totrevenue?: number
+  totfuncexpns?: number
+  compnsatncurrofcr?: number
+  officerCompLabel: string
+  pdfUrl?: string
+}
+
+export type SecCompanyMetrics = {
+  employerId: string
+  cik: string
+  label: string
+  filingYear?: number | null
+  revenue?: number | null
+  netIncome?: number | null
+  employees?: number | null
+  revPerEmp?: number | null
+  profitPerEmp?: number | null
+  source: string
+}
+
 export type BlsOewsSnapshot = {
   release: {
     year: string

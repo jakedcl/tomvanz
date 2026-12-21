@@ -1084,6 +1084,164 @@ html:has(.john-pay-page) body {
   font-size: 0.85rem;
 }
 
+.jp-unified-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.jp-unified-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.jp-unified-toolbar-meta {
+  justify-content: flex-start;
+}
+
+.jp-dataset-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.jp-dataset-pill {
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.jp-dataset-pill-active {
+  background: rgba(96, 165, 250, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.jp-select-compact {
+  max-width: 11rem;
+  min-height: 44px;
+}
+
+.jp-col-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+
+.jp-col-toggle input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.jp-map-col {
+  width: 100%;
+}
+
+.jp-result-list {
+  list-style: none;
+  margin: 0.25rem 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.jp-result-row {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jp-result-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.jp-result-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.jp-result-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.jp-result-sub {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.jp-result-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.jp-result-badge {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.jp-result-secondary {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.jp-result-pay {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+}
+
+.jp-col-tag {
+  margin-left: 0.35rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.jp-col-hint {
+  font-size: 0.72rem;
+  color: rgba(147, 197, 253, 0.85);
+  margin-top: 0.15rem;
+}
+
+.jp-col-footnote {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.45);
+  margin: 0 0 1rem;
+}
+
 .jp-ladder-list {
   list-style: none;
   margin: 0;

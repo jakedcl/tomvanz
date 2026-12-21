@@ -14,6 +14,7 @@ import {createWriteStream, existsSync, readFileSync} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {MAX_BLS_SOC_CODES, PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
@@ -37,21 +38,6 @@ const METROS = [
   {id: 'den', label: 'Denver metro', areaType: 'M', areaCode: '0019740'},
   {id: 'atl', label: 'Atlanta metro', areaType: 'M', areaCode: '0012060'},
   {id: 'dal', label: 'Dallas metro', areaType: 'M', areaCode: '0019100'},
-]
-
-const PRIORITY_SOCS = [
-  ['15-1252', 'Software developers'],
-  ['15-2051', 'Data scientists'],
-  ['11-2021', 'Marketing managers'],
-  ['13-2051', 'Financial and investment analysts'],
-  ['13-1111', 'Management analysts'],
-  ['53-2012', 'Commercial pilots'],
-  ['53-2021', 'Air traffic controllers'],
-  ['29-1213', 'Anesthesiologists'],
-  ['29-1141', 'Registered nurses'],
-  ['47-2111', 'Electricians'],
-  ['23-1011', 'Lawyers'],
-  ['15-1211', 'Computer systems analysts'],
 ]
 
 const SEC_USER_AGENT = 'tomvanz john-pay/1.0 (contact@tomvanz.com)'
@@ -609,7 +595,7 @@ async function ingestLca(filePath, meta) {
   for (const j of searchJobs.slice(0, 400)) {
     const six = socToOcc(j.soc)
     socSet.add(six)
-    if (socSet.size >= 48) break
+    if (socSet.size >= MAX_BLS_SOC_CODES) break
   }
 
   return {
@@ -959,7 +945,7 @@ async function main() {
     const socCodes = new Set(PRIORITY_SOCS.map(([s]) => socToOcc(s)))
     for (const j of existing.search.jobs.slice(0, 400)) {
       socCodes.add(socToOcc(j.soc))
-      if (socCodes.size >= 48) break
+      if (socCodes.size >= MAX_BLS_SOC_CODES) break
     }
     console.log('Refreshing BLS OEWS snapshot only…')
     const bls = await fetchBlsSnapshot([...socCodes])

@@ -6,6 +6,7 @@ import {useEffect, useId, useMemo, useRef, useState} from 'react'
 export type SearchSuggestion =
   | {kind: 'company'; id: string; label: string; sub?: string}
   | {kind: 'job'; key: string; label: string; sub?: string}
+  | {kind: 'unified'; recordId: string; label: string; sub?: string}
 
 type Props = {
   query: string
@@ -73,7 +74,15 @@ export function SearchBar({query, onQueryChange, suggestions, onPick}: Props) {
             <li className="jp-suggestion-empty">No matching companies or jobs</li>
           ) : (
             list.map((s) => (
-              <li key={`${s.kind}-${s.kind === 'company' ? s.id : s.key}`}>
+              <li
+                key={
+                  s.kind === 'company'
+                    ? `c:${s.id}`
+                    : s.kind === 'unified'
+                      ? `u:${s.recordId}`
+                      : `j:${s.key}`
+                }
+              >
                 <button
                   type="button"
                   className="jp-suggestion"
@@ -82,7 +91,9 @@ export function SearchBar({query, onQueryChange, suggestions, onPick}: Props) {
                     setOpen(false)
                   }}
                 >
-                  <span className="jp-suggestion-kind">{s.kind === 'company' ? 'Company' : 'Job'}</span>
+                  <span className="jp-suggestion-kind">
+                    {s.kind === 'company' ? 'Company' : s.kind === 'unified' ? 'Result' : 'Job'}
+                  </span>
                   <span>{humanizeLabel(s.label)}</span>
                   {s.sub ? <span className="jp-muted">{s.sub}</span> : null}
                 </button>

@@ -1,0 +1,283 @@
+/**
+ * Unified client search index for /john/pay from static snapshots.
+ * Run: node scripts/build-john-pay-search-index.mjs
+ */
+
+import {readFile, writeFile} from 'node:fs/promises'
+import path from 'node:path'
+import {OUT_DIR, ensureDirs, slugify, socToOcc} from './john-pay-ingest-common.mjs'
+import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
+
+async function readJson(name) {
+  const p = path.join(OUT_DIR, name)
+  return JSON.parse(await readFile(p, 'utf8'))
+}
+
+/**
+ * @param {object} r
+ */
+function compactRecord(r) {
+  const out = {
+    id: r.id,
+    kind: r.kind,
+    title: r.title,
+    subtitle: r.subtitle ?? null,
+    badge: r.badge ?? null,
+    pay: r.pay ?? null,
+    records: r.records ?? null,
+    secondaryStat: r.secondaryStat ?? null,
+    secondaryLabel: r.secondaryLabel ?? null,
+    sortKeys: r.sortKeys,
+    detailKey: r.detailKey,
+    metroId: r.metroId ?? null,
+    searchText: r.searchText?.toLowerCase() ?? null,
+  }
+  return out
+}
+
+async function main() {
+  await ensureDirs()
+
+  const index = await readJson('index.json')
+  const bls = await readJson('bls-oews-snapshot.json')
+  const secRatios = await readJson('sec-pay-ratios.json').catch(() => ({ratios: {}}))
+  const secMetrics = await readJson('sec-company-metrics.json').catch(() => ({companies: []}))
+  const bea = await readJson('bea-rpp.json').catch(() => null)
+  const nyc = await readJson('nyc-payroll.json').catch(() => ({rows: []}))
+  const federal = await readJson('federal-pay.json').catch(() => ({rows: []}))
+  const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
+
+  const h1bEmployerIds = new Set(index.employers.map((e) => e.id))
+  const records = []
+
+  for (const c of index.search.companies) {
+    const emp = index.employers.find((e) => e.id === c.id)
+    const sec = secRatios.ratios?.[c.id]
+    const metrics = secMetrics.companies?.find((m) => m.employerId === c.id)
+    records.push(
+      compactRecord({
+        id: `company:${c.id}`,
+        kind: 'company',
+        title: c.name,
+        subtitle: `${c.filings.toLocaleString()} certified H-1B filings`,
+        badge: sec?.ceoPayRatio || metrics ? 'H-1B / SEC' : 'H-1B',
+        pay: emp?.median ?? null,
+        records: c.filings,
+        secondaryStat: sec?.ceoPayRatio ?? metrics?.revPerEmp ?? null,
+        secondaryLabel: sec?.ceoPayRatio
+          ? `CEO pay ratio ${sec.ceoPayRatio}:1`
+          : metrics?.revPerEmp
+            ? `$${Math.round(metrics.revPerEmp / 1000)}k rev/employee`
+            : null,
+        sortKeys: {
+          pay: emp?.median ?? 0,
+          volume: c.filings,
+          ceoRatio: sec?.ceoPayRatio ?? 0,
+          revPerEmp: metrics?.revPerEmp ?? 0,
+          title: c.name.toLowerCase(),
+        },
+        detailKey: c.id,
+        searchText: `${c.name} h1b employer`,
+      }),
+    )
+  }
+
+  const blsTitleBySoc = Object.fromEntries(
+    Object.entries(bls.occupations ?? {}).map(([six, o]) => [six, o.title]),
+  )
+  for (const [soc, title] of PRIORITY_SOCS) {
+    const six = socToOcc(soc)
+    const nat = bls.wages?.[`${six}:national`]
+    const key = `${soc}::${title}`
+    records.push(
+      compactRecord({
+        id: `bls-job:${six}`,
+        kind: 'job',
+        title: blsTitleBySoc[six] || title,
+        subtitle: 'U.S. national median (BLS OEWS)',
+        badge: 'BLS',
+        pay: nat?.median ?? null,
+        records: nat?.employment ?? null,
+        secondaryStat: nat?.p90 ?? null,
+        sortKeys: {
+          pay: nat?.median ?? 0,
+          volume: nat?.employment ?? 0,
+          title: title.toLowerCase(),
+        },
+        detailKey: key,
+        metroId: 'national',
+        searchText: `${blsTitleBySoc[six] || title} bls occupation`,
+      }),
+    )
+  }
+
+  for (const j of index.search.jobs) {
+    const id = `job:${slugify(j.key)}`
+    if (records.some((r) => r.id === id)) continue
+    records.push(
+      compactRecord({
+        id,
+        kind: 'job',
+        title: j.title,
+        subtitle: `${j.filings.toLocaleString()} H-1B filings for this title`,
+        badge: 'H-1B',
+        pay: null,
+        records: j.filings,
+        secondaryStat: null,
+        sortKeys: {pay: 0, volume: j.filings, title: j.title.toLowerCase()},
+        detailKey: j.key,
+        searchText: `${j.title} h1b`,
+      }),
+    )
+  }
+
+  for (const row of nyc.rows ?? []) {
+    const slug = slugify(`${row.agency}-${row.title}`)
+    records.push(
+      compactRecord({
+        id: `nyc:${slug}`,
+        kind: 'nyc',
+        title: row.title,
+        subtitle: row.agency,
+        badge: 'NYC Payroll',
+        pay: row.avgTotalPay ?? row.avgBaseSalary,
+        records: row.headcount,
+        secondaryStat: row.avgOvertime ?? null,
+        secondaryLabel:
+          row.avgOvertime > 0 ? `Avg OT +$${Math.round(row.avgOvertime / 1000)}k` : null,
+        sortKeys: {
+          pay: row.avgTotalPay ?? row.avgBaseSalary,
+          volume: row.headcount,
+          overtime: row.avgOvertime ?? 0,
+          title: row.title.toLowerCase(),
+        },
+        detailKey: `${row.agency}::${row.title}`,
+        metroId: 'nyc',
+        searchText: `${row.title} ${row.agency} nyc payroll`,
+      }),
+    )
+  }
+
+  for (const row of federal.rows ?? []) {
+    const slug = slugify(`${row.agysub}-${row.occ}`)
+    records.push(
+      compactRecord({
+        id: `federal:${slug}`,
+        kind: 'federal',
+        title: row.occupation.replace(/^\d+-/, ''),
+        subtitle: row.agency.replace(/^[^:]+:\s*/, ''),
+        badge: 'Federal',
+        pay: row.avgSalary,
+        records: row.headcount,
+        secondaryStat: row.headcount,
+        secondaryLabel: `${row.headcount.toLocaleString()} workers`,
+        sortKeys: {
+          pay: row.avgSalary,
+          volume: row.headcount,
+          title: row.occupation.toLowerCase(),
+        },
+        detailKey: row.key,
+        searchText: `${row.occupation} ${row.agency} federal`,
+      }),
+    )
+  }
+
+  for (const row of nonprofits.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: `nonprofit:${row.ein}`,
+        kind: 'nonprofit',
+        title: row.name,
+        subtitle: row.city && row.state ? `${row.city}, ${row.state}` : 'IRS Form 990',
+        badge: 'Nonprofit',
+        pay: row.compnsatncurrofcr ?? null,
+        records: row.totrevenue ?? null,
+        secondaryStat: row.totfuncexpns ?? null,
+        secondaryLabel: row.totrevenue
+          ? `$${Math.round(row.totrevenue / 1_000_000)}M revenue`
+          : null,
+        sortKeys: {
+          pay: row.compnsatncurrofcr ?? 0,
+          volume: row.totrevenue ?? 0,
+          title: row.name.toLowerCase(),
+        },
+        detailKey: String(row.ein),
+        metroId: row.state === 'NY' ? 'nyc' : null,
+        searchText: `${row.name} nonprofit 990`,
+      }),
+    )
+  }
+
+  for (const m of secMetrics.companies ?? []) {
+    const inH1b = h1bEmployerIds.has(m.employerId)
+    if (inH1b) continue
+    records.push(
+      compactRecord({
+        id: `sec:${m.cik}`,
+        kind: 'sec-company',
+        title: m.label,
+        subtitle: m.employees
+          ? `${m.employees.toLocaleString()} employees (SEC 10-K)`
+          : 'SEC public company',
+        badge: 'SEC',
+        pay: null,
+        records: m.employees,
+        secondaryStat: m.revPerEmp,
+        secondaryLabel: m.revPerEmp
+          ? `$${Math.round(m.revPerEmp / 1000)}k rev/employee`
+          : null,
+        sortKeys: {
+          pay: m.revPerEmp ?? 0,
+          volume: m.employees ?? 0,
+          revPerEmp: m.revPerEmp ?? 0,
+          title: m.label.toLowerCase(),
+        },
+        detailKey: m.employerId,
+        searchText: `${m.label} sec edgar`,
+      }),
+    )
+  }
+
+  const out = {
+    generatedAt: new Date().toISOString(),
+    sources: {
+      h1b: index.meta?.dol?.sourceUrl,
+      bls: bls.release?.source,
+      bea: bea?.sources ?? null,
+      nyc: nyc.sourceUrl ?? null,
+      federal: federal.sourceZipUrl ?? null,
+      nonprofit: nonprofits.sourceApi ?? null,
+      sec: secMetrics.source ?? null,
+    },
+    countsByKind: {},
+    records,
+  }
+
+  for (const r of records) {
+    out.countsByKind[r.kind] = (out.countsByKind[r.kind] || 0) + 1
+  }
+
+  for (const r of records) {
+    const extra = []
+    const blob = `${r.title} ${r.subtitle ?? ''} ${r.searchText ?? ''}`.toLowerCase()
+    if (blob.includes('police department')) extra.push('nypd')
+    if (blob.includes('fire department') || blob.includes('firefighter')) extra.push('fdny')
+    if (blob.includes('consolidated edison') || blob.includes('con ed')) extra.push('con ed', 'consolidated edison')
+    if (blob.includes('langone')) extra.push('nyu langone')
+    if (blob.includes('national aeronautics') || blob.includes('nasa') || blob.includes('space center'))
+      extra.push('nasa')
+    if (blob.includes('langone') || blob.includes('nyu langone')) extra.push('nyu langone')
+    if (extra.length) {
+      r.searchText = `${r.searchText ?? blob} ${extra.join(' ')}`.trim()
+    }
+  }
+
+  const dest = path.join(OUT_DIR, 'search-unified.json')
+  await writeFile(dest, JSON.stringify(out))
+  console.log('search-unified.json records:', records.length, out.countsByKind)
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})
