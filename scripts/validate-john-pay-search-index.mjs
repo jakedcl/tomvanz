@@ -189,6 +189,75 @@ async function main() {
     }
   }
 
+  for (const j of batch2?.judges ?? []) {
+    const pay = j.payAnnual
+    if (!Number.isFinite(pay) || pay < 200_000 || pay > 400_000) {
+      errors.push(`judge ${j.id}: payAnnual ${pay} outside $200k–$400k`)
+    }
+  }
+
+  for (const u of batch2?.usps ?? []) {
+    const {payStart: s, payMid: m, payTop: t} = u
+    for (const label of ['payStart', 'payMid', 'payTop']) {
+      const v = u[label]
+      if (!Number.isFinite(v) || v < 35_000 || v > 120_000) {
+        errors.push(`usps ${u.id}: ${label} ${v} outside $35k–$120k`)
+      }
+    }
+    if (!(s <= m && m <= t)) {
+      errors.push(`usps ${u.id}: pay steps not ordered start≤mid≤top`)
+    }
+  }
+
+  const badPrevailing = [
+    /PUBLISH DATE/i,
+    /EFFECTIVE PERIOD/i,
+    /Page \d+ of \d+/i,
+    /^Performs\b/i,
+    /^Packs,/i,
+    /regardless of size/i,
+  ]
+  for (const row of prevailing.rows ?? []) {
+    for (const re of badPrevailing) {
+      if (re.test(row.trade)) errors.push(`prevailing garbage title: ${row.id}`)
+    }
+  }
+  const tradeNames = (prevailing.rows ?? []).map((r) => r.trade.toLowerCase())
+  if (!tradeNames.some((t) => t.includes('elevator constructor'))) {
+    errors.push('prevailing: missing Elevator Constructor')
+  }
+  if (!tradeNames.some((t) => t.includes('elevator operator'))) {
+    errors.push('prevailing: missing Elevator Operator')
+  }
+
+  try {
+    const irsFullPath = path.join(OUT_DIR, '../../../public/john-pay/irs-zip-income.json')
+    const irsFull = JSON.parse(await readFile(irsFullPath, 'utf8'))
+    const samples = ['10001', '10301']
+    for (const zip of samples) {
+      const row = (irsFull.rows ?? []).find((r) => r.zip === zip)
+      if (!row) {
+        errors.push(`irs zip missing sample ${zip}`)
+        continue
+      }
+      const bracketSum = (row.brackets ?? []).reduce((s, b) => s + b.returns, 0)
+      if (bracketSum !== row.totalReturns) {
+        errors.push(`irs ${zip}: bracket sum ${bracketSum} !== total ${row.totalReturns}`)
+      }
+      if ((row.brackets ?? []).length !== 6) {
+        errors.push(`irs ${zip}: expected 6 brackets, got ${row.brackets?.length}`)
+      }
+      if (row.share200kPlus < 0 || row.share200kPlus > 1) {
+        errors.push(`irs ${zip}: share200kPlus ${row.share200kPlus} not in 0–1`)
+      }
+      if (zip === '10001' && row.avgAgi < 150_000) {
+        errors.push(`irs 10001: avgAgi ${row.avgAgi} expected >$150k`)
+      }
+    }
+  } catch (e) {
+    errors.push(`irs full json validation skipped: ${e.message}`)
+  }
+
   if (errors.length) {
     console.error('search-unified validation failed:', errors.length)
     for (const e of errors.slice(0, 40)) console.error(' ', e)

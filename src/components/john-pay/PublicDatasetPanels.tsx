@@ -498,7 +498,9 @@ export function ZipIncomeDetail({
               <li key={b.stub} className="jp-agency-role-row">
                 <span>{b.label}</span>
                 <span>
-                  {b.returns.toLocaleString()} returns · avg {formatUsd(b.avgAgi)}
+                  {b.returns.toLocaleString()} returns
+                  {' · '}
+                  avg {formatUsd(b.avgAgi)}
                 </span>
               </li>
             ))}

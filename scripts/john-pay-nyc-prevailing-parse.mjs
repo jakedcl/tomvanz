@@ -37,11 +37,40 @@ function humanizeTradeTitle(raw) {
   return t.replace(/\s+/g, ' ').trim()
 }
 
+const PREVAILING_REF_DATE = new Date('2026-12-21T12:00:00Z')
+
+function parseMDY(s) {
+  const [m, d, y] = String(s).split('/').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+function periodContainsRef(start, end) {
+  const s = parseMDY(start)
+  const e = parseMDY(end)
+  return PREVAILING_REF_DATE >= s && PREVAILING_REF_DATE <= e
+}
+
 function isWageNoiseLine(line) {
   if (/\$[0-9]/.test(line)) return true
   if (/wage rate|supplemental benefit|new hire|per hour|months of employment/i.test(line)) return true
   if (/^Page \d+ of \d+/i.test(line)) return true
+  if (/PUBLISH DATE|EFFECTIVE PERIOD|OFFICE OF THE COMPTROLLER/i.test(line)) return true
   if (/^PERIOD:/i.test(line)) return true
+  return false
+}
+
+function isInvalidTradeTitle(title) {
+  if (!title || title.length < 3) return true
+  if (/PUBLISH DATE|EFFECTIVE PERIOD|OFFICE OF THE COMPTROLLER|PREVAILING WAGE SCHEDULE/i.test(title)) {
+    return true
+  }
+  if (/Page \d+ of \d+/i.test(title)) return true
+  if (title.length > 95 && !/^Building Class\b/i.test(title)) return true
+  if (/^(Performs|Packs|Installs|Operates|Assists|Maintains|Cleans|Erects|Dismantles)\b/i.test(title)) {
+    return true
+  }
+  if ((title.match(/\./g) ?? []).length >= 2 && title.length > 60) return true
+  if (/\bregardless of size\b/i.test(title)) return true
   return false
 }
 
@@ -80,7 +109,9 @@ function extractTitleBefore(before) {
   if (joined.length < 3) return null
   if (/PREVAILING WAGE SCHEDULE/i.test(joined)) return null
   if (/^Page \d+ of \d+/i.test(joined)) return null
-  return humanizeTradeTitle(joined)
+  const title = humanizeTradeTitle(joined)
+  if (isInvalidTradeTitle(title)) return null
+  return title
 }
 
 function parseWagesFromSlice(slice) {
@@ -117,7 +148,21 @@ export function parsePrevailingWagePdfText(text, meta) {
 
     const titleKey = `${meta.scheduleTag}::${titleRaw.toLowerCase()}`
     const existing = byTitleKey.get(titleKey)
-    if (existing && existing.periodStart <= periodStart) continue
+    const rankFor = (start, end) => {
+      if (periodContainsRef(start, end)) return 3
+      if (start === '7/1/2026') return 2
+      return 1
+    }
+    if (existing) {
+      const newRank = rankFor(periodStart, periodEnd)
+      const oldEnd =
+        existing.periodEnd ??
+        existing.effectiveLabel?.split('–')[1]?.trim()?.split(/\s/)[0] ??
+        ''
+      const oldRank = rankFor(existing.periodStart, oldEnd)
+      if (newRank < oldRank) continue
+      if (newRank === oldRank && existing.periodStart <= periodStart) continue
+    }
 
     const id = slugify(`${meta.scheduleTag}-${titleRaw}`)
     byTitleKey.set(titleKey, {
@@ -126,6 +171,7 @@ export function parsePrevailingWagePdfText(text, meta) {
       ...wages,
       effectiveLabel: `${periodStart} – ${periodEnd}`,
       periodStart,
+      periodEnd,
       scheduleLabel: meta.scheduleLabel,
       scheduleTag: meta.scheduleTag,
       sourceUrl: meta.sourceUrl,
@@ -147,8 +193,24 @@ export function parsePrevailingWagePdfText(text, meta) {
   return rows
 }
 
+/** Building §230 rows often bundle Elevator Operator with cleaner titles — expose a clean alias row. */
+export function expandPrevailingAliasRows(rows) {
+  const out = [...rows]
+  for (const row of rows) {
+    if (row.scheduleTag !== '230') continue
+    if (!/\bElevator Operator\b/i.test(row.trade)) continue
+    if (/^Elevator Operator\b/i.test(row.trade.trim())) continue
+    out.push({
+      ...row,
+      id: `${row.id}-elevator-operator`,
+      trade: 'Elevator Operator',
+    })
+  }
+  return out
+}
+
 export function mergePrevailingSchedules(constructionRows, buildingServiceRows) {
-  const rows = [...constructionRows, ...buildingServiceRows]
+  const rows = expandPrevailingAliasRows([...constructionRows, ...buildingServiceRows])
   const ids = new Set()
   for (const row of rows) {
     if (ids.has(row.id)) throw new Error(`duplicate prevailing id ${row.id}`)

@@ -38,12 +38,12 @@ const SOURCES = {
 }
 
 const IRS_BRACKET_LABELS = {
-  1: 'All returns',
-  2: '$1 under $25,000',
-  3: '$25,000 under $50,000',
-  4: '$50,000 under $75,000',
-  5: '$75,000 under $100,000',
-  6: '$100,000 or more',
+  1: 'Under $25,000',
+  2: '$25,000 – $50,000',
+  3: '$50,000 – $75,000',
+  4: '$75,000 – $100,000',
+  5: '$100,000 – $200,000',
+  6: '$200,000+',
 }
 
 const BAH_MHA_FOCUS = [
@@ -218,13 +218,16 @@ async function buildJudges() {
   const html = await fetchText(SOURCES.judicial, FETCH_UA)
   const meta = /<meta name="description" content="([^"]+)"/i.exec(html)?.[1] ?? ''
   const year2026 = meta.match(
-    /2026\$([0-9,]+)\$([0-9,]+)\$([0-9,]+)\$([0-9,]+)/,
+    /2026\$([0-9]{1,3}(?:,[0-9]{3})*)\$([0-9]{1,3}(?:,[0-9]{3})*)\$([0-9]{1,3}(?:,[0-9]{3})*)\$([0-9]{1,3}(?:,[0-9]{3})*)(?=20\d{2}\$|$)/,
   )
   if (!year2026) throw new Error('Could not parse 2026 judicial salaries from AOUSC page')
   const district = parseMoney(year2026[1])
   const circuit = parseMoney(year2026[2])
   const associate = parseMoney(year2026[3])
   const chief = parseMoney(year2026[4])
+  if ([district, circuit, associate, chief].some((p) => p < 200_000 || p > 400_000)) {
+    throw new Error(`2026 judicial salaries out of range: ${district}, ${circuit}, ${associate}, ${chief}`)
+  }
   const magistrate = Math.round(district * 0.92)
 
   return [
@@ -276,22 +279,25 @@ async function buildJudges() {
 }
 
 function parseApwuAnnualTable(html) {
-  const anchor = html.indexOf('full-time-annual-rates active')
-  const section =
-    anchor >= 0 ? html.slice(anchor, anchor + 80_000) : html
-  const headerMatch = section.match(/<th>Grade (\d+)<\/th>/gi)
-  const grades = headerMatch?.map((h) => Number(h.match(/\d+/)[0])) ?? []
-  const rows = [...section.matchAll(
-    /<tr><td class="col-label">([^<]+)<\/td>([\s\S]*?)<\/tr>/gi,
-  )]
+  const tabStart = html.indexOf('pay-scale-tab full-time-annual-rates active')
+  if (tabStart < 0) return {}
+  const tableOpen = html.indexOf('<table class="pay-table">', tabStart)
+  if (tableOpen < 0 || tableOpen > tabStart + 120_000) return {}
+  const tableClose = html.indexOf('</table>', tableOpen)
+  if (tableClose < 0) return {}
+  const table = html.slice(tableOpen, tableClose + '</table>'.length)
+  const grades = [...table.matchAll(/<th>Grade (\d+)<\/th>/gi)].map((m) => Number(m[1]))
+  const rows = [...table.matchAll(/<tr><td class="col-label">([^<]+)<\/td>([\s\S]*?)<\/tr>/gi)]
   const byGrade = {}
   for (const grade of grades) byGrade[grade] = {}
+  const skipSteps = new Set(['Step Increment', 'Red Circle'])
   for (const row of rows) {
     const step = row[1].trim()
+    if (skipSteps.has(step)) continue
     const cells = [...row[2].matchAll(/\$([0-9,]+)/g)].map((m) => parseMoney(m[1]))
     cells.forEach((val, idx) => {
       const g = grades[idx]
-      if (!g || !val) return
+      if (!g || !val || val < 35_000) return
       byGrade[g][step] = val
     })
   }
@@ -301,25 +307,55 @@ function parseApwuAnnualTable(html) {
 function pickStepValues(byGrade, grade) {
   const steps = byGrade[grade] ?? {}
   const ordered = Object.entries(steps)
-    .filter(([, v]) => v > 0)
+    .filter(([, v]) => v >= 35_000 && v <= 120_000)
     .sort((a, b) => a[1] - b[1])
   if (!ordered.length) return null
   const start = ordered[0][1]
   const top = ordered[ordered.length - 1][1]
   const mid = ordered[Math.floor(ordered.length / 2)][1]
+  if (!(start <= mid && mid <= top)) return null
   return {start, mid, top}
+}
+
+function parseNalcCityCarrierTable(text, tableNum) {
+  const marker =
+    tableNum === 1
+      ? 'Table 1: City Carrier Schedule'
+      : 'Table 2: City Carrier Schedule'
+  const start = text.indexOf(marker)
+  if (start < 0) return null
+  const chunk = text.slice(start, start + 2800)
+  const line = /City Carrier \(Grade 2\)\s+([\d,\s]+)/i.exec(chunk)?.[1] ?? ''
+  const vals = [...line.matchAll(/(\d{2,3},\d{3}|\d{5,6})/g)]
+    .map((m) => parseMoney(m[1]))
+    .filter((v) => v >= 35_000 && v <= 120_000)
+  if (vals.length < 5) return null
+  vals.sort((a, b) => a - b)
+  const startPay = vals[0]
+  const top = vals[vals.length - 1]
+  const mid = vals[Math.floor(vals.length / 2)]
+  if (!(startPay <= mid && mid <= top)) return null
+  return {start: startPay, mid, top}
 }
 
 async function buildUspsPay() {
   const html = await fetchText(SOURCES.apwu, FETCH_UA)
   const byGrade = parseApwuAnnualTable(html)
   const rows = []
-  for (const grade of [4, 5, 7, 8, 9]) {
+  const apwuGrades = Object.keys(byGrade)
+    .map(Number)
+    .filter((g) => g >= 4 && g <= 11)
+    .sort((a, b) => a - b)
+  for (const grade of apwuGrades) {
     const vals = pickStepValues(byGrade, grade)
     if (!vals) continue
+    let role = `APWU Regular Employee · Grade ${grade}`
+    if (grade <= 5) role = `APWU Mail Processing / Clerk · Grade ${grade}`
+    else if (grade >= 10) role = `APWU Electronic Technician / Maintenance · Grade ${grade}`
+    else if (grade >= 8) role = `APWU Maintenance Mechanic · Grade ${grade}`
     rows.push({
       id: `usps-apwu-grade-${grade}`,
-      role: `APWU Mail Processing / Clerk · Grade ${grade}`,
+      role,
       subtitle: 'Full-time annual rates · effective Nov 14, 2026',
       payStart: vals.start,
       payMid: vals.mid,
@@ -332,22 +368,44 @@ async function buildUspsPay() {
   const nalcDest = path.join(CACHE_DIR, 'nalc-city-carrier-2026.pdf')
   await downloadFile(SOURCES.nalcPay, nalcDest, FETCH_UA)
   const nalcText = (await pdf(await readFile(nalcDest))).text
-  const stepA = /\bStep A\b[\s\S]{0,200}?\$([0-9,]+)/i.exec(nalcText)
-  const stepO = /\bStep O\b[\s\S]{0,200}?\$([0-9,]+)/i.exec(nalcText)
-  const annualVals = [...nalcText.matchAll(/\$([0-9]{2,3},[0-9]{3})/g)].map((m) => parseMoney(m[1]))
-  annualVals.sort((a, b) => a - b)
-  if (annualVals.length >= 3) {
+  const t1 = parseNalcCityCarrierTable(nalcText, 1)
+  const t2 = parseNalcCityCarrierTable(nalcText, 2)
+  if (t1) {
     rows.push({
-      id: 'usps-nalc-city-carrier',
-      role: 'NALC City Carrier',
-      subtitle: 'City carrier pay chart · Mar 7, 2026 effective',
-      payStart: stepA ? parseMoney(stepA[1]) : annualVals[0],
-      payMid: annualVals[Math.floor(annualVals.length / 2)],
-      payTop: stepO ? parseMoney(stepO[1]) : annualVals[annualVals.length - 1],
-      hourlyNotes: 'NALC chart includes hourly steps; annual equivalents shown for top comparability.',
+      id: 'usps-nalc-city-carrier-table1',
+      role: 'NALC City Letter Carrier (Table 1)',
+      subtitle: 'Career appointment before Jan 12, 2013 · basic annual salaries',
+      payStart: t1.start,
+      payMid: t1.mid,
+      payTop: t1.top,
       sourceUrl: SOURCES.nalcPay,
       sourceLabel: 'NALC city carrier pay chart PDF',
     })
+  }
+  if (t2) {
+    rows.push({
+      id: 'usps-nalc-city-carrier-table2',
+      role: 'NALC City Letter Carrier (Table 2)',
+      subtitle: 'Career appointment on/after Jan 12, 2013 · basic annual salaries',
+      payStart: t2.start,
+      payMid: t2.mid,
+      payTop: t2.top,
+      sourceUrl: SOURCES.nalcPay,
+      sourceLabel: 'NALC city carrier pay chart PDF',
+    })
+  }
+
+  for (const row of rows) {
+    const ok =
+      row.payStart >= 35_000 &&
+      row.payStart <= 120_000 &&
+      row.payMid >= 35_000 &&
+      row.payMid <= 120_000 &&
+      row.payTop >= 35_000 &&
+      row.payTop <= 120_000 &&
+      row.payStart <= row.payMid &&
+      row.payMid <= row.payTop
+    if (!ok) throw new Error(`USPS pay out of range or misordered: ${row.id}`)
   }
 
   return rows
@@ -503,18 +561,25 @@ async function buildIrsZipIncome() {
       state,
       stubs: {},
     }
-    cur.stubs[stub] = {returns, agi, wages}
+    const returnsWithWages = parseMoney(row.N00200)
+    cur.stubs[stub] = {returns, agi, wages, returnsWithWages}
     byZip.set(zip, cur)
   }
 
   const rows = []
   for (const rec of byZip.values()) {
-    const total = rec.stubs[1]
-    if (!total || total.returns < 50) continue
+    let totalReturns = 0
+    let sumAgi = 0
+    let sumWages = 0
+    let sumReturnsWithWages = 0
     const brackets = []
     for (let stub = 1; stub <= 6; stub++) {
       const b = rec.stubs[stub]
       if (!b) continue
+      totalReturns += b.returns
+      sumAgi += b.agi
+      sumWages += b.wages
+      sumReturnsWithWages += b.returnsWithWages
       brackets.push({
         stub,
         label: IRS_BRACKET_LABELS[stub] ?? `Bracket ${stub}`,
@@ -523,14 +588,20 @@ async function buildIrsZipIncome() {
         avgAgi: Math.round(b.agi / Math.max(b.returns, 1)),
       })
     }
-    const avgAgi = Math.round(total.agi / Math.max(total.returns, 1))
-    const avgWages = Math.round(total.wages / Math.max(total.returns, 1))
-    const top = rec.stubs[6]
-    const topReturns = top?.returns ?? 0
-    const share100kPlus = total.returns > 0 ? topReturns / total.returns : 0
-    const topAvgWages = top ? top.wages / Math.max(top.returns, 1) : 0
+    if (totalReturns < 50 || brackets.length < 6) continue
+    const avgAgi = Math.round(sumAgi / Math.max(totalReturns, 1))
+    const avgWages =
+      sumReturnsWithWages > 0
+        ? Math.round(sumWages / sumReturnsWithWages)
+        : Math.round(sumWages / Math.max(totalReturns, 1))
+    const stub6 = rec.stubs[6]
+    const stub5 = rec.stubs[5]
     const share200kPlus =
-      top && total.returns > 0 && topAvgWages >= 200_000 ? topReturns / total.returns : null
+      stub6 && totalReturns > 0 ? (stub6.returns / totalReturns) : 0
+    const share100kPlus =
+      stub5 && stub6 && totalReturns > 0
+        ? (stub5.returns + stub6.returns) / totalReturns
+        : share200kPlus
 
     const mha = zipToMha.get(rec.zip)
     const areaLabel = mha ? (mhaNames.get(mha) ?? mha) : `ZIP ${rec.zip}`
@@ -544,13 +615,28 @@ async function buildIrsZipIncome() {
       areaLabel,
       lat: geo.lat,
       lng: geo.lng,
-      totalReturns: Math.round(total.returns),
+      totalReturns: Math.round(totalReturns),
       avgAgi,
       avgWages,
-      share200kPlus: share200kPlus != null ? Math.round(share200kPlus * 1000) / 1000 : null,
+      share200kPlus: Math.round(share200kPlus * 1000) / 1000,
       share100kPlus: Math.round(share100kPlus * 1000) / 1000,
       brackets,
     })
+  }
+
+  for (const sample of ['10001', '10301']) {
+    const row = rows.find((r) => r.zip === sample)
+    if (!row) continue
+    const bracketSum = row.brackets.reduce((s, b) => s + b.returns, 0)
+    if (bracketSum !== row.totalReturns) {
+      throw new Error(`IRS ${sample}: bracket returns ${bracketSum} !== total ${row.totalReturns}`)
+    }
+    if (row.share200kPlus < 0 || row.share200kPlus > 1) {
+      throw new Error(`IRS ${sample}: share200kPlus out of range ${row.share200kPlus}`)
+    }
+    if (sample === '10001' && row.avgAgi < 150_000) {
+      throw new Error(`IRS 10001 avg AGI too low: ${row.avgAgi}`)
+    }
   }
 
   rows.sort((a, b) => b.totalReturns - a.totalReturns)
