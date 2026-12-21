@@ -9,10 +9,10 @@ import {payrollDetailKey} from '@/lib/john-pay/payroll-detail-key'
 import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {
   DATASET_TAB_OPTIONS,
-  FEDERAL_SUBFILTER_OPTIONS,
   JOBS_SUBFILTER_OPTIONS,
-  NY_NJ_SUBFILTER_OPTIONS,
   sportsContractSearchRecords,
+  visibleFederalSubFilters,
+  visibleNyNjSubFilters,
   visibleSportsSubFilters,
   visibleUnionsSubFilters,
   zipIncomeSearchRecords,
@@ -29,6 +29,7 @@ import type {
   FederalBahMhaTable,
   FederalCongressRow,
   FederalJudgeRow,
+  FederalMilitaryBasePayRow,
   FederalPayRow,
   FederalUspsRow,
   IrsZipIncomeIndex,
@@ -72,6 +73,7 @@ export type JohnPayPublicBundle = {
     sources: {state: string; authorities: string}
     rows: RegionalPayrollRow[]
   }
+  nyAuthorities: {fiscalYearEnd: string; sourceUrl: string; rows: RegionalPayrollRow[]}
   prevailing: {sourceUrl: string; rows: PrevailingWageRow[]}
   nyState: {fiscalYears: string; rows: NyStateSalaryScheduleRow[]}
   federal: {sourceLabel: string; rows: FederalPayRow[]}
@@ -87,6 +89,7 @@ export type JohnPayPublicBundle = {
     judges: FederalJudgeRow[]
     usps: FederalUspsRow[]
     bah: {mhaTables: FederalBahMhaTable[]; gradeRows: FederalBahGradeRow[]}
+    militaryBasePay?: {rows: FederalMilitaryBasePayRow[]; sourceUrl: string; sourceLabel: string}
   }
   irsZip: IrsZipIncomeIndex
 }
@@ -181,11 +184,27 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     [publicBundle.unified.records, sportsSearchRecords, query],
   )
 
+  const visibleNyNjSubs = useMemo(
+    () => visibleNyNjSubFilters(publicBundle.unified.records, query),
+    [publicBundle.unified.records, query],
+  )
+
+  const visibleFederalSubs = useMemo(
+    () => visibleFederalSubFilters(publicBundle.unified.records, query),
+    [publicBundle.unified.records, query],
+  )
+
   const effectiveUnionsSub: UnionsSubFilter = visibleUnionsSubs.some((o) => o.id === unionsSub)
     ? unionsSub
     : 'all'
   const effectiveSportsSub: SportsSubFilter = visibleSportsSubs.some((o) => o.id === sportsSub)
     ? sportsSub
+    : 'all'
+  const effectiveNyNjSub: NyNjSubFilter = visibleNyNjSubs.some((o) => o.id === nyNjSub)
+    ? nyNjSub
+    : 'all'
+  const effectiveFederalSub: FederalSubFilter = visibleFederalSubs.some((o) => o.id === federalSub)
+    ? federalSub
     : 'all'
 
   const setPayDetail = (next: DetailState) => {
@@ -240,6 +259,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     const mta = payrollMaps(publicBundle.mta.rows)
     const panynj = payrollMaps(publicBundle.panynj.rows)
     const nj = payrollMaps(publicBundle.nj.rows)
+    const nyAuth = payrollMaps(publicBundle.nyAuthorities.rows)
     const prevailingById = new Map(publicBundle.prevailing.rows.map((r) => [r.id, r]))
     const nyStateById = new Map(publicBundle.nyState.rows.map((r) => [r.id, r]))
     const congressById = new Map(
@@ -251,6 +271,13 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     const uspsById = new Map(publicBundle.federalBatch2.usps.map((r) => [r.id, r]))
     const bahMhaById = new Map(publicBundle.federalBatch2.bah.mhaTables.map((r) => [r.id, r]))
     const bahGradeById = new Map(publicBundle.federalBatch2.bah.gradeRows.map((r) => [r.id, r]))
+    const militaryBaseById = new Map(
+      (publicBundle.federalBatch2.militaryBasePay?.rows ?? []).map((r) => [r.id, r]),
+    )
+    const militaryBaseMidByGrade = Object.fromEntries(
+      (publicBundle.federalBatch2.militaryBasePay?.rows ?? []).map((r) => [r.grade, r.payMidAnnual]),
+    )
+    const bahMhaTables = publicBundle.federalBatch2.bah.mhaTables
     const zipById = new Map<string, IrsZipIncomeRow>(
       (zipSlimRows ?? []).map((r) => [r.id, r]),
     )
@@ -277,6 +304,9 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
       njRows: nj.byKey,
       njByAgency: nj.byAgency,
       njMeta: publicBundle.nj,
+      nyAuthRows: nyAuth.byKey,
+      nyAuthByAgency: nyAuth.byAgency,
+      nyAuthMeta: publicBundle.nyAuthorities,
       prevailingById,
       prevailingSource: publicBundle.prevailing.sourceUrl,
       nyStateById,
@@ -292,6 +322,9 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
       uspsById,
       bahMhaById,
       bahGradeById,
+      militaryBaseById,
+      militaryBaseMidByGrade,
+      bahMhaTables,
       zipById,
       irsZipSource: publicBundle.irsZip.sourceUrl,
       irsZipPublicPath: publicBundle.irsZip.publicPath,
@@ -309,7 +342,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     <div className="jp-shell">
       <header className="jp-header jp-header-top">
         <div className="jp-header-main">
-          <h1 className="jp-title">Public Salary Search</h1>
+          <h1 className="jp-title">Money API</h1>
           <p className="jp-lead">
             Public pay only from official sources: H-1B (DOL), BLS jobs, NYC &amp; MTA payroll, Port Authority, NJ
             state pay, NYC prevailing wages, NY State salary scales, federal agencies (OPM), nonprofits (990), and SEC.
@@ -348,14 +381,14 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       {viewMode === 'list' && dataset === 'nyc' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="NY / NJ source filters">
-          {NY_NJ_SUBFILTER_OPTIONS.map((opt) => (
+          {visibleNyNjSubs.map((opt) => (
             <button
               key={opt.id}
               type="button"
               className={
-                nyNjSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+                effectiveNyNjSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
               }
-              aria-pressed={nyNjSub === opt.id}
+              aria-pressed={effectiveNyNjSub === opt.id}
               onClick={() => {
                 setNyNjSub(opt.id)
                 setPayDetail(null)
@@ -370,14 +403,14 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       {viewMode === 'list' && dataset === 'federal' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Federal source filters">
-          {FEDERAL_SUBFILTER_OPTIONS.map((opt) => (
+          {visibleFederalSubs.map((opt) => (
             <button
               key={opt.id}
               type="button"
               className={
-                federalSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+                effectiveFederalSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
               }
-              aria-pressed={federalSub === opt.id}
+              aria-pressed={effectiveFederalSub === opt.id}
               onClick={() => {
                 setFederalSub(opt.id)
                 setPayDetail(null)
@@ -483,9 +516,9 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             lookups={lookups}
             query={query}
             dataset={dataset}
-            nyNjSub={nyNjSub}
+            nyNjSub={effectiveNyNjSub}
             jobsSub={jobsSub}
-            federalSub={federalSub}
+            federalSub={effectiveFederalSub}
             unionsSub={effectiveUnionsSub}
             sportsSub={effectiveSportsSub}
             detail={detail}

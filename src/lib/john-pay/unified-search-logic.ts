@@ -30,7 +30,7 @@ export type DatasetFilter =
   | 'zip'
   | 'nonprofit'
 
-export type FederalSubFilter = 'all' | 'gs' | 'congress' | 'judges' | 'usps' | 'bah'
+export type FederalSubFilter = 'all' | 'gs' | 'congress' | 'judges' | 'usps' | 'base-pay' | 'bah'
 
 export const FEDERAL_SUBFILTER_OPTIONS: {id: FederalSubFilter; label: string}[] = [
   {id: 'all', label: 'All Federal'},
@@ -38,10 +38,11 @@ export const FEDERAL_SUBFILTER_OPTIONS: {id: FederalSubFilter; label: string}[] 
   {id: 'congress', label: 'Congress'},
   {id: 'judges', label: 'Judges'},
   {id: 'usps', label: 'USPS'},
+  {id: 'base-pay', label: 'Military Base Pay'},
   {id: 'bah', label: 'Military BAH'},
 ]
 
-export type NyNjSubFilter = 'all' | 'nyc' | 'mta' | 'panynj' | 'nj' | 'ny-state'
+export type NyNjSubFilter = 'all' | 'nyc' | 'mta' | 'panynj' | 'nj' | 'ny-state' | 'ny-authorities'
 export type JobsSubFilter = 'all' | 'bls'
 export type UnionsSubFilter = 'all' | 'nyc-prevailing' | 'union-scales' | 'nj-prevailing'
 export type SportsSubFilter = 'all' | 'nfl' | 'nba' | 'mls'
@@ -53,6 +54,7 @@ export const NY_NJ_SUBFILTER_OPTIONS: {id: NyNjSubFilter; label: string}[] = [
   {id: 'panynj', label: 'Port Authority'},
   {id: 'nj', label: 'NJ'},
   {id: 'ny-state', label: 'NY State'},
+  {id: 'ny-authorities', label: 'NY Authorities'},
 ]
 
 export const JOBS_SUBFILTER_OPTIONS: {id: JobsSubFilter; label: string}[] = [
@@ -91,6 +93,8 @@ const NY_NJ_KINDS: UnifiedSearchKind[] = [
   'nj',
   'nj-agency',
   'ny-state-schedule',
+  'ny-authorities',
+  'ny-authorities-agency',
 ]
 
 const JOBS_KINDS: UnifiedSearchKind[] = ['job']
@@ -112,6 +116,7 @@ const FEDERAL_KINDS: UnifiedSearchKind[] = [
   'federal-judge',
   'federal-usps',
   'federal-bah',
+  'federal-military-base-pay',
 ]
 
 const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
@@ -133,6 +138,7 @@ const FEDERAL_SUBFILTER_KINDS: Record<FederalSubFilter, UnifiedSearchKind[] | nu
   congress: ['federal-congress'],
   judges: ['federal-judge'],
   usps: ['federal-usps'],
+  'base-pay': ['federal-military-base-pay'],
   bah: ['federal-bah'],
 }
 
@@ -143,6 +149,7 @@ const NY_NJ_SUBFILTER_KINDS: Record<NyNjSubFilter, UnifiedSearchKind[] | null> =
   panynj: ['panynj', 'panynj-agency'],
   nj: ['nj', 'nj-agency'],
   'ny-state': ['ny-state-schedule'],
+  'ny-authorities': ['ny-authorities', 'ny-authorities-agency'],
 }
 
 const JOBS_SUBFILTER_KINDS: Record<JobsSubFilter, UnifiedSearchKind[] | null> = {
@@ -164,6 +171,14 @@ const SPORTS_SUBFILTER_LEAGUE: Record<SportsSubFilter, SportsContractRow['league
   mls: 'MLS',
 }
 
+function zipHousingSubtitle(row: IrsZipIncomeRow, taxYear: number): string {
+  const base = `IRS SOI TY${taxYear} · ${row.state} · ${row.totalReturns.toLocaleString()} returns`
+  const parts = [base]
+  if (row.medianRent != null) parts.push(`Median rent $${row.medianRent.toLocaleString()}/mo`)
+  if (row.medianHomeValue != null) parts.push(`Median home ${row.medianHomeValue.toLocaleString()}`)
+  return parts.join(' · ')
+}
+
 export function zipIncomeSearchRecords(
   rows: IrsZipIncomeRow[],
   taxYear: number,
@@ -172,12 +187,15 @@ export function zipIncomeSearchRecords(
     id: `zip:${row.zip}`,
     kind: 'zip-income' as const,
     title: `${row.zip} · ${row.areaLabel}`,
-    subtitle: `IRS SOI TY${taxYear} · ${row.state} · ${row.totalReturns.toLocaleString()} returns`,
+    subtitle: zipHousingSubtitle(row, taxYear),
     badge: 'ZIP income',
     pay: row.avgAgi,
     records: row.totalReturns,
-    secondaryStat: row.avgWages,
-    secondaryLabel: `Avg wages ${row.avgWages.toLocaleString()}`,
+    secondaryStat: row.medianRent ?? row.avgWages,
+    secondaryLabel:
+      row.medianRent != null
+        ? `Median rent $${row.medianRent.toLocaleString()}/mo`
+        : `Avg wages ${row.avgWages.toLocaleString()}`,
     sortKeys: {
       pay: row.avgAgi,
       volume: row.totalReturns,
@@ -185,7 +203,7 @@ export function zipIncomeSearchRecords(
     },
     detailKey: row.id,
     metroId: row.state === 'NY' || row.state === 'NJ' ? 'nyc' : null,
-    searchText: `${row.zip} ${row.areaLabel} ${row.state} zip code irs agi income`,
+    searchText: `${row.zip} ${row.areaLabel} ${row.state} zip code irs agi income rent housing census acs`,
   }))
 }
 
@@ -271,6 +289,26 @@ export function visibleUnionsSubFilters(
 }
 
 /** Hide sports league pills with no contracts (e.g. MLS when not ingested). */
+export function visibleNyNjSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof NY_NJ_SUBFILTER_OPTIONS {
+  return NY_NJ_SUBFILTER_OPTIONS.filter((opt) => {
+    if (opt.id === 'all') return true
+    return filterRecords(records, 'nyc', query, {nyNjSub: opt.id}).length > 0
+  })
+}
+
+export function visibleFederalSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof FEDERAL_SUBFILTER_OPTIONS {
+  return FEDERAL_SUBFILTER_OPTIONS.filter((opt) => {
+    if (opt.id === 'all') return true
+    return filterRecords(records, 'federal', query, {federalSub: opt.id}).length > 0
+  })
+}
+
 export function visibleSportsSubFilters(
   records: UnifiedSearchRecord[],
   sportsSearchRecords: UnifiedSearchRecord[] | null,
@@ -317,6 +355,8 @@ function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
     kind === 'panynj-agency' ||
     kind === 'nj-agency' ||
     kind === 'ny-state-schedule' ||
+    kind === 'ny-authorities' ||
+    kind === 'ny-authorities-agency' ||
     kind === 'nyc' ||
     kind === 'mta' ||
     kind === 'panynj' ||
@@ -329,7 +369,8 @@ function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
     kind === 'federal-congress' ||
     kind === 'federal-judge' ||
     kind === 'federal-usps' ||
-    kind === 'federal-bah'
+    kind === 'federal-bah' ||
+    kind === 'federal-military-base-pay'
   ) {
     return 'federal'
   }
@@ -422,12 +463,16 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
       return 'NJ'
     case 'ny-state-schedule':
       return 'NY State scale'
+    case 'ny-authorities':
+    case 'ny-authorities-agency':
+      return 'NY Authorities'
     case 'federal':
     case 'federal-agency':
     case 'federal-congress':
     case 'federal-judge':
     case 'federal-usps':
     case 'federal-bah':
+    case 'federal-military-base-pay':
       return 'Federal'
     case 'zip-income':
       return 'IRS ZIP'

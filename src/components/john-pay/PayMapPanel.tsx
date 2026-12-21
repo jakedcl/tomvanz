@@ -81,6 +81,8 @@ type H1bFilter =
   | {mode: 'company'; companyId: string; companyName: string}
   | {mode: 'job'; roleKey: string; jobTitle: string}
 
+export type ZipMapMetric = 'avgAgi' | 'medianRent' | 'medianHomeValue'
+
 type Props = {
   dataset: DatasetFilter
   citiesMap: PayCitiesMap
@@ -136,29 +138,51 @@ function h1bFeatures(cities: PayCityRecord[], filter: H1bFilter): CityPointFeatu
   return feats
 }
 
+function zipMetricValue(
+  p: NonNullable<JohnPayMapLayers['irsZip']>['points'][number],
+  metric: ZipMapMetric,
+): number {
+  if (metric === 'medianRent') return p.medianRent ?? 0
+  if (metric === 'medianHomeValue') return p.medianHomeValue ?? 0
+  return p.avgAgi
+}
+
+function zipMetricLabel(metric: ZipMapMetric): string {
+  if (metric === 'medianRent') return 'median rent'
+  if (metric === 'medianHomeValue') return 'median home value'
+  return 'avg AGI'
+}
+
 function buildFeatures(
   dataset: DatasetFilter,
   citiesMap: PayCitiesMap,
   mapLayers: JohnPayMapLayers,
   h1bFilter: H1bFilter,
   blsOccupationKey: string,
+  zipMetric: ZipMapMetric,
 ): CityPointFeature[] {
   if (dataset === 'federal') return []
 
   if (dataset === 'zip') {
     const points = mapLayers.irsZip?.points ?? []
-    return points.map((p) => ({
-      type: 'Feature',
-      geometry: {type: 'Point', coordinates: [p.lng, p.lat]},
-      properties: {
-        id: p.zip,
-        label: `${p.zip} · avg AGI ${formatUsdShort(p.avgAgi)}`,
-        source: 'irs-zip',
-        weight: Math.sqrt(p.returns),
-        median: p.avgAgi,
-        badge: 'IRS',
-      },
-    }))
+    const feats: CityPointFeature[] = []
+    for (const p of points) {
+      const metricVal = zipMetricValue(p, zipMetric)
+      if (metricVal <= 0) continue
+      feats.push({
+        type: 'Feature',
+        geometry: {type: 'Point', coordinates: [p.lng, p.lat]},
+        properties: {
+          id: p.zip,
+          label: `${p.zip} · ${zipMetricLabel(zipMetric)} ${formatUsdShort(metricVal)}`,
+          source: 'irs-zip',
+          weight: Math.sqrt(p.returns),
+          median: metricVal,
+          badge: 'IRS',
+        },
+      })
+    }
+    return feats
   }
 
   if (dataset === 'job') {
@@ -287,6 +311,7 @@ export function PayMapPanel({
   }, [blsJobOptions, mapLayers.bls.pointsByOccupationKey])
 
   const [h1bFilter, setH1bFilter] = useState<H1bFilter>({mode: 'all'})
+  const [zipMetric, setZipMetric] = useState<ZipMapMetric>('avgAgi')
   const [blsOccupationKey, setBlsOccupationKey] = useState(defaultBlsKey)
   const [selected, setSelected] = useState<MapFeatureProps | null>(null)
   const [nycSearch, setNycSearch] = useState('')
@@ -314,8 +339,8 @@ export function PayMapPanel({
   const jobSelectOptions = useMemo(() => mapJobSelectOptions(jobOptions), [jobOptions])
 
   const features = useMemo(
-    () => buildFeatures(dataset, citiesMap, mapLayers, h1bFilter, blsOccupationKey),
-    [dataset, citiesMap, mapLayers, h1bFilter, blsOccupationKey],
+    () => buildFeatures(dataset, citiesMap, mapLayers, h1bFilter, blsOccupationKey, zipMetric),
+    [dataset, citiesMap, mapLayers, h1bFilter, blsOccupationKey, zipMetric],
   )
 
   const geojson = useMemo((): CityFeatureCollection => ({type: 'FeatureCollection', features}), [features])
@@ -508,7 +533,7 @@ export function PayMapPanel({
           : dataset === 'federal'
             ? 'Federal salaries (OPM)'
             : dataset === 'zip'
-              ? 'IRS ZIP income (TY2023)'
+              ? 'ZIP income & housing (IRS + Census ACS)'
               : 'H-1B pay by city'
 
   if (dataset === 'federal') {
@@ -538,7 +563,7 @@ export function PayMapPanel({
             : dataset === 'nyc'
               ? `Source: NYC Open Data · FY${nycFiscalYear}`
               : dataset === 'zip'
-                ? `Source: IRS SOI ZIP AGI · TY${mapLayers.irsZip?.taxYear ?? 2023} · ${(mapLayers.irsZip?.points.length ?? 0).toLocaleString('en-US')} ZIPs (top by returns)`
+                ? `IRS SOI TY${mapLayers.irsZip?.taxYear ?? 2023} + Census ACS 2024 housing · ${(mapLayers.irsZip?.points.length ?? 0).toLocaleString('en-US')} ZIPs`
                 : `Source: U.S. DOL H-1B worksite filings · ${citiesMap.cities.length.toLocaleString('en-US')} cities`}
       </SourceLine>
 
@@ -623,6 +648,27 @@ export function PayMapPanel({
                 Clear filters
               </button>
             ) : null}
+          </div>
+        ) : null}
+
+        {dataset === 'zip' ? (
+          <div className="jp-map-filters">
+            <label className="jp-picker-label" htmlFor="jp-map-zip-metric">
+              Color ZIPs by
+            </label>
+            <select
+              id="jp-map-zip-metric"
+              className="jp-select"
+              value={zipMetric}
+              onChange={(e) => {
+                setZipMetric(e.target.value as ZipMapMetric)
+                setSelected(null)
+              }}
+            >
+              <option value="avgAgi">Average AGI</option>
+              <option value="medianRent">Median rent</option>
+              <option value="medianHomeValue">Median home value</option>
+            </select>
           </div>
         ) : null}
 
@@ -733,7 +779,7 @@ export function PayMapPanel({
                   ×
                 </button>
               </div>
-              <p className="jp-muted jp-tabular">Average AGI {formatUsd(selected.median)}</p>
+              <p className="jp-muted jp-tabular">{selected.label}</p>
               <button type="button" className="jp-map-cta" onClick={() => onOpenZip(selected.id)}>
                 Open ZIP income detail →
               </button>
