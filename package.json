@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test",
-    "build:john-pay": "node scripts/build-john-pay-data.mjs && node scripts/build-john-pay-public-feeds.mjs && node scripts/build-john-pay-ny-nj-batch1.mjs && node scripts/build-john-pay-batch2.mjs && node scripts/build-john-pay-batch3.mjs && node scripts/build-john-pay-batch4.mjs && node scripts/build-john-pay-map-layers.mjs && node scripts/build-john-pay-search-index.mjs && node scripts/validate-john-pay-search-index.mjs",
+    "build:john-pay": "node scripts/build-john-pay-data.mjs && node scripts/build-john-pay-public-feeds.mjs && node scripts/build-john-pay-ny-nj-batch1.mjs && node scripts/build-john-pay-batch2.mjs && node scripts/build-john-pay-batch3.mjs && node scripts/build-john-pay-batch4.mjs && node scripts/build-john-pay-batch5.mjs && node scripts/build-john-pay-map-layers.mjs && node scripts/build-john-pay-search-index.mjs && node scripts/validate-john-pay-search-index.mjs && node scripts/build-john-pay-client-chunks.mjs",
     "build:john-pay:bls": "node scripts/build-john-pay-data.mjs --bls-only",
     "test:droneclips": "node scripts/droneclips-browser-test.mjs",
     "typegen": "sanity schema extract --force && sanity typegen generate",

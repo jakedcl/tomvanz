@@ -717,6 +717,49 @@ html:has(.john-pay-page) body {
   gap: 1rem;
 }
 
+.jp-chunk-skeleton {
+  border-radius: 12px;
+  min-height: 12rem;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  background-size: 200% 100%;
+  animation: jp-chunk-shimmer 1.2s ease-in-out infinite;
+}
+
+.jp-chunk-skeleton--map {
+  min-height: 22rem;
+}
+
+.jp-chunk-skeleton--list {
+  min-height: 8rem;
+  margin: 0.5rem 0;
+}
+
+.jp-skeleton-line {
+  display: block;
+  min-height: 1rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.jp-skeleton-line--wide {
+  width: min(100%, 28rem);
+  margin-top: 0.5rem;
+}
+
+@keyframes jp-chunk-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
 .jp-header {
   display: flex;
   flex-direction: column;

@@ -99,6 +99,15 @@ async function main() {
   const batch3NjPrev = await readJson('nj-prevailing-wage.json').catch(() => ({rows: []}))
   const irsZipIndex = await readJson('irs-zip-income-index.json').catch(() => ({rows: []}))
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
+  const healthcareOpen = await readJson('healthcare-open-payments.json').catch(() => ({
+    physicians: [],
+    hospitals: [],
+  }))
+  const healthcareOews = await readJson('healthcare-oews.json').catch(() => ({rows: []}))
+  const schoolsEducator = await readJson('schools-educator-pay.json').catch(() => ({rows: []}))
+  const schoolsScorecard = await readJson('schools-college-scorecard.json').catch(() => ({rows: []}))
+  const politicsNyc = await readJson('politics-nyc-cfb.json').catch(() => ({rows: []}))
+  const politicsFec = await readJson('politics-fec.json').catch(() => ({rows: []}))
 
   function prevailingSearchExtras(trade) {
     const t = String(trade).toLowerCase()
@@ -332,9 +341,6 @@ async function main() {
   }
 
   function payrollRowSubtitle(row) {
-    if (row.agencyKey && row.agencyKey !== row.agency) {
-      return `${row.agency} · ${row.agencyKey}`
-    }
     return row.agency
   }
 
@@ -743,6 +749,181 @@ async function main() {
     )
   }
 
+  for (const row of [
+    ...(healthcareOpen.physicians ?? []),
+    ...(healthcareOpen.hospitals ?? []),
+  ]) {
+    const place = [row.city, row.state].filter(Boolean).join(', ')
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'cms-open-payment',
+        title: row.name,
+        subtitle: [
+          row.recipientType,
+          place,
+          `CMS Open Payments ${row.programYear}`,
+          row.specialty,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        badge: 'Open Payments',
+        pay: row.totalPayments,
+        records: row.paymentCount,
+        secondaryStat: row.paymentCount,
+        secondaryLabel: `${row.paymentCount.toLocaleString()} payment records`,
+        sortKeys: {
+          pay: row.totalPayments,
+          volume: row.paymentCount,
+          title: row.name.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: row.state === 'NY' || row.state === 'NJ' ? 'nyc' : null,
+        searchText: `${row.name} ${row.recipientType} cms open payments pharma device ${row.specialty ?? ''} ${place}`,
+      }),
+    )
+  }
+
+  for (const row of healthcareOews.rows ?? []) {
+    const pay = row.nycMedian ?? row.usMedian
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'healthcare-bls',
+        title: row.title,
+        subtitle: `BLS OEWS ${row.programYear} · NY metro ${
+          row.nycMedian != null ? `$${Math.round(row.nycMedian / 1000)}k` : '—'
+        } · U.S. ${
+          row.usMedian != null ? `$${Math.round(row.usMedian / 1000)}k` : '—'
+        }`,
+        badge: 'Healthcare BLS',
+        pay,
+        records: row.nycEmployment ?? row.usEmployment,
+        secondaryStat: row.usMedian,
+        secondaryLabel:
+          row.usMedian != null ? `U.S. median $${Math.round(row.usMedian / 1000)}k` : null,
+        sortKeys: {
+          pay: pay ?? 0,
+          volume: row.nycEmployment ?? row.usEmployment ?? 0,
+          title: row.title.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.title} ${row.soc} bls oews healthcare wages physician nurse hospital clinical`,
+      }),
+    )
+  }
+
+  for (const row of schoolsEducator.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'school-educator',
+        title: row.title,
+        subtitle: `${row.employer} · ${row.region} · FY${row.programYear}`,
+        badge: row.region === 'NYC' ? 'NYC Educator' : 'NJ Educator',
+        pay: row.avgTotalPay,
+        records: row.headcount,
+        secondaryStat: row.avgOvertime,
+        secondaryLabel:
+          row.avgOvertime && row.avgOvertime > 0
+            ? `Avg OT $${Math.round(row.avgOvertime / 1000)}k`
+            : null,
+        sortKeys: {
+          pay: row.avgTotalPay,
+          volume: row.headcount,
+          overtime: row.avgOvertime ?? 0,
+          title: row.title.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.title} ${row.employer} teacher principal university college school payroll ${row.region}`,
+      }),
+    )
+  }
+
+  for (const row of schoolsScorecard.rows ?? []) {
+    const pay = row.medianEarnings10yr
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'college-scorecard',
+        title: row.name,
+        subtitle: `${row.city}, ${row.state} · College Scorecard`,
+        badge: 'College Scorecard',
+        pay,
+        records: row.enrollment,
+        secondaryStat: row.medianDebt,
+        secondaryLabel: row.tuitionSticker
+          ? `Sticker tuition $${Math.round(row.tuitionSticker / 1000)}k`
+          : row.netPrice
+            ? `Net price $${Math.round(row.netPrice / 1000)}k`
+            : null,
+        sortKeys: {
+          pay: pay ?? 0,
+          volume: row.enrollment ?? 0,
+          title: row.name.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: row.state === 'NY' || row.state === 'NJ' ? 'nyc' : null,
+        searchText: `${row.name} ${row.city} ${row.state} college scorecard earnings tuition debt university`,
+      }),
+    )
+  }
+
+  for (const row of politicsNyc.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'nyc-campaign',
+        title: row.candidateName,
+        subtitle: `${row.office} · NYC ${row.electionCycle} cycle`,
+        badge: 'NYC CFB',
+        pay: row.contributionsNet,
+        records: row.spendingNet,
+        secondaryStat: row.publicFundsReceived,
+        secondaryLabel:
+          row.publicFundsReceived > 0
+            ? `Public funds $${Math.round(row.publicFundsReceived / 1000)}k`
+            : null,
+        sortKeys: {
+          pay: row.contributionsNet,
+          volume: row.spendingNet,
+          title: row.candidateName.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.candidateName} ${row.office} nyc campaign finance cfb contributions mayor council`,
+      }),
+    )
+  }
+
+  for (const row of politicsFec.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'fec-candidate',
+        title: row.name,
+        subtitle: `${row.office}${row.state ? ` · ${row.state}` : ''} · FEC ${row.cycleYear}`,
+        badge: 'FEC',
+        pay: row.receiptsTotal,
+        records: row.disbursementsTotal,
+        secondaryStat: row.cashOnHandClose,
+        secondaryLabel:
+          row.cashOnHandClose > 0
+            ? `Cash on hand $${Math.round(row.cashOnHandClose / 1000)}k`
+            : null,
+        sortKeys: {
+          pay: row.receiptsTotal,
+          volume: row.disbursementsTotal,
+          title: row.name.toLowerCase(),
+        },
+        detailKey: row.id,
+        searchText: `${row.name} ${row.office} ${row.party} fec campaign finance senate house president ${row.state ?? ''}`,
+      }),
+    )
+  }
+
   for (const m of secMetrics.companies ?? []) {
     if (h1bEmployerIds.has(m.employerId)) continue
     if (resolveH1bEmployerIdForSecLabel(m.label, h1bByNormalized, h1bEmployerIds)) continue
@@ -795,6 +976,12 @@ async function main() {
       unionScales: batch3Unions.sources ?? null,
       njPrevailing: batch3NjPrev.sourceUrl ?? null,
       sports: 'lazy:/john-pay/sports-search-slim.json',
+      healthcareOpenPayments: healthcareOpen.sourceUrl ?? null,
+      healthcareOews: healthcareOews.sourceUrl ?? null,
+      schoolsEducator: schoolsEducator.sources ?? null,
+      collegeScorecard: schoolsScorecard.sourceUrl ?? null,
+      politicsNyc: politicsNyc.sourceUrl ?? null,
+      politicsFec: politicsFec.sourceUrl ?? null,
     },
     countsByKind: {},
     records,

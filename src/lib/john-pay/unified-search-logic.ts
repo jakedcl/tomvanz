@@ -13,6 +13,9 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'union', label: 'Unions'},
   {id: 'nyc', label: 'NY / NJ'},
   {id: 'federal', label: 'Federal'},
+  {id: 'healthcare', label: 'Healthcare'},
+  {id: 'schools', label: 'Schools'},
+  {id: 'politics', label: 'Politics'},
   {id: 'sports', label: 'Sports'},
   {id: 'zip', label: 'By ZIP'},
   {id: 'nonprofit', label: 'Nonprofits'},
@@ -26,6 +29,9 @@ export type DatasetFilter =
   | 'union'
   | 'nyc'
   | 'federal'
+  | 'healthcare'
+  | 'schools'
+  | 'politics'
   | 'sports'
   | 'zip'
   | 'nonprofit'
@@ -76,6 +82,28 @@ export const SPORTS_SUBFILTER_OPTIONS: {id: SportsSubFilter; label: string}[] = 
   {id: 'mls', label: 'MLS'},
 ]
 
+export type HealthcareSubFilter = 'all' | 'open-payments' | 'clinical-pay'
+export type SchoolsSubFilter = 'all' | 'educator-pay' | 'college-outcomes'
+export type PoliticsSubFilter = 'all' | 'nyc-cfb' | 'fec'
+
+export const HEALTHCARE_SUBFILTER_OPTIONS: {id: HealthcareSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Healthcare'},
+  {id: 'open-payments', label: 'CMS Open Payments'},
+  {id: 'clinical-pay', label: 'Clinical & Hospital Pay'},
+]
+
+export const SCHOOLS_SUBFILTER_OPTIONS: {id: SchoolsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Schools'},
+  {id: 'educator-pay', label: 'Educator & University Pay'},
+  {id: 'college-outcomes', label: 'College Outcomes'},
+]
+
+export const POLITICS_SUBFILTER_OPTIONS: {id: PoliticsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Politics'},
+  {id: 'nyc-cfb', label: 'NYC Campaign Finance'},
+  {id: 'fec', label: 'Federal Elections (FEC)'},
+]
+
 export type SortMode =
   | 'pay'
   | 'volume'
@@ -109,6 +137,12 @@ const EXEC_KINDS: UnifiedSearchKind[] = ['sec-exec']
 
 const SPORTS_KINDS: UnifiedSearchKind[] = ['sports-contract']
 
+const HEALTHCARE_KINDS: UnifiedSearchKind[] = ['cms-open-payment', 'healthcare-bls']
+
+const SCHOOLS_KINDS: UnifiedSearchKind[] = ['school-educator', 'college-scorecard']
+
+const POLITICS_KINDS: UnifiedSearchKind[] = ['nyc-campaign', 'fec-candidate']
+
 const FEDERAL_KINDS: UnifiedSearchKind[] = [
   'federal',
   'federal-agency',
@@ -127,9 +161,23 @@ const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   union: UNION_KINDS,
   nyc: NY_NJ_KINDS,
   federal: FEDERAL_KINDS,
+  healthcare: HEALTHCARE_KINDS,
+  schools: SCHOOLS_KINDS,
+  politics: POLITICS_KINDS,
   sports: SPORTS_KINDS,
   zip: ['zip-income'],
   nonprofit: ['nonprofit'],
+}
+
+const TAB_FOR_KIND = new Map<UnifiedSearchKind, DatasetFilter>()
+for (const [tab, kinds] of Object.entries(KIND_FOR_FILTER) as [DatasetFilter, UnifiedSearchKind[] | null][]) {
+  if (!kinds) continue
+  for (const kind of kinds) TAB_FOR_KIND.set(kind, tab)
+}
+
+/** Lazy-load tab chunk path for a unified record / detail kind. */
+export function datasetTabForKind(kind: UnifiedSearchKind): DatasetFilter | null {
+  return TAB_FOR_KIND.get(kind) ?? null
 }
 
 const FEDERAL_SUBFILTER_KINDS: Record<FederalSubFilter, UnifiedSearchKind[] | null> = {
@@ -171,11 +219,31 @@ const SPORTS_SUBFILTER_LEAGUE: Record<SportsSubFilter, SportsContractRow['league
   mls: 'MLS',
 }
 
+const HEALTHCARE_SUBFILTER_KINDS: Record<HealthcareSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  'open-payments': ['cms-open-payment'],
+  'clinical-pay': ['healthcare-bls'],
+}
+
+const SCHOOLS_SUBFILTER_KINDS: Record<SchoolsSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  'educator-pay': ['school-educator'],
+  'college-outcomes': ['college-scorecard'],
+}
+
+const POLITICS_SUBFILTER_KINDS: Record<PoliticsSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  'nyc-cfb': ['nyc-campaign'],
+  fec: ['fec-candidate'],
+}
+
 function zipHousingSubtitle(row: IrsZipIncomeRow, taxYear: number): string {
   const base = `IRS SOI TY${taxYear} · ${row.state} · ${row.totalReturns.toLocaleString()} returns`
   const parts = [base]
   if (row.medianRent != null) parts.push(`Median rent $${row.medianRent.toLocaleString()}/mo`)
-  if (row.medianHomeValue != null) parts.push(`Median home ${row.medianHomeValue.toLocaleString()}`)
+  if (row.medianHomeValue != null) {
+    parts.push(`Median home $${row.medianHomeValue.toLocaleString()}`)
+  }
   return parts.join(' · ')
 }
 
@@ -242,6 +310,9 @@ export function filterRecords(
     federalSub?: FederalSubFilter
     unionsSub?: UnionsSubFilter
     sportsSub?: SportsSubFilter
+    healthcareSub?: HealthcareSubFilter
+    schoolsSub?: SchoolsSubFilter
+    politicsSub?: PoliticsSubFilter
   },
 ): UnifiedSearchRecord[] {
   const q = query.trim().toLowerCase()
@@ -267,6 +338,18 @@ export function filterRecords(
   }
   if (dataset === 'federal' && options?.federalSub && options.federalSub !== 'all') {
     const subKinds = FEDERAL_SUBFILTER_KINDS[options.federalSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'healthcare' && options?.healthcareSub && options.healthcareSub !== 'all') {
+    const subKinds = HEALTHCARE_SUBFILTER_KINDS[options.healthcareSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'schools' && options?.schoolsSub && options.schoolsSub !== 'all') {
+    const subKinds = SCHOOLS_SUBFILTER_KINDS[options.schoolsSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'politics' && options?.politicsSub && options.politicsSub !== 'all') {
+    const subKinds = POLITICS_SUBFILTER_KINDS[options.politicsSub]
     if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
   }
 
@@ -309,6 +392,42 @@ export function visibleFederalSubFilters(
   })
 }
 
+type RecordFilterOptions = NonNullable<Parameters<typeof filterRecords>[3]>
+
+function visiblePhaseSubFilters<T extends string>(
+  options: {id: T; label: string}[],
+  dataset: DatasetFilter,
+  subKey: keyof RecordFilterOptions,
+  records: UnifiedSearchRecord[],
+  query: string,
+): {id: T; label: string}[] {
+  return options.filter((opt) => {
+    if (opt.id === ('all' as T)) return true
+    return filterRecords(records, dataset, query, {[subKey]: opt.id} as never).length > 0
+  })
+}
+
+export function visibleHealthcareSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof HEALTHCARE_SUBFILTER_OPTIONS {
+  return visiblePhaseSubFilters(HEALTHCARE_SUBFILTER_OPTIONS, 'healthcare', 'healthcareSub', records, query)
+}
+
+export function visibleSchoolsSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof SCHOOLS_SUBFILTER_OPTIONS {
+  return visiblePhaseSubFilters(SCHOOLS_SUBFILTER_OPTIONS, 'schools', 'schoolsSub', records, query)
+}
+
+export function visiblePoliticsSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof POLITICS_SUBFILTER_OPTIONS {
+  return visiblePhaseSubFilters(POLITICS_SUBFILTER_OPTIONS, 'politics', 'politicsSub', records, query)
+}
+
 export function visibleSportsSubFilters(
   records: UnifiedSearchRecord[],
   sportsSearchRecords: UnifiedSearchRecord[] | null,
@@ -347,6 +466,9 @@ type HomeBucket =
   | 'exec'
   | 'union'
   | 'sports'
+  | 'healthcare'
+  | 'schools'
+  | 'politics'
 
 function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
   if (
@@ -382,6 +504,9 @@ function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
   }
   if (kind === 'sec-exec') return 'exec'
   if (kind === 'sports-contract') return 'sports'
+  if (kind === 'cms-open-payment' || kind === 'healthcare-bls') return 'healthcare'
+  if (kind === 'school-educator' || kind === 'college-scorecard') return 'schools'
+  if (kind === 'nyc-campaign' || kind === 'fec-candidate') return 'politics'
   if (kind === 'company' || kind === 'sec-company') {
     return kind === 'sec-company' ? 'sec-company' : 'company'
   }
@@ -399,6 +524,9 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
     exec: [],
     union: [],
     sports: [],
+    healthcare: [],
+    schools: [],
+    politics: [],
   }
   for (const r of records) {
     const b = homeBucketKind(r.kind)
@@ -418,6 +546,9 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
     'sports',
     'company',
     'sec-company',
+    'healthcare',
+    'schools',
+    'politics',
   ]
   const out: UnifiedSearchRecord[] = []
   const seen = new Set<string>()
@@ -449,6 +580,18 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
       return 'SEC exec pay'
     case 'sports-contract':
       return 'Pro sports'
+    case 'cms-open-payment':
+      return 'Open Payments'
+    case 'healthcare-bls':
+      return 'Healthcare wages'
+    case 'school-educator':
+      return 'Educator pay'
+    case 'college-scorecard':
+      return 'College Scorecard'
+    case 'nyc-campaign':
+      return 'NYC campaigns'
+    case 'fec-candidate':
+      return 'FEC'
     case 'nyc':
     case 'nyc-agency':
       return 'NYC'

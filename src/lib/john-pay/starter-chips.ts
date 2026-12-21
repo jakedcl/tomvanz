@@ -61,6 +61,27 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
     {label: 'IRS', query: 'IRS'},
     {label: 'Forest Service', query: 'Forest Service'},
   ],
+  healthcare: [
+    {label: 'Physician', query: 'physician'},
+    {label: 'Hospital', query: 'hospital'},
+    {label: 'Pharmacist', query: 'Pharmacist'},
+    {label: 'Nurse', query: 'Registered Nurse'},
+    {label: 'Open Payments', query: 'Open Payments'},
+  ],
+  schools: [
+    {label: 'NYC teacher', query: 'Teacher'},
+    {label: 'Principal', query: 'Principal'},
+    {label: 'College', query: 'University'},
+    {label: 'CUNY', query: 'CUNY'},
+    {label: 'Tuition', query: 'tuition'},
+  ],
+  politics: [
+    {label: 'Mayor', query: 'Mayor'},
+    {label: 'Governor', query: 'Governor'},
+    {label: 'Congress', query: 'Congress'},
+    {label: 'Senate', query: 'Senate'},
+    {label: 'CFB', query: 'Campaign Finance'},
+  ],
   zip: [
     {label: '10001', query: '10001'},
     {label: '10301', query: '10301'},
