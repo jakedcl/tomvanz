@@ -115,6 +115,11 @@ function payCaption(record: UnifiedSearchRecord): string {
       return 'net contributions'
     case 'fec-candidate':
       return 'total receipts'
+    case 'federal-contract-award':
+    case 'federal-contract-recipient':
+      return 'obligated'
+    case 'nyc-city-contract':
+      return 'contract value'
     case 'zip-income':
       return 'avg AGI'
     case 'job':
@@ -157,6 +162,9 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
     record.kind === 'cms-open-payment' ||
     record.kind === 'fec-candidate' ||
     record.kind === 'nyc-campaign' ||
+    record.kind === 'federal-contract-award' ||
+    record.kind === 'federal-contract-recipient' ||
+    record.kind === 'nyc-city-contract' ||
     (record.pay >= 1_000_000 &&
       record.kind !== 'nyc' &&
       record.kind !== 'nyc-agency' &&

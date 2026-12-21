@@ -104,6 +104,11 @@ async function main() {
   const schoolsScorecard = await readJson('schools-college-scorecard.json').catch(() => ({rows: []}))
   const politicsNyc = await readJson('politics-nyc-cfb.json').catch(() => ({rows: []}))
   const politicsFec = await readJson('politics-fec.json').catch(() => ({rows: []}))
+  const govContracts = await readJson('government-contracts.json').catch(() => ({
+    federalAwards: [],
+    federalRecipients: [],
+    nycContracts: [],
+  }))
   const cmsOpenIds = new Set([
     ...(healthcareOpen.physicians ?? []).map((r) => r.id),
     ...(healthcareOpen.hospitals ?? []).map((r) => r.id),
@@ -113,6 +118,9 @@ async function main() {
   const scorecardIds = new Set((schoolsScorecard.rows ?? []).map((r) => r.id))
   const nycCampaignIds = new Set((politicsNyc.rows ?? []).map((r) => r.id))
   const fecIds = new Set((politicsFec.rows ?? []).map((r) => r.id))
+  const fedAwardIds = new Set((govContracts.federalAwards ?? []).map((r) => r.id))
+  const fedRcptIds = new Set((govContracts.federalRecipients ?? []).map((r) => r.id))
+  const nycContractIds = new Set((govContracts.nycContracts ?? []).map((r) => r.id))
 
   const garbageTitle = [
     /PUBLISH DATE/i,
@@ -302,6 +310,24 @@ async function main() {
       }
       case 'fec-candidate': {
         if (!fecIds.has(r.detailKey)) errors.push(`fec-candidate ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'federal-contract-award': {
+        if (!fedAwardIds.has(r.detailKey)) {
+          errors.push(`federal-contract-award ${id}: missing ${r.detailKey}`)
+        }
+        break
+      }
+      case 'federal-contract-recipient': {
+        if (!fedRcptIds.has(r.detailKey)) {
+          errors.push(`federal-contract-recipient ${id}: missing ${r.detailKey}`)
+        }
+        break
+      }
+      case 'nyc-city-contract': {
+        if (!nycContractIds.has(r.detailKey)) {
+          errors.push(`nyc-city-contract ${id}: missing ${r.detailKey}`)
+        }
         break
       }
       default:

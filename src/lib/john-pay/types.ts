@@ -141,6 +141,9 @@ export type UnifiedSearchKind =
   | 'college-scorecard'
   | 'nyc-campaign'
   | 'fec-candidate'
+  | 'federal-contract-award'
+  | 'federal-contract-recipient'
+  | 'nyc-city-contract'
 
 export type UnifiedSearchRecord = {
   id: string
@@ -541,6 +544,62 @@ export type NycCampaignFinanceRow = {
   spendingNet: number
   sourceUrl: string
   sourceLabel: string
+}
+
+export type FederalContractAwardRow = {
+  id: string
+  awardId: string
+  recipientName: string
+  awardingAgency: string
+  obligatedAmount: number
+  fiscalYear: string
+  performanceState: string
+  generatedInternalId?: string
+  sourceUrl: string
+  sourceLabel: string
+  apiSource: string
+}
+
+export type FederalContractRecipientRow = {
+  id: string
+  recipientName: string
+  recipientId: string
+  awardingAgency: string | null
+  obligatedAmount: number
+  fiscalYear: string
+  performanceState: string
+  sourceUrl: string
+  sourceLabel: string
+  apiSource: string
+}
+
+export type NycCityContractRow = {
+  id: string
+  contractId: string
+  vendor: string
+  agency: string
+  purpose: string
+  contractValue: number
+  fiscalYear: string
+  sourceUrl: string
+  detailUrl?: string
+  sourceLabel: string
+  apiSource: string
+}
+
+export type GovernmentContractsBundle = {
+  generatedAt: string
+  fiscalYear: {label: string; start: string; end: string}
+  sources: Record<string, string>
+  federalAwards: FederalContractAwardRow[]
+  federalRecipients: FederalContractRecipientRow[]
+  nycContracts: NycCityContractRow[]
+}
+
+export type MoneyApiCompareStarter = {
+  id: string
+  label: string
+  recordIds: string[]
 }
 
 export type FecCandidateFinanceRow = {

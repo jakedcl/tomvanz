@@ -7,6 +7,7 @@ import {
 } from '@/components/john-pay/MoneyApiSourcesDisclosure'
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar} from '@/components/john-pay/SearchBar'
+import {MoneyApiComparePanel} from '@/components/john-pay/MoneyApiComparePanel'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
 import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
 import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
@@ -20,6 +21,7 @@ import {
   visibleHealthcareSubFilters,
   visibleNyNjSubFilters,
   visiblePoliticsSubFilters,
+  visibleContractsSubFilters,
   visibleSchoolsSubFilters,
   visibleSportsSubFilters,
   visibleUnionsSubFilters,
@@ -33,6 +35,7 @@ import {
   type JobsSubFilter,
   type NyNjSubFilter,
   type PoliticsSubFilter,
+  type ContractsSubFilter,
   type SchoolsSubFilter,
   type SportsSubFilter,
   type UnionsSubFilter,
@@ -88,6 +91,8 @@ export function JohnPayExplorer() {
   const [healthcareSub, setHealthcareSub] = useState<HealthcareSubFilter>('all')
   const [schoolsSub, setSchoolsSub] = useState<SchoolsSubFilter>('all')
   const [politicsSub, setPoliticsSub] = useState<PoliticsSubFilter>('all')
+  const [contractsSub, setContractsSub] = useState<ContractsSubFilter>('all')
+  const [compareSeedIds, setCompareSeedIds] = useState<string[] | null>(null)
   const [detail, setDetail] = useState<DetailState>(null)
   const [detailReturn, setDetailReturn] = useState<PayDetailState | null>(null)
 
@@ -122,7 +127,7 @@ export function JohnPayExplorer() {
   }, [detail, loadTabChunk, ensureZip, ensureSports])
 
   useEffect(() => {
-    if (dataset === 'all') void ensureAllRecords()
+    if (dataset === 'all' || dataset === 'compare') void ensureAllRecords()
   }, [dataset, ensureAllRecords])
 
   useEffect(() => {
@@ -201,6 +206,11 @@ export function JohnPayExplorer() {
     [subfilterRecords, query],
   )
 
+  const visibleContractsSubs = useMemo(
+    () => visibleContractsSubFilters(subfilterRecords, query),
+    [subfilterRecords, query],
+  )
+
   const effectiveUnionsSub: UnionsSubFilter = visibleUnionsSubs.some((o) => o.id === unionsSub)
     ? unionsSub
     : 'all'
@@ -223,6 +233,11 @@ export function JohnPayExplorer() {
     : 'all'
   const effectivePoliticsSub: PoliticsSubFilter = visiblePoliticsSubs.some((o) => o.id === politicsSub)
     ? politicsSub
+    : 'all'
+  const effectiveContractsSub: ContractsSubFilter = visibleContractsSubs.some(
+    (o) => o.id === contractsSub,
+  )
+    ? contractsSub
     : 'all'
 
   const setPayDetail = (next: DetailState) => {
@@ -253,16 +268,42 @@ export function JohnPayExplorer() {
     if (id !== 'healthcare') setHealthcareSub('all')
     if (id !== 'schools') setSchoolsSub('all')
     if (id !== 'politics') setPoliticsSub('all')
+    if (id !== 'contracts') setContractsSub('all')
+    if (id !== 'compare') setCompareSeedIds(null)
     setDetail(null)
     setDetailReturn(null)
   }, [])
 
   const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
+  const compareRecordsById = useMemo(() => {
+    const map = new Map<string, import('@/lib/john-pay/types').UnifiedSearchRecord>()
+    const pool = allRecords ?? homePool
+    for (const r of pool) map.set(r.id, r)
+    return map
+  }, [allRecords, homePool])
+
+  const startCompareFromDetail = useCallback(
+    (payDetail: PayDetailState) => {
+      const pool = allRecords ?? homePool
+      const match = pool.find(
+        (r) => r.kind === payDetail.kind && r.detailKey === payDetail.detailKey,
+      )
+      setCompareSeedIds(match ? [match.id] : null)
+      setViewMode('list')
+      setDataset('compare')
+      setDetail(null)
+      setDetailReturn(null)
+      void ensureAllRecords()
+    },
+    [allRecords, homePool, ensureAllRecords],
+  )
+
   const tabDataLoading =
     (dataset === 'all' && allLoading && !allRecords) ||
     (query.trim() && allLoading && !allRecords) ||
     (dataset !== 'all' &&
+      dataset !== 'compare' &&
       dataset !== 'zip' &&
       dataset !== 'sports' &&
       tabLoading === dataset &&
@@ -463,6 +504,30 @@ export function JohnPayExplorer() {
         </div>
       ) : null}
 
+      {viewMode === 'list' && dataset === 'contracts' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Contracts source filters">
+          {visibleContractsSubs.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                effectiveContractsSub === opt.id
+                  ? 'jp-subfilter-pill jp-subfilter-pill-active'
+                  : 'jp-subfilter-pill'
+              }
+              aria-pressed={effectiveContractsSub === opt.id}
+              onClick={() => {
+                setContractsSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {viewMode === 'list' && dataset === 'job' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Jobs filters">
           {JOBS_SUBFILTER_OPTIONS.map((opt) => (
@@ -485,22 +550,41 @@ export function JohnPayExplorer() {
         </div>
       ) : null}
 
-      {viewMode === 'list' ? (
+      {viewMode === 'list' && dataset === 'compare' && !detail ? (
+        <MoneyApiComparePanel
+          key={compareSeedIds?.join('\0') ?? 'compare-default'}
+          starters={manifest?.compareStarters ?? []}
+          recordsById={compareRecordsById}
+          recordsLoading={allLoading && !allRecords}
+          initialSlotIds={compareSeedIds}
+          onRequestAllRecords={() => void ensureAllRecords()}
+          onOpenRecord={(r) => {
+            setPayDetail({kind: r.kind, detailKey: r.detailKey})
+            setDetailReturn(null)
+            const tab = datasetTabForKind(r.kind)
+            if (tab) void loadTabChunk(tab)
+          }}
+        />
+      ) : null}
+
+      {viewMode === 'list' && (dataset !== 'compare' || detail) ? (
         <>
-          <SearchBar
-            query={query}
-            onQueryChange={(q) => {
-              setQuery(q)
-              setPayDetail(null)
-              setDetailReturn(null)
-            }}
-            starterChips={starterChipsForDataset(dataset)}
-            onStarterChip={(q) => {
-              setQuery(q)
-              setPayDetail(null)
-              setDetailReturn(null)
-            }}
-          />
+          {dataset !== 'compare' ? (
+            <SearchBar
+              query={query}
+              onQueryChange={(q) => {
+                setQuery(q)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+              starterChips={starterChipsForDataset(dataset)}
+              onStarterChip={(q) => {
+                setQuery(q)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            />
+          ) : null}
 
           <UnifiedSearchView
             index={index}
@@ -520,11 +604,13 @@ export function JohnPayExplorer() {
             healthcareSub={effectiveHealthcareSub}
             schoolsSub={effectiveSchoolsSub}
             politicsSub={effectivePoliticsSub}
+            contractsSub={effectiveContractsSub}
             detail={detail}
             detailReturn={detailReturn}
             onDetail={setPayDetail}
             onPushDetail={pushPayDetail}
             onDataset={setDataset}
+            onStartCompare={startCompareFromDetail}
             onRequestAllRecords={() => void ensureAllRecords()}
             tabDataLoading={tabDataLoading}
             allSearchRecords={allRecords ?? homePool}

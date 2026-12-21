@@ -102,7 +102,7 @@ async function runViewport(browser, width, height, label) {
     await page.locator('.jp-result-row').first().waitFor({state: 'attached', timeout: 30_000})
   })
 
-  await assertStep('All tab loads full ~7,886 count after hydration', async () => {
+  await assertStep('All tab loads full record count after hydration', async () => {
     await page.getByRole('tab', {name: 'All', exact: true}).click()
     await page.waitForFunction(
       () => {
@@ -110,7 +110,7 @@ async function runViewport(browser, width, height, label) {
         const match = text.match(/([\d,]+)\s+results?/)
         if (!match) return false
         const n = Number(match[1].replace(/,/g, ''))
-        return n >= 7800
+        return n >= 8100
       },
       {timeout: 90_000},
     )
@@ -157,44 +157,67 @@ async function runViewport(browser, width, height, label) {
     }
   })
 
-  await assertStep('category dropdown selects tab and scrolls', async () => {
-    const overflowX = await page.evaluate(() => {
-      const doc = document.documentElement
-      return doc.scrollWidth - doc.clientWidth
+  if (width >= 768) {
+    await assertStep('desktop All tab (no category chevron)', async () => {
+      await page.keyboard.press('Escape')
+      const chevronCount = await page.getByRole('button', {name: 'Choose category'}).count()
+      if (chevronCount > 0) {
+        throw new Error('category chevron visible on desktop; expected mobile-only')
+      }
+      const allTabs = page.getByRole('tab', {name: 'All', exact: true})
+      if ((await allTabs.count()) !== 1) {
+        throw new Error(`expected single All tab on desktop, saw ${await allTabs.count()}`)
+      }
+      await allTabs.click()
+      if ((await allTabs.getAttribute('aria-selected')) !== 'true') {
+        throw new Error('desktop All tab not selected after click')
+      }
+      const activeTab = page.locator('.jp-dataset-tab-active').first()
+      const tabRadius = await activeTab.evaluate((el) => getComputedStyle(el).borderRadius)
+      if (tabRadius !== '0px' && tabRadius !== '') {
+        throw new Error(`All tab not flat underline style: border-radius ${tabRadius}`)
+      }
     })
-    if (overflowX > 1) {
-      throw new Error(`horizontal overflow ${overflowX}px`)
-    }
+  } else {
+    await assertStep('category dropdown selects tab and scrolls (mobile)', async () => {
+      const overflowX = await page.evaluate(() => {
+        const doc = document.documentElement
+        return doc.scrollWidth - doc.clientWidth
+      })
+      if (overflowX > 1) {
+        throw new Error(`horizontal overflow ${overflowX}px`)
+      }
 
-    await page.keyboard.press('Escape')
-    await page.getByRole('menu', {name: 'Official data sources'}).waitFor({state: 'hidden'})
+      await page.keyboard.press('Escape')
+      await page.getByRole('menu', {name: 'Official data sources'}).waitFor({state: 'hidden'})
 
-    const categoryBtn = page.getByRole('button', {name: 'Choose category'})
-    await categoryBtn.click()
-    const categoryMenu = page.getByRole('menu', {name: 'Pay categories'})
-    await categoryMenu.waitFor({state: 'visible'})
-    const menuBox = await categoryMenu.boundingBox()
-    const viewport = page.viewportSize()
-    if (!menuBox || !viewport) throw new Error('missing category menu box')
-    if (menuBox.x < -1 || menuBox.y < -1) throw new Error('category menu clipped above/left')
-    if (menuBox.x + menuBox.width > viewport.width + 1) {
-      throw new Error('category menu clipped past right edge')
-    }
+      const categoryBtn = page.getByRole('button', {name: 'Choose category'})
+      await categoryBtn.click()
+      const categoryMenu = page.getByRole('menu', {name: 'Pay categories'})
+      await categoryMenu.waitFor({state: 'visible'})
+      const menuBox = await categoryMenu.boundingBox()
+      const viewport = page.viewportSize()
+      if (!menuBox || !viewport) throw new Error('missing category menu box')
+      if (menuBox.x < -1 || menuBox.y < -1) throw new Error('category menu clipped above/left')
+      if (menuBox.x + menuBox.width > viewport.width + 1) {
+        throw new Error('category menu clipped past right edge')
+      }
 
-    await page.getByRole('menuitem', {name: /Companies/}).click()
-    await categoryMenu.waitFor({state: 'hidden'})
-    const companiesTab = page.getByRole('tab', {name: 'Companies'})
-    await companiesTab.waitFor()
-    if ((await companiesTab.getAttribute('aria-selected')) !== 'true') {
-      throw new Error('Companies tab not selected after menu pick')
-    }
-    await categoryBtn.click()
-    await page.getByRole('menuitem', {name: 'All'}).click()
-    const allTab = page.getByRole('tab', {name: 'All', exact: true})
-    if ((await allTab.getAttribute('aria-selected')) !== 'true') {
-      throw new Error('All tab not selected after menu pick')
-    }
-  })
+      await page.getByRole('menuitem', {name: /Companies/}).click()
+      await categoryMenu.waitFor({state: 'hidden'})
+      const companiesTab = page.getByRole('tab', {name: 'Companies'})
+      await companiesTab.waitFor()
+      if ((await companiesTab.getAttribute('aria-selected')) !== 'true') {
+        throw new Error('Companies tab not selected after menu pick')
+      }
+      await categoryBtn.click()
+      await page.getByRole('menuitem', {name: 'All'}).click()
+      const allTab = page.getByRole('tab', {name: 'All', exact: true})
+      if ((await allTab.getAttribute('aria-selected')) !== 'true') {
+        throw new Error('All tab not selected after menu pick')
+      }
+    })
+  }
 
   await assertStep('map full width, worker, and floating island', async () => {
     await switchToMap(page)
@@ -399,9 +422,12 @@ async function runViewport(browser, width, height, label) {
       }
 
       await page.getByPlaceholder(/Search a company/i).fill('Princeton University')
-      await page.waitForTimeout(500)
-      const row = page.locator('.jp-result-row').first()
-      await row.waitFor()
+      await page.waitForTimeout(800)
+      const row = page
+        .locator('.jp-result-row')
+        .filter({has: page.locator('.jp-source-pill', {hasText: /^NONPROFIT$/i})})
+        .first()
+      await row.waitFor({timeout: 15_000})
       const rowText = await row.innerText()
       if (!/officer.*director comp/i.test(rowText) && !/officer & director comp/i.test(rowText)) {
         throw new Error('nonprofit missing officer comp caption')
@@ -632,6 +658,7 @@ async function runViewport(browser, width, height, label) {
     'Sports',
     'By ZIP',
     'Nonprofits',
+    'Contracts',
     'NY / NJ',
   ]) {
     await assertStep(`dataset tab ${tabName}`, async () => {
@@ -669,6 +696,18 @@ async function runViewport(browser, width, height, label) {
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
   }
+
+  await assertStep('compare tab starters', async () => {
+    await page.getByRole('tab', {name: 'Compare', exact: true}).click()
+    await page.getByText(/Pick two or three records/i).waitFor({timeout: 15_000})
+    const starters = page.locator('.jp-compare-starter-btn')
+  if ((await starters.count()) < 2) throw new Error('expected at least 2 compare starter chips')
+    await starters.first().click()
+    await page.locator('.jp-compare-col-title').first().waitFor({timeout: 10_000})
+    const multiple = page.locator('.jp-compare-multiple-pill')
+    if ((await multiple.count()) < 1) throw new Error('compare starter did not render ratio/multiple')
+    await page.getByRole('tab', {name: 'All', exact: true}).click()
+  })
 
   if (width >= 1000) {
     await assertStep('map dataset tabs', async () => {
@@ -730,7 +769,7 @@ async function runViewport(browser, width, height, label) {
 const browser = await chromium.launch()
 try {
   console.log('Testing', base)
-  await runViewport(browser, 1280, 800, 'desktop')
+  await runViewport(browser, 1440, 900, 'desktop')
   await runViewport(browser, 390, 844, 'mobile')
 } finally {
   await browser.close()

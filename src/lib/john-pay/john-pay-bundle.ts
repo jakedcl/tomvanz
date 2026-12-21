@@ -22,6 +22,8 @@ import type {
   SecCompanyMetrics,
   SecExecPayRow,
   SportsContractsBundle,
+  GovernmentContractsBundle,
+  MoneyApiCompareStarter,
   UnionScaleRow,
   UnifiedSearchIndex,
 } from '@/lib/john-pay/types'
@@ -62,6 +64,7 @@ export type JohnPayPublicBundle = {
   schoolsScorecard: {rows: CollegeScorecardRow[]}
   politicsNyc: {rows: NycCampaignFinanceRow[]}
   politicsFec: {rows: FecCandidateFinanceRow[]}
+  governmentContracts: GovernmentContractsBundle
 }
 
 /** Serializable slice shipped in a lazy-loaded tab chunk. */
@@ -81,6 +84,7 @@ export type JohnPayManifest = {
   generatedAt: string
   basePath: string
   countsByTab: Record<string, number>
+  compareStarters?: MoneyApiCompareStarter[]
   home: {pool: UnifiedSearchIndex['records']; records: UnifiedSearchIndex['records']}
   tabs: Record<string, string>
   allRecords: string

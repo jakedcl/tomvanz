@@ -29,6 +29,9 @@ import {
   CollegeScorecardDetail,
   NycCampaignFinanceDetail,
   FecCandidateFinanceDetail,
+  FederalContractAwardDetail,
+  FederalContractRecipientDetail,
+  NycCityContractDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
 import {
@@ -55,6 +58,7 @@ import {
   type HealthcareSubFilter,
   type SchoolsSubFilter,
   type PoliticsSubFilter,
+  type ContractsSubFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import type {
   FederalBahGradeRow,
@@ -103,11 +107,13 @@ type Props = {
   healthcareSub: HealthcareSubFilter
   schoolsSub: SchoolsSubFilter
   politicsSub: PoliticsSubFilter
+  contractsSub: ContractsSubFilter
   detail: DetailState
   detailReturn: PayDetailState | null
   onDetail: (d: DetailState) => void
   onPushDetail: (d: PayDetailState) => void
   onDataset: (dataset: DatasetFilter) => void
+  onStartCompare?: (detail: PayDetailState) => void
   onRequestAllRecords?: () => void
   tabDataLoading?: boolean
   allSearchRecords?: UnifiedSearchRecord[]
@@ -132,11 +138,13 @@ export function UnifiedSearchView({
   healthcareSub,
   schoolsSub,
   politicsSub,
+  contractsSub,
   detail,
   detailReturn,
   onDetail,
   onPushDetail,
   onDataset,
+  onStartCompare,
   onRequestAllRecords,
   tabDataLoading,
   allSearchRecords,
@@ -147,7 +155,7 @@ export function UnifiedSearchView({
     Record<string, {visibleCount: number; homeExpanded: boolean}>
   >({})
 
-  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${federalSub}\0${unionsSub}\0${sportsSub}\0${healthcareSub}\0${schoolsSub}\0${politicsSub}\0${query}\0${sort}`
+  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${federalSub}\0${unionsSub}\0${sportsSub}\0${healthcareSub}\0${schoolsSub}\0${politicsSub}\0${contractsSub}\0${query}\0${sort}`
   const pagination = paginationByListKey[listResetKey] ?? {
     visibleCount: RESULTS_PAGE_SIZE,
     homeExpanded: false,
@@ -220,6 +228,7 @@ export function UnifiedSearchView({
       healthcareSub,
       schoolsSub,
       politicsSub,
+      contractsSub,
     })
     const sorted = sortRecords(filtered, sort)
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
@@ -248,6 +257,7 @@ export function UnifiedSearchView({
     healthcareSub,
     schoolsSub,
     politicsSub,
+    contractsSub,
     query,
     sort,
     visibleCount,
@@ -267,6 +277,7 @@ export function UnifiedSearchView({
       healthcareSub,
       schoolsSub,
       politicsSub,
+      contractsSub,
     }).length
   }, [
     allSearchRecords,
@@ -280,6 +291,7 @@ export function UnifiedSearchView({
     healthcareSub,
     schoolsSub,
     politicsSub,
+    contractsSub,
     query,
     totalCount,
   ])
@@ -330,9 +342,20 @@ export function UnifiedSearchView({
   if (detail) {
     return (
       <>
-        <button type="button" className="jp-back" onClick={backFromDetail}>
-          {backLabel}
-        </button>
+        <div className="jp-detail-nav">
+          <button type="button" className="jp-back" onClick={backFromDetail}>
+            {backLabel}
+          </button>
+          {onStartCompare ? (
+            <button
+              type="button"
+              className="jp-detail-compare-link"
+              onClick={() => onStartCompare(detail)}
+            >
+              Compare
+            </button>
+          ) : null}
+        </div>
         <DetailBody
           detail={detail}
           index={index}
@@ -880,6 +903,24 @@ function DetailBody({
     const row = lookups.fecById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">FEC candidate record not found.</p>
     return <FecCandidateFinanceDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-contract-award') {
+    const row = lookups.federalContractAwardById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Federal contract award not found.</p>
+    return <FederalContractAwardDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-contract-recipient') {
+    const row = lookups.federalContractRecipientById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Federal contractor record not found.</p>
+    return <FederalContractRecipientDetail row={row} />
+  }
+
+  if (detail.kind === 'nyc-city-contract') {
+    const row = lookups.nycCityContractById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">NYC contract not found.</p>
+    return <NycCityContractDetail row={row} />
   }
 
   return null

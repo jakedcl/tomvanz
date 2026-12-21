@@ -108,6 +108,11 @@ async function main() {
   const schoolsScorecard = await readJson('schools-college-scorecard.json').catch(() => ({rows: []}))
   const politicsNyc = await readJson('politics-nyc-cfb.json').catch(() => ({rows: []}))
   const politicsFec = await readJson('politics-fec.json').catch(() => ({rows: []}))
+  const govContracts = await readJson('government-contracts.json').catch(() => ({
+    federalAwards: [],
+    federalRecipients: [],
+    nycContracts: [],
+  }))
 
   function prevailingSearchExtras(trade) {
     const t = String(trade).toLowerCase()
@@ -898,6 +903,78 @@ async function main() {
     )
   }
 
+  for (const row of govContracts.federalAwards ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'federal-contract-award',
+        title: row.recipientName,
+        subtitle: `${row.awardingAgency} · ${row.awardId} · ${row.performanceState} · ${row.fiscalYear}`,
+        badge: 'USASpending',
+        pay: row.obligatedAmount,
+        records: null,
+        secondaryStat: null,
+        secondaryLabel: row.awardingAgency,
+        sortKeys: {
+          pay: row.obligatedAmount,
+          volume: 0,
+          title: row.recipientName.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: row.performanceState === 'NY' || row.performanceState === 'NJ' ? 'nyc' : null,
+        searchText: `${row.recipientName} ${row.awardingAgency} ${row.awardId} federal contract usaspending ${row.performanceState}`,
+      }),
+    )
+  }
+
+  for (const row of govContracts.federalRecipients ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'federal-contract-recipient',
+        title: row.recipientName,
+        subtitle: `${row.fiscalYear} obligated total · ${row.performanceState} performance`,
+        badge: 'USASpending',
+        pay: row.obligatedAmount,
+        records: null,
+        secondaryStat: null,
+        secondaryLabel: 'Contractor obligated total',
+        sortKeys: {
+          pay: row.obligatedAmount,
+          volume: 0,
+          title: row.recipientName.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: row.performanceState === 'NY' || row.performanceState === 'NJ' ? 'nyc' : null,
+        searchText: `${row.recipientName} federal contractor usaspending obligated ${row.performanceState}`,
+      }),
+    )
+  }
+
+  for (const row of govContracts.nycContracts ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'nyc-city-contract',
+        title: row.vendor,
+        subtitle: `${row.agency} · FY${row.fiscalYear} · ${row.contractId}`,
+        badge: 'Checkbook NYC',
+        pay: row.contractValue,
+        records: null,
+        secondaryStat: null,
+        secondaryLabel: row.agency,
+        sortKeys: {
+          pay: row.contractValue,
+          volume: 0,
+          title: row.vendor.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.vendor} ${row.agency} ${row.purpose} nyc city contract checkbook ${row.contractId}`,
+      }),
+    )
+  }
+
   for (const row of politicsFec.rows ?? []) {
     records.push(
       compactRecord({
@@ -982,6 +1059,7 @@ async function main() {
       collegeScorecard: schoolsScorecard.sourceUrl ?? null,
       politicsNyc: politicsNyc.sourceUrl ?? null,
       politicsFec: politicsFec.sourceUrl ?? null,
+      governmentContracts: govContracts.sources ?? null,
     },
     countsByKind: {},
     records,

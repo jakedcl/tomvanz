@@ -69,6 +69,10 @@ const SOURCE_GROUPS: {heading: string; items: string[]}[] = [
     ],
   },
   {
+    heading: 'City & Federal Contracts',
+    items: ['USASpending.gov federal contract awards & contractors', 'Checkbook NYC city contracts'],
+  },
+  {
     heading: 'Sports & Nonprofits',
     items: ['NFL & NBA active contracts', 'ProPublica IRS 990 nonprofits'],
   },
@@ -97,4 +101,4 @@ export function MoneyApiSourcesDisclosure() {
 }
 
 export const MONEY_API_FOOTER_SOURCES =
-  'Official public data only · DOL H-1B · SEC · BLS · BEA · NYC/NY/NJ Open Data · PANYNJ · NYC Comptroller · NY OER · OPM · U.S. Senate & House · U.S. Courts · USPS · DFAS · IRS SOI · Census ACS · CMS Open Payments · College Scorecard · NYC CFB · FEC · NFL/NBA · ProPublica 990'
+  'Official public data only · DOL H-1B · SEC · BLS · BEA · NYC/NY/NJ Open Data · PANYNJ · NYC Comptroller · NY OER · OPM · U.S. Senate & House · U.S. Courts · USPS · DFAS · IRS SOI · Census ACS · CMS Open Payments · College Scorecard · NYC CFB · FEC · USASpending · Checkbook NYC · NFL/NBA · ProPublica 990'
