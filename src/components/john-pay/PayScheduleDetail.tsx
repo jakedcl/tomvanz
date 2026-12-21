@@ -192,7 +192,11 @@ export function PayScheduleDetail({schedule}: Props) {
       {showTrackPicker ? (
         <label className="jp-schedule-picker">
           <span className="jp-schedule-picker-label">
-            {schedule.listKind === 'federal-gs-schedule' ? 'Grade' : 'Grade / role'}
+            {schedule.listKind === 'federal-gs-schedule'
+              ? 'Grade'
+              : schedule.listKind === 'school-educator'
+                ? 'Degree / differential lane'
+                : 'Grade / role'}
           </span>
           <select
             className="jp-schedule-select"

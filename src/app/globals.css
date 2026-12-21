@@ -2132,6 +2132,19 @@ button.jp-company-role-row .jp-role-pay {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.jp-union-tag-pill {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.78);
+  background: #1c1f26;
+  border: 1px solid #14161a;
+}
+
 .jp-result-right {
   display: flex;
   align-items: center;

@@ -1,3 +1,4 @@
+import {recordBelongsToTab} from '@/lib/john-pay/multitab'
 import type {
   IrsZipIncomeRow,
   SportsContractRow,
@@ -348,8 +349,9 @@ export function filterRecords(
   const q = query.trim().toLowerCase()
   let list = records
   if (dataset === 'compare') return []
-  const kinds = KIND_FOR_FILTER[dataset]
-  if (kinds) list = list.filter((r) => kinds.includes(r.kind))
+  if (dataset !== 'all') {
+    list = list.filter((r) => recordBelongsToTab(r, dataset))
+  }
 
   if (dataset === 'nyc' && options?.nyNjSub && options.nyNjSub !== 'all') {
     const subKinds = NY_NJ_SUBFILTER_KINDS[options.nyNjSub]

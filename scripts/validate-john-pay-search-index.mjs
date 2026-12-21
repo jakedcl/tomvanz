@@ -143,6 +143,13 @@ async function main() {
       idSeen.set(r.id, r.kind)
     }
   }
+  const uftRow = unified.records.find((r) => r.id === 'school-educator:schedule-uft-nyc-teacher')
+  if (uftRow) {
+    if (!uftRow.extraTabs?.includes('union') || !uftRow.extraTabs?.includes('nyc')) {
+      errors.push('UFT row missing union/nyc extraTabs')
+    }
+    if (!uftRow.tags?.includes('union')) errors.push('UFT row missing union tag')
+  }
 
   for (const r of unified.records) {
     const id = r.id
@@ -311,7 +318,7 @@ async function main() {
         break
       }
       case 'school-educator': {
-        if (!schoolEducatorIds.has(r.detailKey)) {
+        if (!schoolEducatorIds.has(r.detailKey) && !payScheduleIds.has(r.detailKey)) {
           errors.push(`school-educator ${id}: missing ${r.detailKey}`)
         }
         break
@@ -424,11 +431,15 @@ async function main() {
   for (const row of unionScales.rows ?? []) {
     if (isGarbageUnionTitle(row.title)) errors.push(`union-scale backing garbage: ${row.id}`)
   }
-  if ((paySchedules.schedules ?? []).length < 10) {
-    errors.push('pay-schedules: expected at least 10 integrated schedules')
+  if ((paySchedules.schedules ?? []).length < 13) {
+    errors.push('pay-schedules: expected at least 13 integrated schedules')
   }
   const fdny = (paySchedules.schedules ?? []).find((s) => s.id === 'schedule-fdny-firefighter')
   if (!fdny?.promotions?.length) errors.push('pay-schedules: FDNY missing promotion maximums')
+  const uft = (paySchedules.schedules ?? []).find((s) => s.id === 'schedule-uft-nyc-teacher')
+  if (!uft) errors.push('pay-schedules: missing UFT NYC teacher schedule')
+  if (uft && uft.tracks.length < 8) errors.push('pay-schedules: UFT expected 8 differential lanes')
+  if (uft && uft.payMin !== 68_902) errors.push(`pay-schedules: UFT step 1A BAC1 expected 68902, got ${uft.payMin}`)
 
   const sportsSeen = new Set()
   for (const row of sportsRows) {

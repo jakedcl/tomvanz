@@ -26,6 +26,7 @@ import {
 import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
 import {formatNonprofitRevenueLabel} from './john-pay-nonprofit-meta.mjs'
 import {dedupeUnifiedSearchRecords} from './john-pay-dedupe.mjs'
+import {enrichRecordMultitab} from './john-pay-multitab.mjs'
 
 async function readJson(name) {
   const p = path.join(OUT_DIR, name)
@@ -75,6 +76,8 @@ function compactRecord(r) {
     metroId: r.metroId ?? null,
     searchText: r.searchText?.toLowerCase() ?? null,
   }
+  if (r.extraTabs?.length) out.extraTabs = r.extraTabs
+  if (r.tags?.length) out.tags = r.tags
   return out
 }
 
@@ -1037,7 +1040,7 @@ async function main() {
 
   const beforeDedupe = records.length
   const dedupeResult = dedupeUnifiedSearchRecords(records)
-  records.splice(0, records.length, ...dedupeResult.records)
+  records.splice(0, records.length, ...dedupeResult.records.map((r) => enrichRecordMultitab(r)))
   out.records = records
   out.countsByKind = {}
   for (const r of records) {

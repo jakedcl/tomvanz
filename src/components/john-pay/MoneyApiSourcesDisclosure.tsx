@@ -85,6 +85,7 @@ const SOURCE_GROUPS: {heading: string; items: string[]}[] = [
     heading: 'Schools',
     items: [
       'NYC & NJ public educator and university payroll (official open payroll feeds)',
+      'UFT NYC public school teacher salary schedule (effective Sept. 14, 2025 — uft.org)',
       'U.S. Dept. of Education College Scorecard',
     ],
   },

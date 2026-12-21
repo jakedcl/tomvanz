@@ -108,7 +108,7 @@ function payCaption(record: UnifiedSearchRecord): string {
     case 'healthcare-bls':
       return 'median wage'
     case 'school-educator':
-      return 'avg total pay'
+      return (record.pay ?? 0) >= 20_000 ? 'annual pay' : 'avg total pay'
     case 'college-scorecard':
       return 'median earnings'
     case 'nyc-campaign':

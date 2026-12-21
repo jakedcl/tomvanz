@@ -35,6 +35,7 @@ import {
   NycCityContractDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
+import {showUnionMembershipPill} from '@/lib/john-pay/multitab'
 import {
   sourcePillKey,
   unifiedResultHeadline,
@@ -462,6 +463,9 @@ export function UnifiedSearchView({
                   <span className="jp-result-title-row">
                     <span className="jp-result-title">{rowDisplay.title}</span>
                     <span className={`jp-source-pill jp-source-pill--${pillKey}`}>{badge}</span>
+                    {showUnionMembershipPill(r, dataset) ? (
+                      <span className="jp-union-tag-pill">Union</span>
+                    ) : null}
                   </span>
                   {metaLine ? <span className="jp-result-meta-line">{metaLine}</span> : null}
                 </span>
@@ -897,6 +901,8 @@ function DetailBody({
   }
 
   if (detail.kind === 'school-educator') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (schedule) return <LazyPayScheduleDetail stub={schedule} />
     const row = lookups.schoolEducatorById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">Educator pay record not found.</p>
     return <SchoolEducatorPayDetail row={row} />
