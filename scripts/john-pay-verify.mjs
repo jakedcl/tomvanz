@@ -110,7 +110,7 @@ async function runViewport(browser, width, height, label) {
         const match = text.match(/([\d,]+)\s+results?/)
         if (!match) return false
         const n = Number(match[1].replace(/,/g, ''))
-        return n >= 8100
+        return n >= 8140
       },
       {timeout: 90_000},
     )
@@ -221,7 +221,7 @@ async function runViewport(browser, width, height, label) {
 
   await assertStep('map full width, worker, and floating island', async () => {
     await switchToMap(page)
-    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await page.getByRole('tab', {name: 'NY / NJ', exact: true}).click()
     await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor({timeout: 45_000})
     await page.locator('.maplibregl-canvas').first().waitFor({state: 'visible', timeout: 45_000})
     await page.waitForTimeout(1200)
@@ -241,12 +241,12 @@ async function runViewport(browser, width, height, label) {
       throw new Error(`map wrap not full width (${layout.wrap}/${layout.parent}px)`)
     }
 
+    await page.getByText(/NYC titles/i).waitFor({timeout: 12_000})
+    await page.locator('.jp-map-island').waitFor({state: 'visible', timeout: 12_000})
+
     const mapCanvas = page.locator('.maplibregl-canvas').first()
     const box = await mapCanvas.boundingBox()
     if (!box) throw new Error('missing map canvas box')
-    await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.42)
-    await page.waitForTimeout(700)
-    await page.locator('.jp-map-island').waitFor({state: 'visible', timeout: 12_000})
 
     const islandBox = await page.locator('.jp-map-island').boundingBox()
     if (!islandBox || !box) throw new Error('missing island bounds')
@@ -258,6 +258,8 @@ async function runViewport(browser, width, height, label) {
 
   await assertStep('inline search pills in bar', async () => {
     await switchToList(page)
+    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await page.waitForTimeout(400)
     if ((await page.locator('.jp-chips-scroll').count()) > 0) {
       throw new Error('separate chip row still present below search')
     }
@@ -721,14 +723,17 @@ async function runViewport(browser, width, height, label) {
 
       await mapTab('All', async () => {
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
-        await page.getByRole('heading', {name: /H-1B pay by city/i}).waitFor()
+        await page.getByRole('heading', {name: /H-1B median base pay by worksite city/i}).waitFor()
+        await page.locator('.jp-map-legend-bar').waitFor()
       })
       await mapTab('Companies', async () => {
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+        await page.locator('.jp-map-legend-float-bar').waitFor()
       })
       await mapTab('Jobs', async () => {
         await page.locator('#jp-map-bls-job').waitFor()
-        await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
+        await page.getByRole('heading', {name: /BLS median wage by metro/i}).waitFor()
+        await page.locator('.jp-map-legend-bar').waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
       await mapTab('NY / NJ', async () => {
@@ -745,8 +750,13 @@ async function runViewport(browser, width, height, label) {
           {timeout: 15_000},
         )
       })
+      await mapTab('By ZIP', async () => {
+        await page.locator('#jp-map-zip-metric').waitFor()
+        await page.getByRole('heading', {name: /by ZIP code/i}).waitFor()
+        await page.locator('.jp-map-legend-bar').waitFor()
+      })
       await mapTab('Nonprofits', async () => {
-        await page.getByRole('heading', {name: /Nonprofit HQs/i}).waitFor()
+        await page.getByRole('heading', {name: /Nonprofit officer comp/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
       await mapTab('Federal', async () => {

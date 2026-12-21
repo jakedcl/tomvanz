@@ -3105,32 +3105,87 @@ button.jp-company-role-row .jp-role-pay {
   min-height: 44px;
 }
 
+.jp-map-metric-head {
+  margin-bottom: 0.35rem;
+}
+
+.jp-map-metric-sub {
+  margin: 0.15rem 0 0.55rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  max-width: 52rem;
+}
+
 .jp-map-legend {
+  margin: 0.35rem 0 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.jp-map-legend-bar {
+  height: 0.55rem;
+  border-radius: 999px;
+  width: 100%;
+  max-width: 28rem;
+}
+
+.jp-map-legend-ticks {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.35rem;
   flex-wrap: wrap;
-  font-size: 0.8rem;
-  margin-bottom: 0.5rem;
-}
-
-.jp-legend-swatch {
-  width: 1.25rem;
-  height: 0.65rem;
-  border-radius: 4px;
-  display: inline-block;
-}
-
-.jp-legend-low {
-  background: linear-gradient(90deg, #2dd4bf, #22d3ee);
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 28rem;
 }
 
 .jp-legend-mid {
-  background: linear-gradient(90deg, #fbbf24, #fb923c);
+  opacity: 0.85;
 }
 
-.jp-legend-high {
-  background: linear-gradient(90deg, #f472b6, #fb7185);
+.jp-map-legend-float {
+  position: absolute;
+  left: 0.55rem;
+  bottom: 2.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 8px;
+  background: rgba(10, 12, 16, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+  max-width: calc(100% - 1rem);
+}
+
+.jp-map-legend-float-bar {
+  flex: 1;
+  min-width: 4.5rem;
+  height: 0.35rem;
+  border-radius: 999px;
+}
+
+.jp-map-legend-float-label {
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .jp-map-legend-float {
+    bottom: 0.55rem;
+    left: 0.45rem;
+    right: 0.45rem;
+  }
+
+  .jp-map-canvas-wrap[data-map-detail-open='true'] .jp-map-legend-float {
+    bottom: min(46vh, 22rem);
+    margin-bottom: 0.35rem;
+  }
 }
 
 .jp-map-body {
