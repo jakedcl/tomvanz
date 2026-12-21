@@ -7,10 +7,10 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
   all: [
     {label: 'Apple', query: 'Apple'},
     {label: 'NYPD', query: 'NYPD'},
+    {label: 'MTA', query: 'MTA'},
     {label: 'Pilots', query: 'Pilots'},
-    {label: 'Oiler', query: 'Oiler'},
+    {label: 'Electrician', query: 'Electrician'},
     {label: 'NASA', query: 'NASA'},
-    {label: 'NYU Langone', query: 'NYU Langone'},
   ],
   company: [
     {label: 'Apple', query: 'Apple'},
@@ -24,14 +24,14 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
     {label: 'Nurse', query: 'Nurse'},
     {label: 'Electrician', query: 'Electrician'},
     {label: 'Plumber', query: 'Plumber'},
-    {label: 'Software', query: 'Software'},
+    {label: 'Oiler', query: 'Oiler'},
   ],
   nyc: [
     {label: 'NYPD', query: 'NYPD'},
-    {label: 'FDNY', query: 'FDNY'},
-    {label: 'Oiler', query: 'Oiler'},
-    {label: 'Sanitation', query: 'Sanitation'},
-    {label: 'Teacher', query: 'Teacher'},
+    {label: 'MTA', query: 'MTA'},
+    {label: 'LIRR', query: 'LIRR'},
+    {label: 'Port Authority', query: 'Port Authority'},
+    {label: 'NJ Transit', query: 'NJ Transit'},
   ],
   federal: [
     {label: 'NASA', query: 'NASA'},

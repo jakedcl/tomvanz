@@ -3,8 +3,8 @@ import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
 export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'all', label: 'All'},
   {id: 'company', label: 'Companies'},
-  {id: 'job', label: 'Jobs'},
-  {id: 'nyc', label: 'NYC'},
+  {id: 'job', label: 'Jobs & Trades'},
+  {id: 'nyc', label: 'NY / NJ'},
   {id: 'federal', label: 'Federal'},
   {id: 'nonprofit', label: 'Nonprofits'},
 ]
@@ -17,6 +17,24 @@ export type DatasetFilter =
   | 'federal'
   | 'nonprofit'
 
+export type NyNjSubFilter = 'all' | 'nyc' | 'mta' | 'panynj' | 'nj' | 'ny-state'
+export type JobsSubFilter = 'all' | 'bls' | 'prevailing'
+
+export const NY_NJ_SUBFILTER_OPTIONS: {id: NyNjSubFilter; label: string}[] = [
+  {id: 'all', label: 'All NY/NJ'},
+  {id: 'nyc', label: 'NYC'},
+  {id: 'mta', label: 'MTA'},
+  {id: 'panynj', label: 'Port Authority'},
+  {id: 'nj', label: 'NJ'},
+  {id: 'ny-state', label: 'NY State'},
+]
+
+export const JOBS_SUBFILTER_OPTIONS: {id: JobsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All'},
+  {id: 'bls', label: 'BLS Jobs'},
+  {id: 'prevailing', label: 'NYC Prevailing Wages'},
+]
+
 export type SortMode =
   | 'pay'
   | 'volume'
@@ -24,24 +42,64 @@ export type SortMode =
   | 'ceoRatio'
   | 'revPerEmp'
 
+const NY_NJ_KINDS: UnifiedSearchKind[] = [
+  'nyc',
+  'nyc-agency',
+  'mta',
+  'mta-agency',
+  'panynj',
+  'panynj-agency',
+  'nj',
+  'nj-agency',
+  'ny-state-schedule',
+]
+
+const JOBS_KINDS: UnifiedSearchKind[] = ['job', 'prevailing-wage']
+
 const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   all: null,
   company: ['company', 'sec-company'],
-  job: ['job'],
-  nyc: ['nyc', 'nyc-agency'],
+  job: JOBS_KINDS,
+  nyc: NY_NJ_KINDS,
   federal: ['federal', 'federal-agency'],
   nonprofit: ['nonprofit'],
+}
+
+const NY_NJ_SUBFILTER_KINDS: Record<NyNjSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  nyc: ['nyc', 'nyc-agency'],
+  mta: ['mta', 'mta-agency'],
+  panynj: ['panynj', 'panynj-agency'],
+  nj: ['nj', 'nj-agency'],
+  'ny-state': ['ny-state-schedule'],
+}
+
+const JOBS_SUBFILTER_KINDS: Record<JobsSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  bls: ['job'],
+  prevailing: ['prevailing-wage'],
 }
 
 export function filterRecords(
   records: UnifiedSearchRecord[],
   dataset: DatasetFilter,
   query: string,
+  options?: {nyNjSub?: NyNjSubFilter; jobsSub?: JobsSubFilter},
 ): UnifiedSearchRecord[] {
   const q = query.trim().toLowerCase()
   let list = records
   const kinds = KIND_FOR_FILTER[dataset]
   if (kinds) list = list.filter((r) => kinds.includes(r.kind))
+
+  if (dataset === 'nyc' && options?.nyNjSub && options.nyNjSub !== 'all') {
+    const subKinds = NY_NJ_SUBFILTER_KINDS[options.nyNjSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'job' && options?.jobsSub && options.jobsSub !== 'all') {
+    const subKinds = JOBS_SUBFILTER_KINDS[options.jobsSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+
   if (!q) return list
   return list.filter((r) => {
     const hay = r.searchText ?? `${r.title} ${r.subtitle ?? ''} ${r.badge ?? ''}`.toLowerCase()
@@ -64,21 +122,41 @@ export function sortRecords(records: UnifiedSearchRecord[], mode: SortMode): Uni
   return out
 }
 
-type HomeBucket = 'nyc' | 'federal' | 'nonprofit' | 'job' | 'company' | 'sec-company'
+type HomeBucket =
+  | 'ny-nj'
+  | 'federal'
+  | 'nonprofit'
+  | 'jobs'
+  | 'company'
+  | 'sec-company'
 
-/** Balanced home feed when no query: round-robin across source kinds. */
 function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
-  if (kind === 'nyc-agency') return 'nyc'
+  if (
+    kind === 'nyc-agency' ||
+    kind === 'mta-agency' ||
+    kind === 'panynj-agency' ||
+    kind === 'nj-agency' ||
+    kind === 'ny-state-schedule' ||
+    kind === 'nyc' ||
+    kind === 'mta' ||
+    kind === 'panynj' ||
+    kind === 'nj'
+  ) {
+    return 'ny-nj'
+  }
   if (kind === 'federal-agency') return 'federal'
-  if (kind === 'nyc' || kind === 'federal' || kind === 'job' || kind === 'nonprofit') return kind
-  if (kind === 'company' || kind === 'sec-company') return kind === 'sec-company' ? 'sec-company' : 'company'
+  if (kind === 'federal' || kind === 'nonprofit') return kind
+  if (kind === 'job' || kind === 'prevailing-wage') return 'jobs'
+  if (kind === 'company' || kind === 'sec-company') {
+    return kind === 'sec-company' ? 'sec-company' : 'company'
+  }
   return null
 }
 
 export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): UnifiedSearchRecord[] {
   const buckets: Record<string, UnifiedSearchRecord[]> = {
-    nyc: [],
-    job: [],
+    'ny-nj': [],
+    jobs: [],
     federal: [],
     nonprofit: [],
     company: [],
@@ -92,14 +170,7 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
   for (const k of Object.keys(buckets)) {
     buckets[k].sort((a, b) => (b.sortKeys.pay ?? 0) - (a.sortKeys.pay ?? 0))
   }
-  const order: HomeBucket[] = [
-    'nyc',
-    'federal',
-    'nonprofit',
-    'job',
-    'company',
-    'sec-company',
-  ]
+  const order: HomeBucket[] = ['ny-nj', 'federal', 'nonprofit', 'jobs', 'company', 'sec-company']
   const out: UnifiedSearchRecord[] = []
   const seen = new Set<string>()
   for (let round = 0; round < perKind; round++) {
@@ -120,9 +191,22 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
       return 'H-1B / SEC'
     case 'job':
       return 'BLS'
+    case 'prevailing-wage':
+      return 'Prevailing wage'
     case 'nyc':
     case 'nyc-agency':
       return 'NYC'
+    case 'mta':
+    case 'mta-agency':
+      return 'MTA'
+    case 'panynj':
+    case 'panynj-agency':
+      return 'Port Authority'
+    case 'nj':
+    case 'nj-agency':
+      return 'NJ'
+    case 'ny-state-schedule':
+      return 'NY State scale'
     case 'federal':
     case 'federal-agency':
       return 'Federal'
@@ -133,4 +217,8 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
     default:
       return 'Pay'
   }
+}
+
+export function nyNjKindsIncludeOvertime(dataset: DatasetFilter): boolean {
+  return dataset === 'all' || dataset === 'nyc'
 }

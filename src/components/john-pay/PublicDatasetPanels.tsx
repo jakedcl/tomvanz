@@ -3,12 +3,21 @@
 import {
   formatFederalAgencyLabel,
   formatFederalOccupationLabel,
+  formatNjJobTitle,
   formatNycAgencyLabel,
   formatNycJobTitle,
 } from '@/components/john-pay/display'
 import {SourceLine} from '@/components/john-pay/SourceLine'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
-import type {FederalPayRow, NonprofitPayRow, NycPayrollRow, SecCompanyMetrics} from '@/lib/john-pay/types'
+import type {
+  FederalPayRow,
+  NonprofitPayRow,
+  NycPayrollRow,
+  NyStateSalaryScheduleRow,
+  PrevailingWageRow,
+  RegionalPayrollRow,
+  SecCompanyMetrics,
+} from '@/lib/john-pay/types'
 
 export function NycPayrollDetail({
   row,
@@ -114,6 +123,123 @@ export function NonprofitDetail({row, sourceApi}: {row: NonprofitPayRow; sourceA
           <div className="jp-stat">
             <div className="jp-stat-label">Total expenses</div>
             <div className="jp-stat-value">{formatUsdShort(row.totfuncexpns)}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function RegionalPayrollDetail({
+  row,
+  sourceLine,
+  formatTitle,
+  njTitle,
+}: {
+  row: RegionalPayrollRow
+  sourceLine: string
+  formatTitle?: (title: string) => string
+  njTitle?: boolean
+}) {
+  const title = formatTitle
+    ? formatTitle(row.title)
+    : njTitle
+      ? formatNjJobTitle(row.title)
+      : formatNycJobTitle(row.title)
+  const showTotal = row.avgTotalPay ?? row.avgBaseSalary
+
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{title}</h2>
+      <p className="jp-muted">{row.agency}</p>
+      <SourceLine>{sourceLine}</SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Avg total pay</div>
+          <div className="jp-stat-value">{formatUsd(showTotal)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Headcount</div>
+          <div className="jp-stat-value">{row.headcount.toLocaleString()}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Avg base pay</div>
+          <div className="jp-stat-value">{formatUsd(row.avgBaseSalary)}</div>
+        </div>
+        {row.avgOvertime != null && row.avgOvertime > 0 ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Avg overtime</div>
+            <div className="jp-stat-value">{formatUsd(row.avgOvertime)}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function PrevailingWageDetail({
+  row,
+  sourceUrl,
+}: {
+  row: PrevailingWageRow
+  sourceUrl: string
+}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.trade}</h2>
+      <p className="jp-muted">{row.scheduleLabel}</p>
+      <SourceLine>
+        NYC Comptroller prevailing wage schedule · {row.effectiveLabel} (
+        <a href={sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official PDF
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Hourly base wage</div>
+          <div className="jp-stat-value">{formatUsd(row.hourlyBase)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Hourly supplemental benefits</div>
+          <div className="jp-stat-value">{formatUsd(row.hourlySupplement)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total hourly package</div>
+          <div className="jp-stat-value">{formatUsd(row.hourlyTotal)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Annualized (2,080 hr FTE)</div>
+          <div className="jp-stat-value">{formatUsd(row.annualFte2080)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function NyStateScheduleDetail({row}: {row: NyStateSalaryScheduleRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.title}</h2>
+      <p className="jp-muted">{row.bargainingUnit}</p>
+      <SourceLine>
+        {row.scheduleLabel} · effective {row.effectiveDate} · {row.locationBand} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official schedule
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        {row.step1Pay != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Step 1</div>
+            <div className="jp-stat-value">{formatUsd(row.step1Pay)}</div>
+          </div>
+        ) : null}
+        {row.jobRatePay != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Job rate (top step)</div>
+            <div className="jp-stat-value">{formatUsd(row.jobRatePay)}</div>
           </div>
         ) : null}
       </div>

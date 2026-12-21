@@ -71,6 +71,34 @@ export function formatNycJobTitle(title: string): string {
   return humanizeAgencyLabel(cleanNycPayrollTitle(title))
 }
 
+const NJ_TITLE_ACRONYMS = new Set(['NJ', 'DOT', 'IT', 'RN', 'LPN', 'MD', 'CEO', 'CFO', 'HR'])
+const NJ_ROMAN = new Set(['I', 'II', 'III', 'IV'])
+
+/** NJ Open Data titles are often ALL CAPS with grade numbers and acronyms. */
+export function formatNjJobTitle(title: string): string {
+  const raw = title.trim().replace(/\s+/g, ' ')
+  if (!raw) return raw
+  const letters = raw.replace(/[^a-zA-Z]/g, '')
+  const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
+  if (!mostlyUpper) return humanizeLabel(raw)
+
+  const smallWords = new Set(['of', 'and', 'the', 'for', 'in', 'on', 'at', 'to', 'by'])
+  return raw
+    .split(/\s+/)
+    .map((word, i) => {
+      const bare = word.replace(/[^a-zA-Z]/g, '')
+      const punct = word.replace(/[a-zA-Z]/g, '')
+      const up = bare.toUpperCase()
+      if (NJ_ROMAN.has(up)) return up + punct
+      if (NJ_TITLE_ACRONYMS.has(up)) return up + punct
+      if (i > 0 && smallWords.has(bare.toLowerCase())) return bare.toLowerCase() + punct
+      if (bare.length <= 2 && bare.length > 0 && !/^\d+$/.test(bare)) return up + punct
+      if (/^\d+$/.test(bare)) return bare + punct
+      return bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase() + punct
+    })
+    .join(' ')
+}
+
 export function formatFederalAgencyDisplayKey(key: string): string {
   if (key === 'NASA') return 'NASA'
   return humanizeAgencyLabel(key)

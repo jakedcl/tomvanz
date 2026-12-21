@@ -14,6 +14,23 @@ const validate = spawnSync('node', ['scripts/validate-john-pay-search-index.mjs'
 })
 if (validate.status !== 0) process.exit(validate.status ?? 1)
 
+const batchCounts = spawnSync(
+  'node',
+  [
+    '-e',
+    `import {readFileSync} from 'fs';
+const dir='src/data/john-pay';
+const files=['mta-payroll.json','panynj-payroll.json','nj-payroll.json','nyc-prevailing-wage.json','ny-state-salary-schedules.json'];
+for (const f of files) {
+  const j=JSON.parse(readFileSync(dir+'/'+f,'utf8'));
+  const extra=j.stats?JSON.stringify(j.stats):'';
+  console.log('  batch1',f.replace('.json',''),'rows:',(j.rows??[]).length,extra);
+}`,
+  ],
+  {cwd: repoRoot, stdio: 'inherit', shell: false},
+)
+if (batchCounts.status !== 0) process.exit(batchCounts.status ?? 1)
+
 const port = process.env.PORT || '3040'
 const base = `http://127.0.0.1:${port}/john/pay`
 
@@ -87,15 +104,12 @@ async function runViewport(browser, width, height, label) {
     const chipCount = await page.locator('.jp-search-inline-chips .jp-inline-chip:visible').count()
     if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
     const input = page.getByPlaceholder(/Search a company/i)
-    await input.fill('test query')
-    await page.waitForTimeout(400)
-    const chipsWhileTyping = await page
-      .locator('.jp-search-inline-chips .jp-inline-chip:visible')
-      .count()
-    if (chipsWhileTyping > 0) {
+    await input.click()
+    await input.pressSequentially('test query', {delay: 25})
+    await page.locator('.jp-search-clear').waitFor({timeout: 5000})
+    if ((await page.locator('.jp-search-inline-chips').count()) > 0) {
       throw new Error('inline chips visible while typing')
     }
-    await page.locator('.jp-search-clear').waitFor()
     await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).waitFor({state: 'hidden'})
     await input.fill('')
     await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).click()
@@ -247,7 +261,41 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
-  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC']) {
+  if (width >= 1000) {
+    await assertStep('NY/NJ and trades sub-filter row counts', async () => {
+      await page.getByPlaceholder(/Search a company/i).fill('')
+      await page.getByRole('tab', {name: 'NY / NJ', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByRole('button', {name: 'Port Authority', exact: true}).click()
+      await page.waitForTimeout(500)
+      await page.getByRole('button', {name: 'NY State', exact: true}).click()
+      await page.waitForTimeout(600)
+      const nyCountLine = (await page.locator('.jp-results-count').textContent())?.trim() ?? ''
+      if (!/\b3\s+results?\b/.test(nyCountLine)) {
+        throw new Error(`NY State header expected 3 results, got: ${nyCountLine}`)
+      }
+      const nyRows = page.locator('.jp-result-surface .jp-result-row')
+      const nyN = await nyRows.count()
+      if (nyN !== 3) throw new Error(`NY State expected 3 <li> rows, saw ${nyN}`)
+      const nyTexts = await nyRows.allTextContents()
+      if (nyTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
+        throw new Error('stale Port Authority row still visible on NY State sub-filter')
+      }
+      await page.getByRole('tab', {name: 'Jobs & Trades', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByRole('button', {name: 'NYC Prevailing Wages', exact: true}).click()
+      await page.waitForTimeout(600)
+      const prevN = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (prevN !== 12) throw new Error(`NYC Prevailing Wages expected 12 rows, saw ${prevN}`)
+      const prevTexts = await page.locator('.jp-result-surface .jp-result-row').allTextContents()
+      if (prevTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
+        throw new Error('stale Port Authority row still visible on prevailing wages sub-filter')
+      }
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
+  }
+
+  for (const tabName of ['Companies', 'Jobs & Trades', 'Federal', 'Nonprofits', 'NY / NJ']) {
     await assertStep(`dataset tab ${tabName}`, async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.waitForTimeout(200)
@@ -277,12 +325,12 @@ async function runViewport(browser, width, height, label) {
       await mapTab('Companies', async () => {
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('Jobs', async () => {
+      await mapTab('Jobs & Trades', async () => {
         await page.locator('#jp-map-bls-job').waitFor()
         await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('NYC', async () => {
+      await mapTab('NY / NJ', async () => {
         await page.getByText(/NYC titles/i).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
         const canvas = page.locator('.jp-map-canvas')

@@ -6,7 +6,10 @@ import type {
   JohnPayMapLayers,
   NonprofitPayRow,
   NycPayrollRow,
+  NyStateSalaryScheduleRow,
   PayCitiesMap,
+  PrevailingWageRow,
+  RegionalPayrollRow,
   SecCompanyMetrics,
   UnifiedSearchIndex,
 } from '@/lib/john-pay/types'
@@ -14,6 +17,11 @@ import type {Metadata} from 'next'
 import payIndex from '@/data/john-pay/index.json'
 import citiesMap from '@/data/john-pay/cities-map.json'
 import nycPayroll from '@/data/john-pay/nyc-payroll.json'
+import mtaPayroll from '@/data/john-pay/mta-payroll.json'
+import panynjPayroll from '@/data/john-pay/panynj-payroll.json'
+import njPayroll from '@/data/john-pay/nj-payroll.json'
+import prevailingWage from '@/data/john-pay/nyc-prevailing-wage.json'
+import nyStateSchedules from '@/data/john-pay/ny-state-salary-schedules.json'
 import federalPay from '@/data/john-pay/federal-pay.json'
 import nonprofitPay from '@/data/john-pay/nonprofit-pay.json'
 import secCompanyMetrics from '@/data/john-pay/sec-company-metrics.json'
@@ -23,7 +31,7 @@ import mapLayers from '@/data/john-pay/map-layers.json'
 export const metadata: Metadata = {
   title: 'Public Salary Search · John',
   description:
-    'Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits (990), and SEC.',
+    'Public pay: H-1B (DOL), BLS jobs, NYC & NY MTA payroll, Port Authority, NJ state pay, NYC prevailing wages, NY State scales, federal (OPM), nonprofits (990), SEC.',
   robots: {index: false, follow: false},
 }
 
@@ -34,6 +42,16 @@ export default function JohnPayPage() {
     sourceUrl: string
     rows: NycPayrollRow[]
   }
+  const mta = mtaPayroll as {balanceYear: number; sourceUrl: string; rows: RegionalPayrollRow[]}
+  const panynj = panynjPayroll as {calendarYear: number; sourceUrl: string; rows: RegionalPayrollRow[]}
+  const nj = njPayroll as {
+    stateYear: string
+    authorityYear: string
+    sources: {state: string; authorities: string}
+    rows: RegionalPayrollRow[]
+  }
+  const prevailing = prevailingWage as {sourceUrl: string; rows: PrevailingWageRow[]}
+  const nyState = nyStateSchedules as {fiscalYears: string; rows: NyStateSalaryScheduleRow[]}
   const federal = federalPay as {
     sourceZipUrl?: string
     snapshotMonth?: string
@@ -45,6 +63,11 @@ export default function JohnPayPage() {
   const publicBundle: JohnPayPublicBundle = {
     unified: searchUnified as unknown as UnifiedSearchIndex,
     nyc,
+    mta,
+    panynj,
+    nj,
+    prevailing,
+    nyState,
     federal: {
       sourceLabel: `OPM FedScope civilian employment · ${federal.snapshotMonth ?? 'latest public extract'}`,
       rows: federal.rows,

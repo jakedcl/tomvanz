@@ -4,7 +4,7 @@
  */
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
-import {OUT_DIR, socToOcc} from './john-pay-ingest-common.mjs'
+import {OUT_DIR, payrollDetailKey, socToOcc} from './john-pay-ingest-common.mjs'
 import {federalAgencyGroupKey} from './john-pay-agency-aliases.mjs'
 
 function socSix(soc) {
@@ -27,6 +27,11 @@ async function main() {
   const index = await readJson('index.json')
   const bls = await readJson('bls-oews-snapshot.json')
   const nyc = await readJson('nyc-payroll.json')
+  const mta = await readJson('mta-payroll.json')
+  const panynj = await readJson('panynj-payroll.json')
+  const nj = await readJson('nj-payroll.json')
+  const prevailing = await readJson('nyc-prevailing-wage.json')
+  const nyState = await readJson('ny-state-salary-schedules.json')
   const federal = await readJson('federal-pay.json')
   const nonprofit = await readJson('nonprofit-pay.json')
   const sec = await readJson('sec-company-metrics.json')
@@ -34,11 +39,25 @@ async function main() {
   const employers = new Set(index.employers.map((e) => e.id))
   const h1bJobs = new Set(index.search.jobs.map((j) => j.key))
   const nycKeys = new Set(nyc.rows.map((r) => `${r.agency}::${r.title}`))
+  const payrollKeySet = (bundle) => new Set((bundle.rows ?? []).map((r) => payrollDetailKey(r)))
+  const mtaKeys = payrollKeySet(mta)
+  const panynjKeys = payrollKeySet(panynj)
+  const njKeys = payrollKeySet(nj)
+  const prevailingIds = new Set((prevailing.rows ?? []).map((r) => r.id))
+  const nyStateIds = new Set((nyState.rows ?? []).map((r) => r.id))
   const federalKeys = new Set(federal.rows.map((r) => r.key))
   const nonprofitEins = new Set(nonprofit.rows.map((r) => String(r.ein)))
   const secEmployers = new Set(sec.companies.map((c) => c.employerId))
 
   const errors = []
+  const idSeen = new Map()
+  for (const r of unified.records) {
+    if (idSeen.has(r.id)) {
+      errors.push(`duplicate search id ${r.id} (kinds ${idSeen.get(r.id)} and ${r.kind})`)
+    } else {
+      idSeen.set(r.id, r.kind)
+    }
+  }
 
   for (const r of unified.records) {
     const id = r.id
@@ -66,6 +85,43 @@ async function main() {
       case 'nyc-agency': {
         const rows = nyc.rows.filter((row) => row.agency === r.detailKey)
         if (!rows.length) errors.push(`nyc-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'mta': {
+        if (!mtaKeys.has(r.detailKey)) errors.push(`mta ${id}: missing payroll row ${r.detailKey}`)
+        break
+      }
+      case 'mta-agency': {
+        const rows = (mta.rows ?? []).filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`mta-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'panynj': {
+        if (!panynjKeys.has(r.detailKey)) errors.push(`panynj ${id}: missing payroll row ${r.detailKey}`)
+        break
+      }
+      case 'panynj-agency': {
+        const rows = (panynj.rows ?? []).filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`panynj-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'nj': {
+        if (!njKeys.has(r.detailKey)) errors.push(`nj ${id}: missing payroll row ${r.detailKey}`)
+        break
+      }
+      case 'nj-agency': {
+        const rows = (nj.rows ?? []).filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`nj-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'prevailing-wage': {
+        if (!prevailingIds.has(r.detailKey)) {
+          errors.push(`prevailing-wage ${id}: missing trade id ${r.detailKey}`)
+        }
+        break
+      }
+      case 'ny-state-schedule': {
+        if (!nyStateIds.has(r.detailKey)) errors.push(`ny-state-schedule ${id}: missing id ${r.detailKey}`)
         break
       }
       case 'federal': {

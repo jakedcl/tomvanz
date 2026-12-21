@@ -111,6 +111,14 @@ export type UnifiedSearchKind =
   | 'job'
   | 'nyc'
   | 'nyc-agency'
+  | 'mta'
+  | 'mta-agency'
+  | 'panynj'
+  | 'panynj-agency'
+  | 'nj'
+  | 'nj-agency'
+  | 'prevailing-wage'
+  | 'ny-state-schedule'
   | 'federal'
   | 'federal-agency'
   | 'nonprofit'
@@ -153,6 +161,32 @@ export type NycPayrollRow = {
   avgBaseSalary: number
   avgOvertime?: number
   avgTotalPay?: number
+}
+
+/** Shared shape for MTA, Port Authority, and NJ payroll snapshots */
+export type RegionalPayrollRow = NycPayrollRow & {agencyKey?: string}
+
+export type PrevailingWageRow = {
+  id: string
+  trade: string
+  hourlyBase: number
+  hourlySupplement: number
+  hourlyTotal: number
+  annualFte2080: number
+  effectiveLabel: string
+  scheduleLabel: string
+}
+
+export type NyStateSalaryScheduleRow = {
+  id: string
+  title: string
+  bargainingUnit: string
+  effectiveDate: string
+  step1Pay: number | null
+  jobRatePay: number | null
+  locationBand: string
+  sourceUrl: string
+  scheduleLabel: string
 }
 
 export type FederalPayRow = {
