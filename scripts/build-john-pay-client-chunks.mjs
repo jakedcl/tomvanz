@@ -19,7 +19,7 @@ function buildHomePool(records) {
   const kindSets = KIND_FOR_TAB
   const buckets = {}
   for (const tab of TAB_IDS) {
-    if (tab === 'all' || tab === 'zip') continue
+    if (tab === 'all' || tab === 'zip' || tab === 'compare') continue
     buckets[tab] = []
   }
 
@@ -50,6 +50,7 @@ function buildHomePool(records) {
     'healthcare',
     'schools',
     'politics',
+    'contracts',
   ]
   const out = []
   const seen = new Set()
@@ -134,6 +135,10 @@ function bundleSlice(tab, data) {
       return {irsZip: data.irsZip}
     case 'nonprofit':
       return {nonprofit: data.nonprofit}
+    case 'contracts':
+      return {governmentContracts: data.governmentContracts}
+    case 'compare':
+      return {}
     default:
       return {}
   }
@@ -177,6 +182,68 @@ async function main() {
     schoolsScorecard: await readJson('schools-college-scorecard.json').catch(() => ({rows: []})),
     politicsNyc: await readJson('politics-nyc-cfb.json').catch(() => ({rows: []})),
     politicsFec: await readJson('politics-fec.json').catch(() => ({rows: []})),
+    governmentContracts: await readJson('government-contracts.json').catch(() => ({
+      federalAwards: [],
+      federalRecipients: [],
+      nycContracts: [],
+    })),
+  }
+
+  /** @param {import('../src/lib/john-pay/types').UnifiedSearchRecord[]} records */
+  function buildCompareStarters(records) {
+    const byId = new Map(records.map((r) => [r.id, r]))
+    const pick = (id) => (byId.has(id) ? id : null)
+    const findFirst = (pred) => records.find(pred)?.id ?? null
+
+    const apple =
+      findFirst((r) => r.kind === 'company' && /apple/i.test(r.title)) ??
+      findFirst((r) => r.kind === 'sec-company' && /apple/i.test(r.title))
+    const google =
+      findFirst((r) => r.kind === 'company' && /google|alphabet/i.test(r.title)) ??
+      findFirst((r) => r.kind === 'sec-company' && /alphabet|google/i.test(r.title))
+
+    const nycAgencies = records.filter((r) => r.kind === 'nyc-agency')
+    nycAgencies.sort((a, b) => (b.sortKeys.pay ?? 0) - (a.sortKeys.pay ?? 0))
+    const nyAgencyA = nycAgencies[0]?.id ?? null
+    const nyAgencyB = nycAgencies[1]?.id ?? null
+
+    const zipManhattan = pick('zip:10001') ?? findFirst((r) => r.kind === 'zip-income' && r.title.startsWith('10001'))
+    const zipStaten = pick('zip:10301') ?? findFirst((r) => r.kind === 'zip-income' && r.title.startsWith('10301'))
+
+    const starters = []
+    if (apple && google) {
+      starters.push({
+        id: 'companies-apple-google',
+        label: 'Apple vs Google (H-1B / SEC)',
+        recordIds: [apple, google],
+      })
+    }
+    if (nyAgencyA && nyAgencyB) {
+      starters.push({
+        id: 'nyc-agencies-top2',
+        label: 'Top two NYC agencies (avg pay)',
+        recordIds: [nyAgencyA, nyAgencyB],
+      })
+    }
+    if (zipManhattan && zipStaten) {
+      starters.push({
+        id: 'zips-10001-10301',
+        label: 'ZIP 10001 vs 10301 (IRS income)',
+        recordIds: [zipManhattan, zipStaten],
+      })
+    }
+    const fedA = records.find((r) => r.kind === 'federal-contract-recipient')
+    const fedB = records.find(
+      (r) => r.kind === 'federal-contract-recipient' && r.id !== fedA?.id,
+    )
+    if (fedA && fedB) {
+      starters.push({
+        id: 'fed-contractors-ny-nj',
+        label: 'Major federal contractors (NY vs NJ totals)',
+        recordIds: [fedA.id, fedB.id],
+      })
+    }
+    return starters
   }
 
   const records = unified.records ?? []
@@ -219,10 +286,12 @@ async function main() {
   )
 
   const sportsBundle = data.sports
+  const compareStarters = buildCompareStarters(records)
   const manifest = {
     generatedAt: unified.generatedAt ?? new Date().toISOString(),
     basePath: '/data/john-pay',
     countsByTab,
+    compareStarters,
     home: {pool: homePool, records: homePool.slice(0, 60)},
     tabs: tabPaths,
     allRecords: 'all-records.json',

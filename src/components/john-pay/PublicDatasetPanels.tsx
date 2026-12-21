@@ -34,6 +34,9 @@ import type {
   CollegeScorecardRow,
   NycCampaignFinanceRow,
   FecCandidateFinanceRow,
+  FederalContractAwardRow,
+  FederalContractRecipientRow,
+  NycCityContractRow,
 } from '@/lib/john-pay/types'
 
 export function NycPayrollDetail({
@@ -1043,6 +1046,88 @@ export function FecCandidateFinanceDetail({row}: {row: FecCandidateFinanceRow}) 
             <div className="jp-stat-value">{row.coverageThrough}</div>
           </div>
         ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function FederalContractAwardDetail({row}: {row: FederalContractAwardRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.recipientName}</h2>
+      <p className="jp-muted">
+        {row.awardingAgency} · Award {row.awardId} · {row.performanceState} · {row.fiscalYear}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          USASpending award
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Obligated amount</div>
+          <div className="jp-stat-value">{formatUsd(row.obligatedAmount)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function FederalContractRecipientDetail({row}: {row: FederalContractRecipientRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.recipientName}</h2>
+      <p className="jp-muted">
+        Federal contractor obligated total · {row.performanceState} · {row.fiscalYear}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          USASpending recipient
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Obligated total</div>
+          <div className="jp-stat-value">{formatUsd(row.obligatedAmount)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function NycCityContractDetail({row}: {row: NycCityContractRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.vendor}</h2>
+      <p className="jp-muted">
+        {row.agency} · FY{row.fiscalYear} · {row.contractId}
+      </p>
+      {row.purpose ? <p className="jp-muted">{row.purpose}</p> : null}
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          Checkbook NYC API
+        </a>
+        {row.detailUrl ? (
+          <>
+            {' '}
+            ·{' '}
+            <a href={row.detailUrl} className="jp-link" target="_blank" rel="noreferrer">
+              contract lookup
+            </a>
+          </>
+        ) : null}
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Current contract value</div>
+          <div className="jp-stat-value">{formatUsd(row.contractValue)}</div>
+        </div>
       </div>
     </div>
   )

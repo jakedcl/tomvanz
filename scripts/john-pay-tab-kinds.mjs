@@ -35,6 +35,8 @@ export const KIND_FOR_TAB = {
   sports: ['sports-contract'],
   zip: ['zip-income'],
   nonprofit: ['nonprofit'],
+  contracts: ['federal-contract-award', 'federal-contract-recipient', 'nyc-city-contract'],
+  compare: null,
 }
 
 export const TAB_IDS = [
@@ -51,6 +53,8 @@ export const TAB_IDS = [
   'sports',
   'zip',
   'nonprofit',
+  'contracts',
+  'compare',
 ]
 
 /**
@@ -58,6 +62,7 @@ export const TAB_IDS = [
  * @param {string} tab
  */
 export function recordsForTab(records, tab) {
+  if (tab === 'compare') return []
   const kinds = KIND_FOR_TAB[tab]
   if (!kinds) return records
   const set = new Set(kinds)

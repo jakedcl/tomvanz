@@ -19,6 +19,8 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'sports', label: 'Sports'},
   {id: 'zip', label: 'By ZIP'},
   {id: 'nonprofit', label: 'Nonprofits'},
+  {id: 'contracts', label: 'Contracts'},
+  {id: 'compare', label: 'Compare'},
 ]
 
 export type DatasetFilter =
@@ -35,6 +37,8 @@ export type DatasetFilter =
   | 'sports'
   | 'zip'
   | 'nonprofit'
+  | 'contracts'
+  | 'compare'
 
 export type FederalSubFilter = 'all' | 'gs' | 'congress' | 'judges' | 'usps' | 'base-pay' | 'bah'
 
@@ -104,6 +108,15 @@ export const POLITICS_SUBFILTER_OPTIONS: {id: PoliticsSubFilter; label: string}[
   {id: 'fec', label: 'Federal Elections (FEC)'},
 ]
 
+export type ContractsSubFilter = 'all' | 'federal-awards' | 'federal-contractors' | 'nyc-city'
+
+export const CONTRACTS_SUBFILTER_OPTIONS: {id: ContractsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Contracts'},
+  {id: 'federal-awards', label: 'Federal Awards'},
+  {id: 'federal-contractors', label: 'Federal Contractors'},
+  {id: 'nyc-city', label: 'NYC City'},
+]
+
 export type SortMode =
   | 'pay'
   | 'volume'
@@ -143,6 +156,12 @@ const SCHOOLS_KINDS: UnifiedSearchKind[] = ['school-educator', 'college-scorecar
 
 const POLITICS_KINDS: UnifiedSearchKind[] = ['nyc-campaign', 'fec-candidate']
 
+const CONTRACTS_KINDS: UnifiedSearchKind[] = [
+  'federal-contract-award',
+  'federal-contract-recipient',
+  'nyc-city-contract',
+]
+
 const FEDERAL_KINDS: UnifiedSearchKind[] = [
   'federal',
   'federal-agency',
@@ -167,6 +186,8 @@ const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   sports: SPORTS_KINDS,
   zip: ['zip-income'],
   nonprofit: ['nonprofit'],
+  contracts: CONTRACTS_KINDS,
+  compare: null,
 }
 
 const TAB_FOR_KIND = new Map<UnifiedSearchKind, DatasetFilter>()
@@ -235,6 +256,13 @@ const POLITICS_SUBFILTER_KINDS: Record<PoliticsSubFilter, UnifiedSearchKind[] | 
   all: null,
   'nyc-cfb': ['nyc-campaign'],
   fec: ['fec-candidate'],
+}
+
+const CONTRACTS_SUBFILTER_KINDS: Record<ContractsSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  'federal-awards': ['federal-contract-award'],
+  'federal-contractors': ['federal-contract-recipient'],
+  'nyc-city': ['nyc-city-contract'],
 }
 
 function zipHousingSubtitle(row: IrsZipIncomeRow, taxYear: number): string {
@@ -313,10 +341,12 @@ export function filterRecords(
     healthcareSub?: HealthcareSubFilter
     schoolsSub?: SchoolsSubFilter
     politicsSub?: PoliticsSubFilter
+    contractsSub?: ContractsSubFilter
   },
 ): UnifiedSearchRecord[] {
   const q = query.trim().toLowerCase()
   let list = records
+  if (dataset === 'compare') return []
   const kinds = KIND_FOR_FILTER[dataset]
   if (kinds) list = list.filter((r) => kinds.includes(r.kind))
 
@@ -350,6 +380,10 @@ export function filterRecords(
   }
   if (dataset === 'politics' && options?.politicsSub && options.politicsSub !== 'all') {
     const subKinds = POLITICS_SUBFILTER_KINDS[options.politicsSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'contracts' && options?.contractsSub && options.contractsSub !== 'all') {
+    const subKinds = CONTRACTS_SUBFILTER_KINDS[options.contractsSub]
     if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
   }
 
@@ -426,6 +460,19 @@ export function visiblePoliticsSubFilters(
   query: string,
 ): typeof POLITICS_SUBFILTER_OPTIONS {
   return visiblePhaseSubFilters(POLITICS_SUBFILTER_OPTIONS, 'politics', 'politicsSub', records, query)
+}
+
+export function visibleContractsSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof CONTRACTS_SUBFILTER_OPTIONS {
+  return visiblePhaseSubFilters(
+    CONTRACTS_SUBFILTER_OPTIONS,
+    'contracts',
+    'contractsSub',
+    records,
+    query,
+  )
 }
 
 export function visibleSportsSubFilters(

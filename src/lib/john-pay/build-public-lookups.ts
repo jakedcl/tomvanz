@@ -62,6 +62,14 @@ export function mergePublicBundles(
     schoolsScorecard: {rows: []},
     politicsNyc: {rows: []},
     politicsFec: {rows: []},
+    governmentContracts: {
+      generatedAt: '',
+      fiscalYear: {label: '', start: '', end: ''},
+      sources: {},
+      federalAwards: [],
+      federalRecipients: [],
+      nycContracts: [],
+    },
   }
   return parts.reduce<JohnPayPublicBundle>((acc, part) => {
     const nextFederalBatch2 = part.federalBatch2
@@ -96,6 +104,7 @@ export function mergePublicBundles(
       schoolsScorecard: part.schoolsScorecard ?? acc.schoolsScorecard,
       politicsNyc: part.politicsNyc ?? acc.politicsNyc,
       politicsFec: part.politicsFec ?? acc.politicsFec,
+      governmentContracts: part.governmentContracts ?? acc.governmentContracts,
     }
   }, empty)
 }
@@ -172,6 +181,10 @@ export function buildPublicLookups(
   const collegeScorecardById = new Map(publicBundle.schoolsScorecard.rows.map((r) => [r.id, r]))
   const nycCampaignById = new Map(publicBundle.politicsNyc.rows.map((r) => [r.id, r]))
   const fecById = new Map(publicBundle.politicsFec.rows.map((r) => [r.id, r]))
+  const gc = publicBundle.governmentContracts
+  const federalContractAwardById = new Map((gc?.federalAwards ?? []).map((r) => [r.id, r]))
+  const federalContractRecipientById = new Map((gc?.federalRecipients ?? []).map((r) => [r.id, r]))
+  const nycCityContractById = new Map((gc?.nycContracts ?? []).map((r) => [r.id, r]))
 
   return {
     nycRows,
@@ -224,5 +237,8 @@ export function buildPublicLookups(
     collegeScorecardById,
     nycCampaignById,
     fecById,
+    federalContractAwardById,
+    federalContractRecipientById,
+    nycCityContractById,
   }
 }

@@ -22,6 +22,9 @@ import type {
   NycCampaignFinanceRow,
   FecCandidateFinanceRow,
   FederalMilitaryBasePayRow,
+  FederalContractAwardRow,
+  FederalContractRecipientRow,
+  NycCityContractRow,
 } from '@/lib/john-pay/types'
 
 export type PublicLookups = {
@@ -76,4 +79,7 @@ export type PublicLookups = {
   collegeScorecardById: Map<string, CollegeScorecardRow>
   nycCampaignById: Map<string, NycCampaignFinanceRow>
   fecById: Map<string, FecCandidateFinanceRow>
+  federalContractAwardById: Map<string, FederalContractAwardRow>
+  federalContractRecipientById: Map<string, FederalContractRecipientRow>
+  nycCityContractById: Map<string, NycCityContractRow>
 }

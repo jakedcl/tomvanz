@@ -96,6 +96,14 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
     {label: 'NYU Langone', query: 'NYU Langone'},
     {label: 'Princeton', query: 'Princeton'},
   ],
+  contracts: [
+    {label: 'Lockheed', query: 'Lockheed'},
+    {label: 'IBM', query: 'IBM'},
+    {label: 'DoITT', query: 'Information Technology'},
+    {label: 'USASpending', query: 'USASpending'},
+    {label: 'Guidehouse', query: 'Guidehouse'},
+  ],
+  compare: [],
 }
 
 export function starterChipsForDataset(dataset: DatasetFilter): PayStarterChip[] {
