@@ -97,6 +97,7 @@ async function runViewport(browser, width, height, label) {
   })
 
   await assertStep('inline search pills in bar', async () => {
+    await switchToList(page)
     if ((await page.locator('.jp-chips-scroll').count()) > 0) {
       throw new Error('separate chip row still present below search')
     }
@@ -104,8 +105,7 @@ async function runViewport(browser, width, height, label) {
     const chipCount = await page.locator('.jp-search-inline-chips .jp-inline-chip:visible').count()
     if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
     const input = page.getByPlaceholder(/Search a company/i)
-    await input.click()
-    await input.pressSequentially('test query', {delay: 25})
+    await input.fill('test query')
     await page.locator('.jp-search-clear').waitFor({timeout: 5000})
     if ((await page.locator('.jp-search-inline-chips').count()) > 0) {
       throw new Error('inline chips visible while typing')
@@ -327,6 +327,13 @@ async function runViewport(browser, width, height, label) {
       if (execN < 10) throw new Error(`Execs tab expected rows, saw ${execN}`)
       const execText = await page.locator('.jp-result-surface').innerText()
       if (!/Apple|SEC/i.test(execText)) throw new Error('Execs missing Apple or SEC labels')
+      await page.getByRole('button', {name: 'Con Edison', exact: true}).click()
+      await page.waitForTimeout(500)
+      const conEdText = await page.locator('.jp-result-surface').innerText()
+      if (!/Consolidated Edison/i.test(conEdText)) {
+        throw new Error('Con Edison quick-pick did not match Consolidated Edison exec row')
+      }
+      await page.getByPlaceholder(/Search a company/i).fill('')
       await page.getByRole('tab', {name: 'Sports', exact: true}).click()
       await page.waitForFunction(
         () =>

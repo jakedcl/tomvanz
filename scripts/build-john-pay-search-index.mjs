@@ -781,7 +781,9 @@ async function main() {
     if (blob.includes('port authority')) extra.push('port authority', 'panynj')
     if (blob.includes('police department')) extra.push('nypd')
     if (blob.includes('fire department') || blob.includes('firefighter')) extra.push('fdny')
-    if (blob.includes('consolidated edison') || blob.includes('con ed')) extra.push('con ed', 'consolidated edison')
+    if (blob.includes('consolidated edison') || blob.includes('con ed')) {
+      extra.push('con ed', 'con edison', 'coned', 'consolidated edison')
+    }
     if (blob.includes('langone')) extra.push('nyu langone')
     if (blob.includes('national aeronautics') || blob.includes('nasa') || blob.includes('space center'))
       extra.push('nasa')

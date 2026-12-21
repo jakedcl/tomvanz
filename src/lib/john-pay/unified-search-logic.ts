@@ -259,6 +259,31 @@ export function filterRecords(
   })
 }
 
+/** Hide union sub-pills that would show zero rows for the current query. */
+export function visibleUnionsSubFilters(
+  records: UnifiedSearchRecord[],
+  query: string,
+): typeof UNIONS_SUBFILTER_OPTIONS {
+  return UNIONS_SUBFILTER_OPTIONS.filter((opt) => {
+    if (opt.id === 'all') return true
+    return filterRecords(records, 'union', query, {unionsSub: opt.id}).length > 0
+  })
+}
+
+/** Hide sports league pills with no contracts (e.g. MLS when not ingested). */
+export function visibleSportsSubFilters(
+  records: UnifiedSearchRecord[],
+  sportsSearchRecords: UnifiedSearchRecord[] | null,
+  query: string,
+): typeof SPORTS_SUBFILTER_OPTIONS {
+  const pool =
+    sportsSearchRecords ?? records.filter((r) => r.kind === 'sports-contract')
+  return SPORTS_SUBFILTER_OPTIONS.filter((opt) => {
+    if (opt.id === 'all') return true
+    return filterRecords(pool, 'sports', query, {sportsSub: opt.id}).length > 0
+  })
+}
+
 export function sortRecords(records: UnifiedSearchRecord[], mode: SortMode): UnifiedSearchRecord[] {
   const out = [...records]
   out.sort((a, b) => {

@@ -13,8 +13,9 @@ import {
   JOBS_SUBFILTER_OPTIONS,
   NY_NJ_SUBFILTER_OPTIONS,
   SPORTS_SUBFILTER_OPTIONS,
-  UNIONS_SUBFILTER_OPTIONS,
   sportsContractSearchRecords,
+  visibleSportsSubFilters,
+  visibleUnionsSubFilters,
   zipIncomeSearchRecords,
   type DatasetFilter,
   type FederalSubFilter,
@@ -170,6 +171,28 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     if (!sportsSlimRows) return null
     return sportsContractSearchRecords(sportsSlimRows)
   }, [sportsSlimRows])
+
+  const visibleUnionsSubs = useMemo(
+    () => visibleUnionsSubFilters(publicBundle.unified.records, query),
+    [publicBundle.unified.records, query],
+  )
+
+  const visibleSportsSubs = useMemo(
+    () => visibleSportsSubFilters(publicBundle.unified.records, sportsSearchRecords, query),
+    [publicBundle.unified.records, sportsSearchRecords, query],
+  )
+
+  useEffect(() => {
+    if (unionsSub !== 'all' && !visibleUnionsSubs.some((o) => o.id === unionsSub)) {
+      setUnionsSub('all')
+    }
+  }, [unionsSub, visibleUnionsSubs])
+
+  useEffect(() => {
+    if (sportsSub !== 'all' && !visibleSportsSubs.some((o) => o.id === sportsSub)) {
+      setSportsSub('all')
+    }
+  }, [sportsSub, visibleSportsSubs])
 
   const setPayDetail = (next: DetailState) => {
     if (!next) {
@@ -375,7 +398,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       {viewMode === 'list' && dataset === 'union' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Unions filters">
-          {UNIONS_SUBFILTER_OPTIONS.map((opt) => (
+          {visibleUnionsSubs.map((opt) => (
             <button
               key={opt.id}
               type="button"
@@ -397,7 +420,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       {viewMode === 'list' && dataset === 'sports' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Sports filters">
-          {SPORTS_SUBFILTER_OPTIONS.map((opt) => (
+          {visibleSportsSubs.map((opt) => (
             <button
               key={opt.id}
               type="button"

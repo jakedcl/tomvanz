@@ -310,24 +310,63 @@ async function parseUpsScales() {
     }
   }
 
-  const topRateMatch = text.match(/7\/31\/23[\s\S]*?8\/1\/25[\s\S]*?\$([0-9.]+)/)
-  if (topRateMatch) {
-    const hourly = parseMoneyToken(topRateMatch[1])
-    if (hourly) {
+  const idx41 = text.indexOf('Full-time wage progression (Article 41.2)')
+  if (idx41 > 0) {
+    const chunk = text.slice(Math.max(0, idx41 - 200), idx41)
+    const quadRe = /\$([0-9]+\.[0-9]{2})\$([0-9]+\.[0-9]{2})\$([0-9]+\.[0-9]{2})\$([0-9]+\.[0-9]{2})/g
+    const quads = [...chunk.matchAll(quadRe)]
+    const upsUnion = 'UPS · Teamsters (National Master)'
+    const pushUpsHourly = (idSuffix, title, stepLabel, hourly, notes) => {
+      if (!hourly) return
       rows.push({
-        id: 'union-scale:ups-ft-top-2025',
-        union: 'UPS · Teamsters (National Master)',
-        title: 'Full-time top rate (Aug 2025)',
-        stepLabel: 'Top rate',
+        id: `union-scale:${idSuffix}`,
+        union: upsUnion,
+        title,
+        stepLabel,
         hourlyBase: hourly,
         hourlyBenefits: null,
         hourlyTotal: hourly,
         annualPay: Math.round(hourly * 2080),
         totalPackageAnnual: Math.round(hourly * 2080),
-        notes: 'Illustrative top rate after Aug 1, 2025 GWI (FT wage example table).',
+        notes,
         sourceUrl: SOURCES.upsProgression,
-        sourceLabel: 'UPS–Teamsters tentative agreement wage examples',
+        sourceLabel: 'UPS–Teamsters tentative agreement progression PDF',
       })
+    }
+    if (quads.length >= 2) {
+      const mo36 = quads[quads.length - 3]
+      const start = quads[quads.length - 2]
+      const mo12 = quads[quads.length - 1]
+      if (mo36 && start && mo12) {
+        pushUpsHourly(
+          'ups-ft-package-start',
+          'Full-time package car / feeder · start rate (new progression)',
+          'Start',
+          parseMoneyToken(start[2]),
+          'New-progression start (Article 41.2); "new" full-time package car column from PDF table.',
+        )
+        pushUpsHourly(
+          'ups-ft-package-12mo',
+          'Full-time package car / feeder · +12 months (new progression)',
+          '+12 months',
+          parseMoneyToken(mo12[2]),
+          'New-progression +12 months rate from Article 41.2 package car table (PDF).',
+        )
+        pushUpsHourly(
+          'ups-ft-package-36mo',
+          'Full-time package car / feeder · +36 months (new progression)',
+          '+36 months',
+          parseMoneyToken(mo36[2]),
+          'New-progression +36 months rate from Article 41.2 package car table (not contract max/top).',
+        )
+        pushUpsHourly(
+          'ups-pt-air-start',
+          'Part-time air · start rate (new progression)',
+          'Start',
+          parseMoneyToken(start[4]),
+          'New-progression part-time start from progression tables in same PDF (Article 40.6).',
+        )
+      }
     }
   }
 
@@ -350,25 +389,59 @@ async function parseUawGmScales() {
     if (pct >= 3 && pct <= 30) increases.push(pct)
   }
 
-  const topMatch = text.match(/top\s+rate[^\d]{0,40}\$?([0-9]{2}\.[0-9]{2})/i)
-  if (topMatch) {
-    const hourly = parseMoneyToken(topMatch[1])
-    if (hourly) {
-      rows.push({
-        id: 'union-scale:uaw-gm-assembly-top',
-        union: 'UAW · General Motors',
-        title: 'GM assembly / skilled trades · contract top rate (post-2023 agreement)',
-        stepLabel: 'Top rate reference',
-        hourlyBase: hourly,
-        hourlyBenefits: null,
-        hourlyTotal: hourly,
-        annualPay: Math.round(hourly * 2080),
-        totalPackageAnnual: Math.round(hourly * 2080),
-        notes: `2023 UAW–GM national agreement highlights. COLA may add on top (projected per CBA — not live).${increases.length ? ` Posted increases include ${[...new Set(increases)].slice(0, 4).join('%, ')}%.` : ''}`,
-        sourceUrl: SOURCES.uawGmHourlyHighlighter,
-        sourceLabel: 'UAW–GM hourly contract highlighter PDF',
-      })
-    }
+  const uawUnion = 'UAW · General Motors'
+  const pushUawHourly = (idSuffix, title, stepLabel, hourly, notes) => {
+    if (!hourly) return
+    rows.push({
+      id: `union-scale:${idSuffix}`,
+      union: uawUnion,
+      title,
+      stepLabel,
+      hourlyBase: hourly,
+      hourlyBenefits: null,
+      hourlyTotal: hourly,
+      annualPay: Math.round(hourly * 2080),
+      totalPackageAnnual: Math.round(hourly * 2080),
+      notes,
+      sourceUrl: SOURCES.uawGmHourlyHighlighter,
+      sourceLabel: 'UAW–GM hourly contract highlighter PDF',
+    })
+  }
+
+  const currentTop = text.match(/Current Top Rate\$?([0-9.]+)\$?([0-9.]+)/)
+  if (currentTop) {
+    pushUawHourly(
+      'uaw-gm-production-top-ratification',
+      'GM production · current top rate at ratification',
+      'Current top (production)',
+      parseMoneyToken(currentTop[1]),
+      '“Current Top Rate” row in UAW–GM highlighter “Top Rate Example” table (pre–11% GWI).',
+    )
+    pushUawHourly(
+      'uaw-gm-skilled-top-ratification',
+      'GM skilled trades · current top rate at ratification',
+      'Current top (skilled)',
+      parseMoneyToken(currentTop[2]),
+      '“Current Top Rate” skilled-trades column at ratification in the same highlighter table.',
+    )
+  }
+
+  const endTop = text.match(/End of Contract Top Rate\$?([0-9.]+)\$?([0-9.]+)/)
+  if (endTop) {
+    pushUawHourly(
+      'uaw-gm-production-top-end-of-contract',
+      'GM production · end-of-contract top rate (Sep 2028)',
+      'End of contract top (production)',
+      parseMoneyToken(endTop[1]),
+      '“End of Contract Top Rate” for production in highlighter table (includes scheduled GWIs/COLA examples).',
+    )
+    pushUawHourly(
+      'uaw-gm-skilled-top-end-of-contract',
+      'GM skilled trades · end-of-contract top rate (Sep 2028)',
+      'End of contract top (skilled)',
+      parseMoneyToken(endTop[2]),
+      '“End of Contract Top Rate” skilled-trades column at end of 2023 agreement term in highlighter.',
+    )
   }
 
   const progressionRe =

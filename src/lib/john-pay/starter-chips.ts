@@ -15,14 +15,14 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
   company: [
     {label: 'Apple', query: 'Apple'},
     {label: 'Google', query: 'Google'},
-    {label: 'Con Edison', query: 'Consolidated Edison'},
+    {label: 'Con Edison', query: 'Con Edison'},
     {label: 'Goldman Sachs', query: 'Goldman Sachs'},
     {label: 'United Airlines', query: 'United Airlines'},
   ],
   exec: [
     {label: 'Apple', query: 'Apple'},
     {label: 'Tesla', query: 'Tesla'},
-    {label: 'Con Edison', query: 'Consolidated Edison'},
+    {label: 'Con Edison', query: 'Con Edison'},
     {label: 'JPMorgan', query: 'JPMorgan'},
     {label: 'NVIDIA', query: 'NVIDIA'},
   ],
