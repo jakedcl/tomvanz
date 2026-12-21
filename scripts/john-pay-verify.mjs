@@ -66,6 +66,19 @@ async function runViewport(browser, width, height, label) {
     await page.locator('.jp-result-row').first().waitFor({state: 'attached', timeout: 30_000})
   })
 
+  await assertStep('underline dataset tabs + inline chips', async () => {
+    const activeTab = page.locator('.jp-dataset-tab-active').first()
+    await activeTab.waitFor()
+    const tabRadius = await activeTab.evaluate((el) => getComputedStyle(el).borderRadius)
+    if (tabRadius !== '0px' && tabRadius !== '') {
+      throw new Error(`dataset tab still pill-shaped: border-radius ${tabRadius}`)
+    }
+    const chip = page.locator('.jp-inline-chip').first()
+    await chip.waitFor()
+    const chipRadius = await chip.evaluate((el) => getComputedStyle(el).borderRadius)
+    if (parseFloat(chipRadius) > 8) throw new Error(`inline chip too round: ${chipRadius}`)
+  })
+
   await assertStep('inline search pills in bar', async () => {
     if ((await page.locator('.jp-chips-scroll').count()) > 0) {
       throw new Error('separate chip row still present below search')
@@ -88,35 +101,40 @@ async function runViewport(browser, width, height, label) {
   })
 
   if (width >= 1000) {
-    await assertStep('technician search (badges + detail cards)', async () => {
+    await assertStep('technician search (live list + detail cards)', async () => {
       const input = page.getByPlaceholder(/Search a company/i)
       await input.fill('technician')
       await page.waitForTimeout(600)
-      await page.locator('.jp-suggestions .jp-suggestion').first().waitFor({state: 'visible', timeout: 15_000})
-      const badges = await page.locator('.jp-suggestion-kind').allTextContents()
+      if ((await page.locator('.jp-suggestions').count()) > 0) {
+        throw new Error('floating autocomplete dropdown still present')
+      }
+      await page.locator('.jp-result-surface .jp-result-row').first().waitFor({timeout: 15_000})
+      const badges = await page.locator('.jp-result-surface .jp-source-pill').allTextContents()
       if (badges.some((b) => b.trim().toUpperCase() === 'RESULT')) {
-        throw new Error('dropdown shows generic RESULT badge')
+        throw new Error('results show generic RESULT badge')
       }
 
       const emptyJobMsg = page.getByText('Search for a job or tap a starter pill above.')
 
-      async function openFromDropdown(titleRe) {
+      async function openFromResults(titleRe) {
         await input.fill('technician')
         await page.waitForTimeout(500)
-        await page.locator('.jp-suggestion').filter({hasText: titleRe}).first().click()
+        await page.locator('.jp-result-row').filter({hasText: titleRe}).first().click()
         await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 15_000})
         if ((await emptyJobMsg.count()) > 0) throw new Error(`empty job placeholder for ${titleRe}`)
       }
 
-      await openFromDropdown(/Radiologic technologists and technicians/i)
+      await openFromResults(/Radiologic technologists and technicians/i)
       await page.getByText(/Bureau of Labor Statistics/i).first().waitFor({timeout: 10_000})
-      await page.getByRole('button', {name: '← Back to Search'}).click()
+      await input.fill('radiologic')
+      await page.locator('.jp-result-surface').waitFor()
+      await page.getByRole('button', {name: '← Back to Search'}).waitFor({state: 'hidden', timeout: 5000})
 
-      await openFromDropdown(/Heating Plant Technician/i)
+      await openFromResults(/Heating Plant Technician/i)
       await page.getByText(/NYC Open Data/i).first().waitFor({timeout: 10_000})
       await page.getByRole('button', {name: '← Back to Search'}).click()
 
-      await openFromDropdown(/Forestry Technician/i)
+      await openFromResults(/Forestry Technician/i)
       await page.getByText(/Avg salary/i).first().waitFor({timeout: 10_000})
       const agy = await page.locator('.jp-muted').first().textContent()
       if (!agy || /AG11-/i.test(agy)) throw new Error(`raw federal agency label: ${agy}`)
@@ -124,7 +142,7 @@ async function runViewport(browser, width, height, label) {
 
       await input.fill('Stationary engineers and boiler operators')
       await page.waitForTimeout(500)
-      await page.locator('.jp-suggestion').filter({hasText: /Stationary engineers/i}).first().click()
+      await page.locator('.jp-result-row').filter({hasText: /Stationary engineers/i}).first().click()
       await page.locator('#jp-job-select').waitFor({timeout: 15_000})
       const jobLabel = await page.locator('#jp-job-select option:checked').textContent()
       if (!jobLabel || !/Stationary engineers and boiler operators/i.test(jobLabel)) {
@@ -136,9 +154,41 @@ async function runViewport(browser, width, height, label) {
   }
 
   await assertStep('results header sort control', async () => {
-    await page.getByRole('heading', {name: /Results/i}).waitFor()
+    const count = page.locator('.jp-results-count')
+    await count.waitFor()
+    const text = (await count.textContent())?.trim() ?? ''
+    if (!/^\d[\d,]* results?$/.test(text)) throw new Error(`unexpected count line: ${text}`)
+    if ((await page.getByRole('heading', {name: /^Results$/i}).count()) > 0) {
+      throw new Error('Results heading still present')
+    }
     await page.locator('#jp-sort-select').waitFor()
+    await page.locator('.jp-result-surface').waitFor()
   })
+
+  if (width >= 1000) {
+    await assertStep('results copy and figures polish', async () => {
+      const body = await page.locator('.jp-result-surface').innerText()
+      if (/\bOF Sanitation\b/i.test(body)) throw new Error('title-case OF bug still present')
+      if (/\b1 records\b/i.test(body)) throw new Error('1 records still present')
+      if (/\$3097M/i.test(body)) throw new Error('unformatted billions still present')
+
+      await page.getByPlaceholder(/Search a company/i).fill('Princeton University')
+      await page.waitForTimeout(500)
+      const row = page.locator('.jp-result-row').first()
+      await row.waitFor()
+      const rowText = await row.innerText()
+      if (!/officer.*director comp/i.test(rowText) && !/officer & director comp/i.test(rowText)) {
+        throw new Error('nonprofit missing officer comp caption')
+      }
+      await page.getByPlaceholder(/Search a company/i).fill('United Airlines')
+      await page.waitForTimeout(500)
+      const ua = page.locator('.jp-result-row').first()
+      const uaPay = await ua.locator('.jp-result-pay').textContent()
+      if (!uaPay || uaPay.trim() === '—') throw new Error('United Airlines still shows em dash headline')
+      if (!/rev \/ employee/i.test(await ua.innerText())) throw new Error('United missing rev/employee caption')
+      await page.getByPlaceholder(/Search a company/i).fill('')
+    })
+  }
 
   for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC Payroll']) {
     await assertStep(`dataset tab ${tabName}`, async () => {

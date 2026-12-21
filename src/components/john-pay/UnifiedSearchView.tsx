@@ -8,8 +8,12 @@ import {
   NycPayrollDetail,
   SecCompanyDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
-import {formatUsd} from '@/components/john-pay/format'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
+import {
+  sourcePillKey,
+  unifiedResultHeadline,
+  unifiedResultMetaLine,
+} from '@/lib/john-pay/unified-result-row'
 import {resolveJobDetailMeta} from '@/lib/john-pay/resolve-job-detail'
 import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
 import {
@@ -164,10 +168,7 @@ export function UnifiedSearchView({
   return (
     <>
       <div className="jp-results-head">
-        <h2 className="jp-results-heading">
-          Results
-          <span className="jp-results-count">{resultLabel}</span>
-        </h2>
+        <p className="jp-results-count">{resultLabel}</p>
         <div className="jp-results-sort">
           <label className="jp-sr-only" htmlFor="jp-sort-select">
             Sort results
@@ -188,31 +189,33 @@ export function UnifiedSearchView({
         </div>
       </div>
 
-      <ul className="jp-result-list" aria-label="Search results">
+      <ul className="jp-result-list jp-result-surface" aria-label="Search results">
         {list.map((r) => {
-          const payAmount = r.pay
           const rowDisplay = formatUnifiedRecordDisplay(r)
           const badge = sourceBadgeLabel(r)
-          const secondary =
-            r.secondaryLabel ??
-            (r.secondaryStat != null && r.kind === 'company' && r.secondaryStat > 100
-              ? `CEO ratio ${r.secondaryStat}:1`
-              : r.records != null
-                ? `${r.records.toLocaleString()} records`
-                : null)
+          const headline = unifiedResultHeadline(r)
+          const metaLine = unifiedResultMetaLine(r)
+          const pillKey = sourcePillKey(r)
           return (
-            <li key={r.id}>
+            <li key={r.id} className="jp-result-item">
               <button type="button" className="jp-result-row" onClick={() => openRecord(r)}>
-                <span className="jp-result-main">
-                  <span className="jp-result-title">{rowDisplay.title}</span>
-                  {rowDisplay.subtitle ? (
-                    <span className="jp-result-sub">{rowDisplay.subtitle}</span>
-                  ) : null}
+                <span className="jp-result-left">
+                  <span className="jp-result-title-row">
+                    <span className="jp-result-title">{rowDisplay.title}</span>
+                    <span className={`jp-source-pill jp-source-pill--${pillKey}`}>{badge}</span>
+                  </span>
+                  {metaLine ? <span className="jp-result-meta-line">{metaLine}</span> : null}
                 </span>
-                <span className="jp-result-meta">
-                  <span className="jp-result-badge">{badge}</span>
-                  {secondary ? <span className="jp-result-secondary">{secondary}</span> : null}
-                  <span className="jp-result-pay">{payAmount != null ? formatUsd(payAmount) : '—'}</span>
+                <span className="jp-result-right">
+                  <span className="jp-result-figure">
+                    <span className="jp-result-pay">{headline.value}</span>
+                    {headline.caption ? (
+                      <span className="jp-result-pay-caption">{headline.caption}</span>
+                    ) : null}
+                  </span>
+                  <span className="jp-result-chevron" aria-hidden>
+                    ›
+                  </span>
                 </span>
               </button>
             </li>

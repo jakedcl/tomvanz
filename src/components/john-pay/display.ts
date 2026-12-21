@@ -52,12 +52,17 @@ export function formatNycJobTitle(title: string): string {
 
 function humanizeAgencyLabel(raw: string): string {
   if (!raw) return raw
-  const letters = raw.replace(/[^a-zA-Z]/g, '')
-  const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
-  if (!mostlyUpper) return raw
+  let s = raw.trim()
+  const letters = s.replace(/[^a-zA-Z]/g, '')
+  let mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
+  if (!mostlyUpper && /\b(OF|AND|FOR|THE|IN|AT|TO|BY|ON)\b/.test(s)) {
+    s = s.toUpperCase()
+    mostlyUpper = true
+  }
+  if (!mostlyUpper) return s
 
-  const smallWords = new Set(['of', 'and', 'the', 'for', 'in', 'on', 'at', 'to'])
-  const words = raw.toLowerCase().split(/\s+/)
+  const smallWords = new Set(['of', 'and', 'the', 'for', 'in', 'on', 'at', 'to', 'by'])
+  const words = s.toLowerCase().split(/\s+/)
   return words
     .map((word, i) => {
       const bare = word.replace(/[^a-z]/gi, '')

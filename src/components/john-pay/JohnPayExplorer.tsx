@@ -1,15 +1,12 @@
 'use client'
 
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
-import {SearchBar, type SearchSuggestion} from '@/components/john-pay/SearchBar'
+import {SearchBar} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
 import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
 import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
-import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
-import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
 import {
   DATASET_TAB_OPTIONS,
-  filterRecords,
   type DatasetFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
@@ -74,34 +71,6 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
   const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
-  const recordsById = useMemo(
-    () => Object.fromEntries(publicBundle.unified.records.map((r) => [r.id, r])),
-    [publicBundle.unified.records],
-  )
-
-  const suggestions = useMemo((): SearchSuggestion[] => {
-    const q = query.trim().toLowerCase()
-    if (q.length < 1) return []
-    const hits = filterRecords(publicBundle.unified.records, dataset, query).slice(0, 12)
-    return hits.map((r) => {
-      const display = formatUnifiedRecordDisplay(r)
-      return {
-        kind: 'unified' as const,
-        recordId: r.id,
-        label: display.title,
-        sub: display.subtitle ?? undefined,
-        sourceBadge: sourceBadgeLabel(r),
-      }
-    })
-  }, [query, publicBundle.unified.records, dataset])
-
-  const openRecordId = (recordId: string) => {
-    const r = recordsById[recordId]
-    if (!r) return
-    setViewMode('list')
-    setDetail({kind: r.kind, detailKey: r.detailKey})
-  }
-
   return (
     <div className="jp-shell">
       <header className="jp-header jp-header-top">
@@ -142,14 +111,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             query={query}
             onQueryChange={(q) => {
               setQuery(q)
-              if (!q.trim()) setDetail(null)
-            }}
-            suggestions={suggestions}
-            onPick={(s) => {
-              if (s.kind === 'unified') {
-                setQuery(s.label)
-                openRecordId(s.recordId)
-              }
+              setDetail(null)
             }}
             starterChips={PAY_STARTER_CHIPS}
             onStarterChip={(q) => {
