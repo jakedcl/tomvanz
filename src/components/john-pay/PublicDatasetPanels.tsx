@@ -493,11 +493,12 @@ export function ZipIncomeDetail({
         <p className="jp-muted">AGI bracket distribution (IRS SOI stubs)</p>
         <ul className="jp-result-list">
           {(display.brackets ?? [])
-            .filter((b) => b.stub > 1)
+            .slice()
+            .sort((a, b) => a.stub - b.stub)
             .map((b) => (
               <li key={b.stub} className="jp-agency-role-row">
-                <span>{b.label}</span>
-                <span>
+                <span className="jp-agency-role-label">{b.label}</span>
+                <span className="jp-agency-role-meta">
                   {b.returns.toLocaleString()} returns
                   {' · '}
                   avg {formatUsd(b.avgAgi)}

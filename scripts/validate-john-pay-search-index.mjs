@@ -233,25 +233,37 @@ async function main() {
   try {
     const irsFullPath = path.join(OUT_DIR, '../../../public/john-pay/irs-zip-income.json')
     const irsFull = JSON.parse(await readFile(irsFullPath, 'utf8'))
-    const samples = ['10001', '10301']
-    for (const zip of samples) {
+    let irsBracketErrors = 0
+    for (const row of irsFull.rows ?? []) {
+      const stubs = row.brackets ?? []
+      const bracketSum = stubs.reduce((s, b) => s + b.returns, 0)
+      if (stubs.length !== 6 || bracketSum !== row.totalReturns) {
+        if (irsBracketErrors < 8) {
+          errors.push(
+            `irs ${row.zip}: need 6 brackets summing to totalReturns (got ${stubs.length} stubs, sum ${bracketSum}, total ${row.totalReturns})`,
+          )
+        }
+        irsBracketErrors++
+      }
+    }
+    if (irsBracketErrors > 8) {
+      errors.push(`irs: ${irsBracketErrors} ZIPs failed 6-bracket / totalReturns check`)
+    }
+    for (const zip of ['10001', '10301']) {
       const row = (irsFull.rows ?? []).find((r) => r.zip === zip)
       if (!row) {
         errors.push(`irs zip missing sample ${zip}`)
         continue
-      }
-      const bracketSum = (row.brackets ?? []).reduce((s, b) => s + b.returns, 0)
-      if (bracketSum !== row.totalReturns) {
-        errors.push(`irs ${zip}: bracket sum ${bracketSum} !== total ${row.totalReturns}`)
-      }
-      if ((row.brackets ?? []).length !== 6) {
-        errors.push(`irs ${zip}: expected 6 brackets, got ${row.brackets?.length}`)
       }
       if (row.share200kPlus < 0 || row.share200kPlus > 1) {
         errors.push(`irs ${zip}: share200kPlus ${row.share200kPlus} not in 0–1`)
       }
       if (zip === '10001' && row.avgAgi < 150_000) {
         errors.push(`irs 10001: avgAgi ${row.avgAgi} expected >$150k`)
+      }
+      const stub1 = row.brackets?.find((b) => b.stub === 1)
+      if (!stub1?.label?.includes('25,000') || !String(stub1.label).toLowerCase().includes('under')) {
+        errors.push(`irs ${zip}: missing stub 1 Under $25,000 label`)
       }
     }
   } catch (e) {

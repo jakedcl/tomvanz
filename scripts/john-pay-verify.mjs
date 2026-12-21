@@ -342,6 +342,43 @@ async function runViewport(browser, width, height, label) {
         await page.locator('.jp-result-row').filter({hasText: zip}).first().click()
         await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 10_000})
         await page.getByText(/IRS Statistics of Income|IRS SOI/i).first().waitFor()
+        await page.getByText(/Under \$25,000/i).waitFor({timeout: 15_000})
+        const zipPanel = page.locator('.jp-panel').filter({hasText: new RegExp(`\\b${zip}\\b`)})
+        const bracketPanel = zipPanel.filter({hasText: 'AGI bracket distribution'})
+        const bracketRows = bracketPanel.locator('ul.jp-result-list > li.jp-agency-role-row')
+        const bracketCount = await bracketRows.count()
+        if (bracketCount !== 6) {
+          throw new Error(`${zip}: expected 6 AGI brackets in detail panel, saw ${bracketCount}`)
+        }
+        const bracketReturnCounts = await bracketRows.evaluateAll((els) =>
+          els.map((el) => {
+            const meta =
+              el.querySelector('.jp-agency-role-meta')?.textContent ??
+              el.querySelector('span:last-child')?.textContent ??
+              ''
+            const m = meta.match(/([\d,]+)\s+returns\b/i)
+            return m ? Number(m[1].replace(/,/g, '')) : 0
+          }),
+        )
+        const panelReturnSum = bracketReturnCounts.reduce((s, n) => s + n, 0)
+        const totalReturns = Number(
+          (await zipPanel.locator('.jp-stat').filter({hasText: 'Total returns'}).locator('.jp-stat-value').innerText()).replace(
+            /[^\d]/g,
+            '',
+          ),
+        )
+        if (panelReturnSum !== totalReturns) {
+          throw new Error(
+            `${zip}: bracket return counts ${bracketReturnCounts.join('+')} = ${panelReturnSum}, total ${totalReturns}`,
+          )
+        }
+        const stub1Returns = { '10001': 3380, '10301': 5350 }[zip]
+        if (stub1Returns) {
+          await bracketPanel
+            .getByText(new RegExp(`${stub1Returns.toLocaleString('en-US')}\\s+returns`))
+            .first()
+            .waitFor()
+        }
         await page.getByRole('button', {name: '← Back to Search'}).click()
       }
       await input.fill('')
