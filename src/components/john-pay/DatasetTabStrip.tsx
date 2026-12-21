@@ -33,19 +33,34 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  const scrollTabIntoView = useCallback((id: DatasetFilter) => {
-    if (id === 'all') return
-    const node = tabButtonRefs.current[id]
-    node?.scrollIntoView({behavior: 'smooth', block: 'nearest', inline: 'nearest'})
+  const resetTabScroll = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollLeft = 0
   }, [])
+
+  const scrollTabIntoView = useCallback(
+    (id: DatasetFilter) => {
+      if (id === 'all') {
+        resetTabScroll()
+        return
+      }
+      const node = tabButtonRefs.current[id]
+      node?.scrollIntoView({behavior: 'smooth', block: 'nearest', inline: 'start'})
+    },
+    [resetTabScroll],
+  )
 
   const pickFromMenu = useCallback(
     (id: DatasetFilter) => {
       onSelect(id)
       setMenuOpen(false)
-      requestAnimationFrame(() => scrollTabIntoView(id))
+      requestAnimationFrame(() => {
+        if (id === 'all') resetTabScroll()
+        else scrollTabIntoView(id)
+      })
     },
-    [onSelect, scrollTabIntoView],
+    [onSelect, resetTabScroll, scrollTabIntoView],
   )
 
   const scrollTabs = DATASET_TAB_OPTIONS.filter((tab) => tab.id !== 'all')
@@ -56,38 +71,26 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
   return (
     <div className="jp-dataset-tabs-row" role="tablist" aria-label="Pay record sources">
       <div className="jp-dataset-tabs-pin jp-dataset-tabs-pin--mobile" ref={pinRef}>
-        <div
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dataset === 'all' && !desktopTabRow}
+          aria-hidden={desktopTabRow}
+          tabIndex={desktopTabRow ? -1 : undefined}
           className={
             dataset === 'all' && !desktopTabRow
-              ? 'jp-dataset-all-split jp-dataset-all-split-active'
-              : 'jp-dataset-all-split'
+              ? 'jp-dataset-tab jp-dataset-tab-menu-trigger jp-dataset-tab-active'
+              : 'jp-dataset-tab jp-dataset-tab-menu-trigger'
           }
+          aria-label="All categories"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-controls={menuOpen ? menuId : undefined}
+          onClick={() => setMenuOpen((open) => !open)}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={dataset === 'all' && !desktopTabRow}
-            aria-hidden={desktopTabRow}
-            tabIndex={desktopTabRow ? -1 : undefined}
-            className={
-              dataset === 'all' && !desktopTabRow
-                ? 'jp-dataset-tab jp-dataset-tab-all jp-dataset-tab-active'
-                : 'jp-dataset-tab jp-dataset-tab-all'
-            }
-            onClick={() => onSelect('all')}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            className="jp-menu-chevron-btn"
-            aria-label="Choose category"
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-controls={menuOpen ? menuId : undefined}
-            onClick={() => setMenuOpen((open) => !open)}
-          />
-        </div>
+          <span className="jp-dataset-tab-menu-label">All</span>
+          <span className="jp-dataset-tab-menu-chevron" aria-hidden />
+        </button>
         {menuOpen ? (
           <div id={menuId} className="jp-menu-panel jp-menu-panel--tabs" role="menu" aria-label="Pay categories">
             {DATASET_TAB_OPTIONS.map((tab) => {
@@ -113,8 +116,9 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
         ) : null}
       </div>
 
-      <div ref={scrollRef} className="jp-dataset-tabs jp-scroll-hide">
-        <button
+      <div ref={scrollRef} className="jp-dataset-tabs-scroll">
+        <div className="jp-dataset-tabs">
+          <button
           type="button"
           role="tab"
           aria-selected={dataset === 'all' && desktopTabRow}
@@ -140,6 +144,7 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
             {tab.label}
           </button>
         ))}
+        </div>
       </div>
     </div>
   )
