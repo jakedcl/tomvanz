@@ -154,6 +154,22 @@ html.tv-map-page body {
   animation: tv-desktop-panel-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Expanded photo panel sizes to the uncropped image (landscape or portrait), not full viewport width. */
+@media (min-width: 768px) {
+  .tv-desktop-panel[data-photo-expanded='true'] [data-sheet-scroll] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tv-desktop-panel[data-photo-expanded='true'] .tv-panel-detail {
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
 .tv-replay-bar {
   animation: tv-replay-rise 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }

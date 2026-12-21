@@ -139,7 +139,7 @@ export function MapFloatingBar({
               className={`pointer-events-none relative z-0 md:hidden ${moreMenuOpen ? 'invisible' : ''}`}
               aria-hidden={moreMenuOpen}
             >
-              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} />
+              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} mapPassThrough />
             </div>
           </>
         ) : null}

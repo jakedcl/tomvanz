@@ -6,6 +6,7 @@ import {CloseIcon} from './CloseIcon'
 import {ElevationChart} from './ElevationChart'
 import {FlightAltitudeChart} from './FlightAltitudeChart'
 import {ReplayControls} from './ReplayControls'
+import {MapItemIcon} from './MapItemIcon'
 import {PhotoShape} from './shapes'
 import {type RouteScrubPoint} from '@/lib/elevation'
 import {formatMiles} from '@/lib/geo'
@@ -267,16 +268,19 @@ export function PhotoMapPopupCard({data, flightsForPilot, selected, onClose, onO
   const frame =
     'tv-card w-[min(340px,calc(100vw-24px))] max-h-[var(--card-max,520px)] overflow-y-auto overflow-x-hidden rounded-[22px] bg-white shadow-[0_24px_64px_rgba(0,0,0,0.3)] ring-1 ring-black/5'
 
+  const popupPhotoMaxH =
+    'max-h-[min(420px,calc(var(--card-max,520px)-48px))]'
+
   return (
     <article className={frame}>
       <PointerColor light={hasDetails} />
-      <div className="relative aspect-[4/3] overflow-hidden bg-neutral-200">
+      <div className="relative w-full shrink-0 bg-neutral-900">
         {cover ? (
           <button
             type="button"
             onClick={() => setExpanded(true)}
             aria-label="View photo full size"
-            className="block h-full w-full cursor-zoom-in"
+            className="tv-press block w-full cursor-zoom-in"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -284,15 +288,15 @@ export function PhotoMapPopupCard({data, flightsForPilot, selected, onClose, onO
               srcSet={cover.srcSet}
               sizes={cover.sizes}
               alt={card.imageAlt}
-              className="h-full w-full object-cover"
+              className={`block h-auto w-full max-w-full object-contain ${popupPhotoMaxH}`}
             />
           </button>
         ) : (
-          <div className="absolute inset-0" style={{background: `linear-gradient(160deg, ${card.accent} 0%, #1a1a1a 78%)`}}>
-            <PhotoShape className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-white/40" />
+          <div className="flex min-h-[120px] w-full items-center justify-center bg-neutral-900">
+            <PhotoShape className="h-10 w-10 text-white/40" />
           </div>
         )}
-        {hasCaption ? (
+        {cover && hasCaption ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
         ) : null}
         <button
@@ -489,9 +493,11 @@ export function InfoCard({
     }
   }
 
+  const panelExpandedDesktop =
+    variant === 'panel' && showPhotoExpanded ? 'md:w-max md:max-w-full' : ''
   const frame =
     variant === 'panel'
-      ? 'tv-panel-detail w-full overflow-x-hidden'
+      ? `tv-panel-detail w-full overflow-x-hidden ${panelExpandedDesktop}`
       : 'tv-card tv-sheet w-full overflow-x-hidden rounded-3xl tv-glass-2 shadow-[0_16px_48px_rgba(0,0,0,0.45)] md:shadow-[0_16px_48px_rgba(0,0,0,0.45)]'
 
   const untitled = card.title.trim() === ''
@@ -510,22 +516,20 @@ export function InfoCard({
     ? cover.src
     : null
 
+  /** Reserve space for the panel Close row and Show less bar; title/meta sit below and scroll. */
+  const expandedPhotoMaxH =
+    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(900px,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-8px-72px))]'
+
   const panelPhotoHero =
     variant === 'panel' && card.isPhoto && cover && fullPhoto ? (
       <div
         data-photo-expanded={showPhotoExpanded ? 'true' : 'false'}
-        className="relative w-full shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none"
+        className={`relative shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none ${showPhotoExpanded ? 'w-full md:w-max md:max-w-full' : 'w-full'}`}
       >
         <div
-          className={`relative w-full ${showPhotoExpanded ? 'flex min-h-[120px] items-center justify-center max-md:px-0 max-md:py-0 md:px-2 md:py-2' : 'overflow-hidden max-md:max-h-[min(38dvh,210px)]'}`}
+          className={`relative ${showPhotoExpanded ? 'w-full max-md:px-0 md:w-max md:max-w-full' : 'flex w-full justify-center'}`}
         >
-          <div
-            className={
-              showPhotoExpanded
-                ? 'flex w-full items-center justify-center'
-                : 'relative aspect-[16/10] w-full max-md:h-[min(38dvh,210px)] max-md:aspect-auto'
-            }
-          >
+          <div className={showPhotoExpanded ? 'block w-full md:inline-block md:w-auto' : 'block max-w-full'}>
             <button
               type="button"
               onClick={togglePanelPhoto}
@@ -533,8 +537,8 @@ export function InfoCard({
               aria-expanded={showPhotoExpanded}
               className={
                 showPhotoExpanded
-                  ? 'tv-press block w-full max-w-full'
-                  : 'tv-press block h-full w-full cursor-zoom-in'
+                  ? 'tv-press block w-full max-md:max-w-full md:inline-block md:w-auto'
+                  : 'tv-press block w-full cursor-zoom-in'
               }
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -545,8 +549,8 @@ export function InfoCard({
                 alt={card.imageAlt}
                 className={
                   showPhotoExpanded
-                    ? 'mx-auto w-full object-contain max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-200px),900px)]'
-                    : 'h-full w-full object-cover'
+                    ? `block h-auto w-full max-w-full object-contain ${expandedPhotoMaxH} md:h-auto md:w-auto md:max-w-[min(960px,calc(100vw-120px))]`
+                    : `block h-auto w-auto max-w-full object-contain max-md:w-full max-md:max-h-[min(38dvh,210px)] md:max-h-[280px]`
                 }
               />
             </button>
@@ -622,14 +626,24 @@ export function InfoCard({
       {panelPhotoHero}
       {hideHeader ? null : (
         <div className={`flex gap-3 p-3 ${variant === 'panel' && card.isPhoto && cover ? 'pt-3' : ''}`}>
-          {variant === 'panel' && card.isPhoto && cover ? null : (
-            <StripThumb accent={card.accent} dashed={card.dashed} hasCover={Boolean(thumbSrc)} onOpen={() => setThumbLightbox(true)}>
-              {thumbSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-cover" />
-              ) : null}
+          {variant === 'panel' && card.isPhoto && cover ? null : card.isPhoto && thumbSrc ? (
+            <StripThumb hasCover onOpen={() => setThumbLightbox(true)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={thumbSrc} alt={card.imageAlt} className="h-full w-full object-contain bg-neutral-900" />
             </StripThumb>
-          )}
+          ) : !card.isPhoto ? (
+            <div
+              className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl ring-1 ring-black/10"
+              aria-hidden
+            >
+              <MapItemIcon
+                kind={selected.kind === 'flight' ? 'flight' : 'track'}
+                accent={card.accent}
+                activity={track?.activity}
+                dashed={card.dashed}
+              />
+            </div>
+          ) : null}
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
@@ -747,64 +761,29 @@ export function InfoCard({
 }
 
 function StripThumb({
-  accent,
-  dashed,
   hasCover,
   children,
   onOpen,
 }: {
-  accent: string
-  dashed: boolean
   hasCover: boolean
   children?: React.ReactNode
   onOpen?: () => void
 }) {
-  const inner = (
-    <StripThumbArt accent={accent} dashed={dashed}>
-      {children}
-    </StripThumbArt>
-  )
   if (hasCover && onOpen) {
     return (
       <button
         type="button"
         onClick={onOpen}
         aria-label="View photo full size"
-        className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl bg-neutral-200 ring-1 ring-black/10"
+        className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl bg-neutral-900 ring-1 ring-black/10"
       >
-        {inner}
+        {children}
       </button>
     )
   }
   return (
-    <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl ring-1 ring-black/10" aria-hidden>
-      {inner}
-    </div>
-  )
-}
-
-function StripThumbArt({
-  accent,
-  dashed,
-  children,
-}: {
-  accent: string
-  dashed: boolean
-  children?: React.ReactNode
-}) {
-  if (children) return children
-  return (
-    <div className="h-full w-full" style={{background: `linear-gradient(160deg, ${accent} 0%, #1a1a1a 78%)`}}>
-      <svg viewBox="0 0 72 72" className="h-full w-full opacity-35" aria-hidden>
-        <path
-          d="M6 48 C22 18, 34 52, 44 26 S58 16, 66 38"
-          fill="none"
-          stroke="white"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={dashed ? '5 4' : undefined}
-        />
-      </svg>
+    <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl bg-neutral-900 ring-1 ring-black/10" aria-hidden>
+      {children}
     </div>
   )
 }

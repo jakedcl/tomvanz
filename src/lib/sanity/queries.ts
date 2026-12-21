@@ -42,7 +42,21 @@ export const mapQuery = defineQuery(`{
     takenAt,
     "at": takenAt,
     location,
-    "photo": image,
+    "photo": image {
+      alt,
+      crop,
+      hotspot,
+      asset->{
+        _id,
+        metadata {
+          dimensions {
+            width,
+            height,
+            aspectRatio
+          }
+        }
+      }
+    },
     "flightId": flight._ref,
     "routeId": route._ref,
     cameraModel,
