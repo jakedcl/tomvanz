@@ -861,6 +861,12 @@ html:has(.john-pay-page) body {
   position: relative;
 }
 
+.jp-search-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .jp-search {
   width: 100%;
   min-height: 48px;
@@ -871,6 +877,98 @@ html:has(.john-pay-page) body {
   font-size: 1rem;
   padding: 0 1rem;
   box-sizing: border-box;
+}
+
+.jp-search-has-inline-chips {
+  padding-right: min(52%, 22rem);
+}
+
+@media (max-width: 719px) {
+  .jp-search-has-inline-chips {
+    padding-right: min(42%, 9.5rem);
+  }
+}
+
+.jp-search-has-clear {
+  padding-right: 2.75rem;
+}
+
+.jp-search-inline-chips {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 50%;
+  overflow-x: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 719px) {
+  .jp-search-inline-chips {
+    max-width: 42%;
+  }
+}
+
+.jp-inline-chip {
+  flex-shrink: 0;
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: #8e95a3;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jp-inline-chip:hover {
+  color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 719px) {
+  .jp-inline-chip-mobile-hide {
+    display: none;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 959px) {
+  .jp-inline-chip-narrow-hide {
+    display: none;
+  }
+}
+
+.jp-search-clear {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.jp-search-clear:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .jp-suggestions {

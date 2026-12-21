@@ -29,6 +29,28 @@ const JUMP_REGIONS: {id: string; label: string; bounds: LngLatBounds}[] = [
   {id: 'bay', label: 'Bay Area', bounds: new LngLatBounds([-123.2, 36.9], [-121.5, 38.3])},
 ]
 
+const NYC_BOUNDS = JUMP_REGIONS.find((r) => r.id === 'nyc')!.bounds
+const US_BOUNDS = JUMP_REGIONS[0]!.bounds
+
+function publishMapViewport(canvas: HTMLDivElement | null, map: MapLibreMap) {
+  if (!canvas) return
+  const center = map.getCenter()
+  canvas.dataset.mapZoom = String(Math.round(map.getZoom() * 10) / 10)
+  canvas.dataset.mapLat = String(Math.round(center.lat * 100) / 100)
+}
+
+function fitMapToDataset(map: MapLibreMap, ds: DatasetFilter, canvas: HTMLDivElement | null) {
+  const publish = () => publishMapViewport(canvas, map)
+  if (ds === 'nyc') {
+    map.fitBounds(NYC_BOUNDS, {padding: 48, duration: 700, maxZoom: 10})
+    map.once('moveend', publish)
+    return
+  }
+  if (ds === 'federal') return
+  map.fitBounds(US_BOUNDS, {padding: 48, duration: 500, maxZoom: 5})
+  map.once('moveend', publish)
+}
+
 type MapSourceKind = 'h1b' | 'nonprofit' | 'nyc' | 'bls'
 
 type MapFeatureProps = {
@@ -251,15 +273,25 @@ export function PayMapPanel({
   const [selected, setSelected] = useState<MapFeatureProps | null>(null)
   const [nycSearch, setNycSearch] = useState('')
   const [nycSort, setNycSort] = useState<'total' | 'base' | 'title'>('total')
+  const datasetRef = useRef(dataset)
+  useEffect(() => {
+    datasetRef.current = dataset
+  }, [dataset])
+
+  const flyToDataset = useCallback((map: MapLibreMap, ds: DatasetFilter) => {
+    fitMapToDataset(map, ds, containerRef.current)
+  }, [])
 
   useEffect(() => {
     const map = mapRef.current
-    if (dataset === 'nyc') {
-      map?.fitBounds(JUMP_REGIONS.find((r) => r.id === 'nyc')!.bounds, {padding: 48, duration: 700, maxZoom: 10})
-    } else if (dataset !== 'federal') {
-      map?.fitBounds(JUMP_REGIONS[0]!.bounds, {padding: 48, duration: 500, maxZoom: 5})
+    if (!map) return
+    const run = () => flyToDataset(map, dataset)
+    if (map.loaded()) {
+      run()
+      return
     }
-  }, [dataset])
+    map.once('load', run)
+  }, [dataset, flyToDataset])
 
   const jobSelectOptions = useMemo(() => mapJobSelectOptions(jobOptions), [jobOptions])
 
@@ -382,6 +414,7 @@ export function PayMapPanel({
           badge: raw.badge != null ? String(raw.badge) : undefined,
         })
       })
+      flyToDataset(map, datasetRef.current)
     })
 
     return () => {

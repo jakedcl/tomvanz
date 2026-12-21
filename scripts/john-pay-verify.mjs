@@ -66,6 +66,27 @@ async function runViewport(browser, width, height, label) {
     await page.locator('.jp-result-row').first().waitFor({state: 'attached', timeout: 30_000})
   })
 
+  await assertStep('inline search pills in bar', async () => {
+    if ((await page.locator('.jp-chips-scroll').count()) > 0) {
+      throw new Error('separate chip row still present below search')
+    }
+    await page.locator('.jp-search-inline-chips .jp-inline-chip').first().waitFor()
+    const chipCount = await page.locator('.jp-search-inline-chips .jp-inline-chip:visible').count()
+    if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
+    const input = page.getByPlaceholder(/Search a company/i)
+    await input.fill('test query')
+    if ((await page.locator('.jp-search-inline-chips').count()) > 0) {
+      throw new Error('inline chips visible while typing')
+    }
+    await page.locator('.jp-search-clear').waitFor()
+    await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).waitFor({state: 'hidden'})
+    await input.fill('')
+    await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).click()
+    await page.waitForTimeout(400)
+    if ((await input.inputValue()) !== 'Apple') throw new Error('inline chip did not set query')
+    await input.fill('')
+  })
+
   if (width >= 1000) {
     await assertStep('technician search (badges + detail cards)', async () => {
       const input = page.getByPlaceholder(/Search a company/i)
@@ -157,6 +178,16 @@ async function runViewport(browser, width, height, label) {
       await mapTab('NYC Payroll', async () => {
         await page.getByText(/NYC payroll titles/i).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+        const canvas = page.locator('.jp-map-canvas')
+        await page.waitForFunction(
+          () => {
+            const el = document.querySelector('.jp-map-canvas')
+            const zoom = Number(el?.dataset.mapZoom ?? 0)
+            const lat = Number(el?.dataset.mapLat ?? 0)
+            return zoom >= 8 && lat >= 40.2 && lat <= 41.2
+          },
+          {timeout: 15_000},
+        )
       })
       await mapTab('Nonprofits', async () => {
         await page.getByRole('heading', {name: /Nonprofit HQs/i}).waitFor()

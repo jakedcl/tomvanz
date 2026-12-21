@@ -151,24 +151,12 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
                 openRecordId(s.recordId)
               }
             }}
+            starterChips={PAY_STARTER_CHIPS}
+            onStarterChip={(q) => {
+              setQuery(q)
+              setDetail(null)
+            }}
           />
-
-          <div className="jp-chips-scroll jp-scroll-hide" role="list" aria-label="Quick picks">
-            {PAY_STARTER_CHIPS.map((chip) => (
-              <button
-                key={chip.query}
-                type="button"
-                role="listitem"
-                className="jp-chip"
-                onClick={() => {
-                  setQuery(chip.query)
-                  setDetail(null)
-                }}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
 
           <UnifiedSearchView
             index={index}
@@ -184,7 +172,6 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       {viewMode === 'map' ? (
         <PayMapPanelLazy
-          key={dataset}
           dataset={dataset}
           citiesMap={citiesMap}
           mapLayers={mapLayers}
