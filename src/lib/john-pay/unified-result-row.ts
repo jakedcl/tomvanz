@@ -75,7 +75,14 @@ function payCaption(record: UnifiedSearchRecord): string {
     case 'nj-agency':
       return 'avg total pay'
     case 'prevailing-wage':
+    case 'nj-prevailing-wage':
       return 'hourly package'
+    case 'union-scale':
+      return (record.pay ?? 0) > 0 && (record.pay ?? 0) < 500 ? 'hourly package' : 'annual pay'
+    case 'sec-exec':
+      return 'total comp'
+    case 'sports-contract':
+      return 'annual salary'
     case 'ny-state-schedule':
       return 'Step 1 scale'
     case 'federal':
@@ -125,6 +132,8 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
 
   const useCompact =
     record.kind === 'nonprofit' ||
+    record.kind === 'sec-exec' ||
+    record.kind === 'sports-contract' ||
     (record.pay >= 1_000_000 &&
       record.kind !== 'nyc' &&
       record.kind !== 'nyc-agency' &&

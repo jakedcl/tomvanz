@@ -25,6 +25,9 @@ import type {
   PrevailingWageRow,
   RegionalPayrollRow,
   SecCompanyMetrics,
+  SecExecPayRow,
+  SportsContractRow,
+  UnionScaleRow,
 } from '@/lib/john-pay/types'
 
 export function NycPayrollDetail({
@@ -506,6 +509,152 @@ export function ZipIncomeDetail({
               </li>
             ))}
         </ul>
+      </div>
+    </div>
+  )
+}
+
+export function SecExecPayDetail({row}: {row: SecExecPayRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.companyName}</h2>
+      <p className="jp-muted">{row.role}</p>
+      <SourceLine>
+        SEC executive compensation · {row.fiscalYearLabel} (
+        <a href={row.edgarUrl} className="jp-link" target="_blank" rel="noreferrer">
+          EDGAR filing
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total compensation</div>
+          <div className="jp-stat-value">{formatUsd(row.totalComp)}</div>
+        </div>
+        {row.fiscalYearEnd ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Fiscal year end</div>
+            <div className="jp-stat-value">{row.fiscalYearEnd}</div>
+          </div>
+        ) : null}
+        <div className="jp-stat">
+          <div className="jp-stat-label">CIK</div>
+          <div className="jp-stat-value">{row.cik}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function UnionScaleDetail({row}: {row: UnionScaleRow}) {
+  const hourly = row.hourlyTotal ?? row.hourlyBase
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.title}</h2>
+      <p className="jp-muted">{row.union}</p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official source
+        </a>
+        )
+      </SourceLine>
+      {row.notes ? <p className="jp-muted jp-panel-note">{row.notes}</p> : null}
+      <div className="jp-stat-grid">
+        {hourly != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Hourly base / total</div>
+            <div className="jp-stat-value">{formatUsd(hourly)}</div>
+          </div>
+        ) : null}
+        {row.annualPay != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Annualized</div>
+            <div className="jp-stat-value">{formatUsd(row.annualPay)}</div>
+          </div>
+        ) : null}
+        {row.totalPackageAnnual != null && row.totalPackageAnnual !== row.annualPay ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Total package (annual)</div>
+            <div className="jp-stat-value">{formatUsd(row.totalPackageAnnual)}</div>
+          </div>
+        ) : null}
+        {row.stepLabel ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Step</div>
+            <div className="jp-stat-value">{row.stepLabel}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function NjPrevailingWageDetail({
+  row,
+  sourceUrl,
+}: {
+  row: PrevailingWageRow
+  sourceUrl: string
+}) {
+  return <PrevailingWageDetail row={row} sourceUrl={row.sourceUrl ?? sourceUrl} />
+}
+
+export function SportsContractDetail({row}: {row: SportsContractRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.playerName}</h2>
+      <p className="jp-muted">
+        {row.league} · {row.team}
+        {row.position ? ` · ${row.position}` : ''}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          dataset
+        </a>
+        {row.detailUrl ? (
+          <>
+            {' '}
+            ·{' '}
+            <a href={row.detailUrl} className="jp-link" target="_blank" rel="noreferrer">
+              player page
+            </a>
+          </>
+        ) : null}
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Annual salary / APY</div>
+          <div className="jp-stat-value">{formatUsd(row.annualSalary)}</div>
+        </div>
+        {row.totalValue != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Total contract value</div>
+            <div className="jp-stat-value">{formatUsd(row.totalValue)}</div>
+          </div>
+        ) : null}
+        {row.guaranteed != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Guaranteed</div>
+            <div className="jp-stat-value">{formatUsd(row.guaranteed)}</div>
+          </div>
+        ) : null}
+        {row.yearSigned != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Year signed</div>
+            <div className="jp-stat-value">{row.yearSigned}</div>
+          </div>
+        ) : null}
+        {row.contractYears != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Contract length</div>
+            <div className="jp-stat-value">
+              {row.contractYears} {row.contractYears === 1 ? 'year' : 'years'}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   )

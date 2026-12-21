@@ -93,6 +93,9 @@ async function main() {
   const nyState = await readJson('ny-state-salary-schedules.json').catch(() => ({rows: []}))
   const federal = await readJson('federal-pay.json').catch(() => ({rows: []}))
   const batch2 = await readJson('federal-batch2.json').catch(() => null)
+  const batch3Exec = await readJson('sec-exec-pay.json').catch(() => ({rows: []}))
+  const batch3Unions = await readJson('union-scales.json').catch(() => ({rows: []}))
+  const batch3NjPrev = await readJson('nj-prevailing-wage.json').catch(() => ({rows: []}))
   const irsZipIndex = await readJson('irs-zip-income-index.json').catch(() => ({rows: []}))
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
 
@@ -636,6 +639,79 @@ async function main() {
     )
   }
 
+  for (const row of batch3Exec.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'sec-exec',
+        title: row.companyName,
+        subtitle: `${row.role} · ${row.fiscalYearLabel}`,
+        badge: 'SEC exec',
+        pay: row.totalComp,
+        records: row.cik,
+        secondaryStat: row.cik,
+        secondaryLabel: `CIK ${row.cik}`,
+        sortKeys: {
+          pay: row.totalComp,
+          volume: row.cik,
+          title: row.companyName.toLowerCase(),
+        },
+        detailKey: row.id,
+        searchText: `${row.companyName} ${row.role} sec executive compensation peo ceo edgar`,
+      }),
+    )
+  }
+
+  for (const row of batch3Unions.rows ?? []) {
+    const pay = row.hourlyTotal ?? row.annualPay ?? null
+    records.push(
+      compactRecord({
+        id: row.id,
+        kind: 'union-scale',
+        title: row.title,
+        subtitle: row.union,
+        badge: 'Union scale',
+        pay,
+        records: row.totalPackageAnnual ?? row.annualPay,
+        secondaryStat: row.hourlyBase,
+        secondaryLabel: row.hourlyBase ? `$${row.hourlyBase}/hr base` : null,
+        sortKeys: {
+          pay: pay ?? 0,
+          volume: row.annualPay ?? 0,
+          title: row.title.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: row.union.includes('FDNY') || row.union.includes('NYPD') ? 'nyc' : null,
+        searchText: `${row.title} ${row.union} union scale contract wage ${row.stepLabel ?? ''}`,
+      }),
+    )
+  }
+
+  for (const row of batch3NjPrev.rows ?? []) {
+    const slug = row.id.replace(/^nj-prevailing:/, '')
+    records.push(
+      compactRecord({
+        id: `nj-prevailing-wage:${slug}`,
+        kind: 'nj-prevailing-wage',
+        title: row.trade,
+        subtitle: row.scheduleLabel,
+        badge: 'NJ Prevailing',
+        pay: row.hourlyTotal,
+        records: row.annualFte2080,
+        secondaryStat: row.hourlyBase,
+        secondaryLabel: `$${row.hourlyBase}/hr base`,
+        sortKeys: {
+          pay: row.hourlyTotal,
+          volume: row.annualFte2080,
+          title: row.trade.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.trade} nj prevailing wage dol public works`,
+      }),
+    )
+  }
+
   for (const m of secMetrics.companies ?? []) {
     if (h1bEmployerIds.has(m.employerId)) continue
     if (resolveH1bEmployerIdForSecLabel(m.label, h1bByNormalized, h1bEmployerIds)) continue
@@ -683,6 +759,10 @@ async function main() {
       irsZip: irsZipIndex.sourceUrl ?? batch2?.irsZipMeta?.sourceUrl ?? null,
       nonprofit: nonprofits.sourceApi ?? null,
       sec: secMetrics.source ?? null,
+      secExec: batch3Exec.sourceUrl ?? null,
+      unionScales: batch3Unions.sources ?? null,
+      njPrevailing: batch3NjPrev.sourceUrl ?? null,
+      sports: 'lazy:/john-pay/sports-search-slim.json',
     },
     countsByKind: {},
     records,
@@ -701,7 +781,9 @@ async function main() {
     if (blob.includes('port authority')) extra.push('port authority', 'panynj')
     if (blob.includes('police department')) extra.push('nypd')
     if (blob.includes('fire department') || blob.includes('firefighter')) extra.push('fdny')
-    if (blob.includes('consolidated edison') || blob.includes('con ed')) extra.push('con ed', 'consolidated edison')
+    if (blob.includes('consolidated edison') || blob.includes('con ed')) {
+      extra.push('con ed', 'con edison', 'coned', 'consolidated edison')
+    }
     if (blob.includes('langone')) extra.push('nyu langone')
     if (blob.includes('national aeronautics') || blob.includes('nasa') || blob.includes('space center'))
       extra.push('nasa')

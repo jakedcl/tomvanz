@@ -118,6 +118,8 @@ export type UnifiedSearchKind =
   | 'nj'
   | 'nj-agency'
   | 'prevailing-wage'
+  | 'nj-prevailing-wage'
+  | 'union-scale'
   | 'ny-state-schedule'
   | 'federal'
   | 'federal-agency'
@@ -128,6 +130,8 @@ export type UnifiedSearchKind =
   | 'zip-income'
   | 'nonprofit'
   | 'sec-company'
+  | 'sec-exec'
+  | 'sports-contract'
 
 export type UnifiedSearchRecord = {
   id: string
@@ -182,6 +186,59 @@ export type PrevailingWageRow = {
   scheduleLabel: string
   scheduleTag?: string
   sourceUrl?: string
+}
+
+export type SecExecPayRow = {
+  id: string
+  cik: number
+  companyName: string
+  role: string
+  fiscalYearEnd: string | null
+  fiscalYearLabel: string
+  totalComp: number
+  edgarUrl: string
+  accession?: string | null
+  source: string
+  supplementReason?: string
+}
+
+export type UnionScaleRow = {
+  id: string
+  union: string
+  title: string
+  stepLabel?: string
+  hourlyBase?: number | null
+  hourlyBenefits?: number | null
+  hourlyTotal?: number | null
+  annualPay?: number | null
+  totalPackageAnnual?: number | null
+  notes?: string
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type SportsContractRow = {
+  id: string
+  league: 'NFL' | 'NBA' | 'MLS'
+  playerName: string
+  team: string
+  position?: string
+  annualSalary: number
+  totalValue?: number | null
+  guaranteed?: number | null
+  yearSigned?: number | null
+  contractYears?: number | null
+  sourceUrl: string
+  sourceLabel: string
+  detailUrl?: string
+}
+
+export type SportsContractsBundle = {
+  generatedAt: string
+  sources: Record<string, string>
+  stats?: {nfl?: number; nba?: number; total?: number}
+  slimPublicPath: string
+  rows: SportsContractRow[]
 }
 
 export type NyStateSalaryScheduleRow = {

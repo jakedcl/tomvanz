@@ -11,12 +11,16 @@ import {
   FederalJudgeDetail,
   FederalPayDetail,
   FederalUspsDetail,
+  NjPrevailingWageDetail,
   NonprofitDetail,
   NycPayrollDetail,
   NyStateScheduleDetail,
   PrevailingWageDetail,
   RegionalPayrollDetail,
   SecCompanyDetail,
+  SecExecPayDetail,
+  SportsContractDetail,
+  UnionScaleDetail,
   ZipIncomeDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
@@ -39,6 +43,8 @@ import {
   type JobsSubFilter,
   type NyNjSubFilter,
   type SortMode,
+  type SportsSubFilter,
+  type UnionsSubFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import type {
   FederalBahGradeRow,
@@ -102,6 +108,11 @@ type PublicLookups = {
   zipById: Map<string, IrsZipIncomeRow>
   irsZipSource: string
   irsZipPublicPath: string
+  secExecById: Map<string, import('@/lib/john-pay/types').SecExecPayRow>
+  unionScaleById: Map<string, import('@/lib/john-pay/types').UnionScaleRow>
+  njPrevailingById: Map<string, PrevailingWageRow>
+  njPrevailingSource: string
+  sportsById: Map<string, import('@/lib/john-pay/types').SportsContractRow>
 }
 
 type Props = {
@@ -109,12 +120,16 @@ type Props = {
   unified: UnifiedSearchIndex
   zipSearchRecords: UnifiedSearchRecord[] | null
   zipSearchLoading: boolean
+  sportsSearchRecords: UnifiedSearchRecord[] | null
+  sportsSearchLoading: boolean
   lookups: PublicLookups
   query: string
   dataset: DatasetFilter
   nyNjSub: NyNjSubFilter
   jobsSub: JobsSubFilter
   federalSub: FederalSubFilter
+  unionsSub: UnionsSubFilter
+  sportsSub: SportsSubFilter
   detail: DetailState
   detailReturn: PayDetailState | null
   onDetail: (d: DetailState) => void
@@ -127,12 +142,16 @@ export function UnifiedSearchView({
   unified,
   zipSearchRecords,
   zipSearchLoading,
+  sportsSearchRecords,
+  sportsSearchLoading,
   lookups,
   query,
   dataset,
   nyNjSub,
   jobsSub,
   federalSub,
+  unionsSub,
+  sportsSub,
   detail,
   detailReturn,
   onDetail,
@@ -144,7 +163,7 @@ export function UnifiedSearchView({
     Record<string, {visibleCount: number; homeExpanded: boolean}>
   >({})
 
-  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${federalSub}\0${query}\0${sort}`
+  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${federalSub}\0${unionsSub}\0${sportsSub}\0${query}\0${sort}`
   const pagination = paginationByListKey[listResetKey] ?? {
     visibleCount: RESULTS_PAGE_SIZE,
     homeExpanded: false,
@@ -202,8 +221,19 @@ export function UnifiedSearchView({
     DATASET_TAB_OPTIONS.find((t) => t.id === dataset)?.label ?? 'this tab'
 
   const {totalCount, visibleList, isCuratedHome} = useMemo(() => {
-    const recordPool = dataset === 'zip' ? (zipSearchRecords ?? []) : unified.records
-    const filtered = filterRecords(recordPool, dataset, query, {nyNjSub, jobsSub, federalSub})
+    const recordPool =
+      dataset === 'zip'
+        ? (zipSearchRecords ?? [])
+        : dataset === 'sports'
+          ? (sportsSearchRecords ?? [])
+          : unified.records
+    const filtered = filterRecords(recordPool, dataset, query, {
+      nyNjSub,
+      jobsSub,
+      federalSub,
+      unionsSub,
+      sportsSub,
+    })
     const sorted = sortRecords(filtered, sort)
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
     const total = ranked.length
@@ -218,12 +248,32 @@ export function UnifiedSearchView({
       visibleList: ranked.slice(0, visibleCount),
       isCuratedHome: false,
     }
-  }, [unified.records, zipSearchRecords, dataset, nyNjSub, jobsSub, federalSub, query, sort, visibleCount, homeExpanded])
+  }, [
+    unified.records,
+    zipSearchRecords,
+    sportsSearchRecords,
+    dataset,
+    nyNjSub,
+    jobsSub,
+    federalSub,
+    unionsSub,
+    sportsSub,
+    query,
+    sort,
+    visibleCount,
+    homeExpanded,
+  ])
 
   const allTabMatchCount = useMemo(() => {
     if (!query.trim() || dataset === 'all' || totalCount > 0) return 0
-    return filterRecords(unified.records, 'all', query, {nyNjSub, jobsSub, federalSub}).length
-  }, [unified.records, dataset, nyNjSub, jobsSub, federalSub, query, totalCount])
+    return filterRecords(unified.records, 'all', query, {
+      nyNjSub,
+      jobsSub,
+      federalSub,
+      unionsSub,
+      sportsSub,
+    }).length
+  }, [unified.records, dataset, nyNjSub, jobsSub, federalSub, unionsSub, sportsSub, query, totalCount])
 
   const showMoreResults = useCallback(() => {
     if (isCuratedHome) patchPagination({homeExpanded: true})
@@ -339,6 +389,8 @@ export function UnifiedSearchView({
           <li className="jp-result-item jp-result-item--empty">
             {dataset === 'zip' && zipSearchLoading ? (
               <p className="jp-empty-fallback-text">Loading IRS ZIP income data…</p>
+            ) : dataset === 'sports' && sportsSearchLoading ? (
+              <p className="jp-empty-fallback-text">Loading pro sports contract data…</p>
             ) : allTabMatchCount > 0 ? (
               <div className="jp-empty-fallback">
                 <p className="jp-empty-fallback-text">
@@ -668,6 +720,30 @@ function DetailBody({
     const metrics = lookups.secByEmployerId.get(detail.detailKey)
     if (!metrics) return <p className="jp-muted">SEC metrics not found.</p>
     return <SecCompanyDetail metrics={metrics} />
+  }
+
+  if (detail.kind === 'sec-exec') {
+    const row = lookups.secExecById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Executive pay record not found.</p>
+    return <SecExecPayDetail row={row} />
+  }
+
+  if (detail.kind === 'union-scale') {
+    const row = lookups.unionScaleById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Union scale not found.</p>
+    return <UnionScaleDetail row={row} />
+  }
+
+  if (detail.kind === 'nj-prevailing-wage') {
+    const row = lookups.njPrevailingById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">NJ prevailing wage row not found.</p>
+    return <NjPrevailingWageDetail row={row} sourceUrl={lookups.njPrevailingSource} />
+  }
+
+  if (detail.kind === 'sports-contract') {
+    const row = lookups.sportsById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Sports contract not found.</p>
+    return <SportsContractDetail row={row} />
   }
 
   if (detail.kind === 'federal-congress') {

@@ -196,10 +196,15 @@ export function parsePrevailingWagePdfText(text, meta) {
 /** Building §230 rows often bundle Elevator Operator with cleaner titles — expose a clean alias row. */
 export function expandPrevailingAliasRows(rows) {
   const out = [...rows]
+  /** Headline pay rounds to whole dollars — avoid twin $48 rows for Class A/B aliases. */
+  const elevatorAliasSeen = new Set()
   for (const row of rows) {
     if (row.scheduleTag !== '230') continue
     if (!/\bElevator Operator\b/i.test(row.trade)) continue
     if (/^Elevator Operator\b/i.test(row.trade.trim())) continue
+    const displayPayKey = `${row.scheduleTag}:${Math.round(row.hourlyTotal ?? 0)}`
+    if (elevatorAliasSeen.has(displayPayKey)) continue
+    elevatorAliasSeen.add(displayPayKey)
     out.push({
       ...row,
       id: `${row.id}-elevator-operator`,
