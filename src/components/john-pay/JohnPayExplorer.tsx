@@ -12,7 +12,6 @@ import {
   FEDERAL_SUBFILTER_OPTIONS,
   JOBS_SUBFILTER_OPTIONS,
   NY_NJ_SUBFILTER_OPTIONS,
-  SPORTS_SUBFILTER_OPTIONS,
   sportsContractSearchRecords,
   visibleSportsSubFilters,
   visibleUnionsSubFilters,
@@ -182,17 +181,12 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     [publicBundle.unified.records, sportsSearchRecords, query],
   )
 
-  useEffect(() => {
-    if (unionsSub !== 'all' && !visibleUnionsSubs.some((o) => o.id === unionsSub)) {
-      setUnionsSub('all')
-    }
-  }, [unionsSub, visibleUnionsSubs])
-
-  useEffect(() => {
-    if (sportsSub !== 'all' && !visibleSportsSubs.some((o) => o.id === sportsSub)) {
-      setSportsSub('all')
-    }
-  }, [sportsSub, visibleSportsSubs])
+  const effectiveUnionsSub: UnionsSubFilter = visibleUnionsSubs.some((o) => o.id === unionsSub)
+    ? unionsSub
+    : 'all'
+  const effectiveSportsSub: SportsSubFilter = visibleSportsSubs.some((o) => o.id === sportsSub)
+    ? sportsSub
+    : 'all'
 
   const setPayDetail = (next: DetailState) => {
     if (!next) {
@@ -403,9 +397,9 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               key={opt.id}
               type="button"
               className={
-                unionsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+                effectiveUnionsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
               }
-              aria-pressed={unionsSub === opt.id}
+              aria-pressed={effectiveUnionsSub === opt.id}
               onClick={() => {
                 setUnionsSub(opt.id)
                 setPayDetail(null)
@@ -425,9 +419,9 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               key={opt.id}
               type="button"
               className={
-                sportsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+                effectiveSportsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
               }
-              aria-pressed={sportsSub === opt.id}
+              aria-pressed={effectiveSportsSub === opt.id}
               onClick={() => {
                 setSportsSub(opt.id)
                 setPayDetail(null)
@@ -492,8 +486,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             nyNjSub={nyNjSub}
             jobsSub={jobsSub}
             federalSub={federalSub}
-            unionsSub={unionsSub}
-            sportsSub={sportsSub}
+            unionsSub={effectiveUnionsSub}
+            sportsSub={effectiveSportsSub}
             detail={detail}
             detailReturn={detailReturn}
             onDetail={setPayDetail}
