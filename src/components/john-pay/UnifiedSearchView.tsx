@@ -303,7 +303,11 @@ export function UnifiedSearchView({
         </div>
       </div>
 
-      <ul className="jp-result-list jp-result-surface" aria-label="Search results">
+      <ul
+        key={listResetKey}
+        className="jp-result-list jp-result-surface"
+        aria-label="Search results"
+      >
         {visibleList.length === 0 ? (
           <li className="jp-result-item jp-result-item--empty">
             {allTabMatchCount > 0 ? (
@@ -532,6 +536,7 @@ function DetailBody({
         roleFilter={roleFilter}
         onRoleFilter={onRoleFilter}
         onOpenPayrollRole={(detailKey) => onDetail({kind: 'mta', detailKey})}
+        variantKind="mta"
       />
     )
   }
@@ -560,6 +565,7 @@ function DetailBody({
         roleFilter={roleFilter}
         onRoleFilter={onRoleFilter}
         onOpenPayrollRole={(detailKey) => onDetail({kind: 'panynj', detailKey})}
+        variantKind="panynj"
       />
     )
   }
@@ -588,6 +594,7 @@ function DetailBody({
         roleFilter={roleFilter}
         onRoleFilter={onRoleFilter}
         onOpenPayrollRole={(detailKey) => onDetail({kind: 'nj', detailKey})}
+        variantKind="nj"
       />
     )
   }
@@ -598,6 +605,7 @@ function DetailBody({
     return (
       <RegionalPayrollDetail
         row={row}
+        njTitle
         sourceLine={`NJ official public payroll · state agencies & authorities`}
       />
     )

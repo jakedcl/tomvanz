@@ -104,15 +104,12 @@ async function runViewport(browser, width, height, label) {
     const chipCount = await page.locator('.jp-search-inline-chips .jp-inline-chip:visible').count()
     if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
     const input = page.getByPlaceholder(/Search a company/i)
-    await input.fill('test query')
-    await page.waitForTimeout(400)
-    const chipsWhileTyping = await page
-      .locator('.jp-search-inline-chips .jp-inline-chip:visible')
-      .count()
-    if (chipsWhileTyping > 0) {
+    await input.click()
+    await input.pressSequentially('test query', {delay: 25})
+    await page.locator('.jp-search-clear').waitFor({timeout: 5000})
+    if ((await page.locator('.jp-search-inline-chips').count()) > 0) {
       throw new Error('inline chips visible while typing')
     }
-    await page.locator('.jp-search-clear').waitFor()
     await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).waitFor({state: 'hidden'})
     await input.fill('')
     await page.locator('.jp-search-inline-chips .jp-inline-chip').filter({hasText: 'Apple'}).click()
@@ -261,6 +258,40 @@ async function runViewport(browser, width, height, label) {
       if (!uaPay || uaPay.trim() === '—') throw new Error('United Airlines still shows em dash headline')
       if (!/rev \/ employee/i.test(await ua.innerText())) throw new Error('United missing rev/employee caption')
       await page.getByPlaceholder(/Search a company/i).fill('')
+    })
+  }
+
+  if (width >= 1000) {
+    await assertStep('NY/NJ and trades sub-filter row counts', async () => {
+      await page.getByPlaceholder(/Search a company/i).fill('')
+      await page.getByRole('tab', {name: 'NY / NJ', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByRole('button', {name: 'Port Authority', exact: true}).click()
+      await page.waitForTimeout(500)
+      await page.getByRole('button', {name: 'NY State', exact: true}).click()
+      await page.waitForTimeout(600)
+      const nyCountLine = (await page.locator('.jp-results-count').textContent())?.trim() ?? ''
+      if (!/\b3\s+results?\b/.test(nyCountLine)) {
+        throw new Error(`NY State header expected 3 results, got: ${nyCountLine}`)
+      }
+      const nyRows = page.locator('.jp-result-surface .jp-result-row')
+      const nyN = await nyRows.count()
+      if (nyN !== 3) throw new Error(`NY State expected 3 <li> rows, saw ${nyN}`)
+      const nyTexts = await nyRows.allTextContents()
+      if (nyTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
+        throw new Error('stale Port Authority row still visible on NY State sub-filter')
+      }
+      await page.getByRole('tab', {name: 'Jobs & Trades', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByRole('button', {name: 'NYC Prevailing Wages', exact: true}).click()
+      await page.waitForTimeout(600)
+      const prevN = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (prevN !== 12) throw new Error(`NYC Prevailing Wages expected 12 rows, saw ${prevN}`)
+      const prevTexts = await page.locator('.jp-result-surface .jp-result-row').allTextContents()
+      if (prevTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
+        throw new Error('stale Port Authority row still visible on prevailing wages sub-filter')
+      }
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
   }
 

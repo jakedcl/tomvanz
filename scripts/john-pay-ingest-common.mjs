@@ -90,6 +90,17 @@ export function slugify(name) {
     .slice(0, 80)
 }
 
+/** Stable detail key for regional payroll rows (disambiguates PANYNJ departments, etc.). */
+export function payrollDetailKey(row) {
+  const scope = String(row.agencyKey ?? row.agency ?? '').trim()
+  const title = String(row.title ?? '').trim()
+  return `${scope}::${title}`
+}
+
+export function payrollRecordId(prefix, row) {
+  return `${prefix}:${slugify(payrollDetailKey(row))}`
+}
+
 export function socToOcc(soc) {
   const digits = String(soc).replace(/\D/g, '')
   if (digits.length >= 6) return digits.slice(0, 6)

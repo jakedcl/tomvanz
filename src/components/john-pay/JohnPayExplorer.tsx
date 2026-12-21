@@ -5,6 +5,7 @@ import {SearchBar} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
 import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
 import {federalAgencyGroupKey} from '@/lib/john-pay/agency-keys'
+import {payrollDetailKey} from '@/lib/john-pay/payroll-detail-key'
 import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {
   DATASET_TAB_OPTIONS,
@@ -116,7 +117,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
       const byKey = new Map<string, RegionalPayrollRow>()
       const byAgency = new Map<string, RegionalPayrollRow[]>()
       for (const row of rows) {
-        byKey.set(`${row.agency}::${row.title}`, row)
+        byKey.set(payrollDetailKey(row), row)
         const list = byAgency.get(row.agency) ?? []
         list.push(row)
         byAgency.set(row.agency, list)

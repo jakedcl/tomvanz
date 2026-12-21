@@ -2,6 +2,7 @@ import {
   formatFederalAgencyLabel,
   formatFederalOccupationLabel,
   formatNycAgencyLabel,
+  formatNjJobTitle,
   formatNycJobTitle,
   humanizeLabel,
 } from '@/components/john-pay/display'
@@ -53,15 +54,17 @@ export function formatUnifiedRecordDisplay(
   if (record.kind === 'ny-state-schedule') {
     return {title: record.title, subtitle: record.subtitle}
   }
-  if (
-    record.kind === 'mta' ||
-    record.kind === 'panynj' ||
-    record.kind === 'nj' ||
-    record.kind === 'mta-agency' ||
-    record.kind === 'panynj-agency' ||
-    record.kind === 'nj-agency'
-  ) {
-    return {title: record.title, subtitle: record.subtitle}
+  if (record.kind === 'mta' || record.kind === 'mta-agency' || record.kind === 'panynj' || record.kind === 'panynj-agency') {
+    return {
+      title: formatNycJobTitle(record.title),
+      subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
+    }
+  }
+  if (record.kind === 'nj' || record.kind === 'nj-agency') {
+    return {
+      title: formatNjJobTitle(record.title),
+      subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
+    }
   }
   return {title: record.title, subtitle: record.subtitle}
 }

@@ -3,6 +3,7 @@
 import {
   formatFederalAgencyLabel,
   formatFederalOccupationLabel,
+  formatNjJobTitle,
   formatNycAgencyLabel,
   formatNycJobTitle,
 } from '@/components/john-pay/display'
@@ -133,12 +134,18 @@ export function RegionalPayrollDetail({
   row,
   sourceLine,
   formatTitle,
+  njTitle,
 }: {
   row: RegionalPayrollRow
   sourceLine: string
   formatTitle?: (title: string) => string
+  njTitle?: boolean
 }) {
-  const title = formatTitle ? formatTitle(row.title) : row.title
+  const title = formatTitle
+    ? formatTitle(row.title)
+    : njTitle
+      ? formatNjJobTitle(row.title)
+      : formatNycJobTitle(row.title)
   const showTotal = row.avgTotalPay ?? row.avgBaseSalary
 
   return (

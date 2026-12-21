@@ -5,7 +5,14 @@
 
 import {readFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
-import {OUT_DIR, ensureDirs, slugify, socToOcc} from './john-pay-ingest-common.mjs'
+import {
+  OUT_DIR,
+  ensureDirs,
+  payrollDetailKey,
+  payrollRecordId,
+  slugify,
+  socToOcc,
+} from './john-pay-ingest-common.mjs'
 import {
   FEDERAL_AGENCY_ALIASES,
   NYC_AGENCY_ALIASES,
@@ -22,6 +29,30 @@ import {formatNonprofitRevenueLabel} from './john-pay-nonprofit-meta.mjs'
 async function readJson(name) {
   const p = path.join(OUT_DIR, name)
   return JSON.parse(await readFile(p, 'utf8'))
+}
+
+function createRecordIdAllocator() {
+  const seen = new Map()
+  return function allocate(candidate) {
+    let id = candidate
+    let n = 2
+    while (seen.has(id)) {
+      id = `${candidate}~${n++}`
+    }
+    seen.set(id, true)
+    return id
+  }
+}
+
+function assertGloballyUniqueIds(records) {
+  const seen = new Map()
+  for (const r of records) {
+    const prev = seen.get(r.id)
+    if (prev) {
+      throw new Error(`duplicate search id ${r.id} (${prev.kind} vs ${r.kind})`)
+    }
+    seen.set(r.id, r)
+  }
 }
 
 /**
@@ -72,6 +103,7 @@ async function main() {
     if (matched && !secMetricsByEmployer.has(matched)) secMetricsByEmployer.set(matched, m)
   }
   const records = []
+  const allocateId = createRecordIdAllocator()
 
   for (const c of index.search.companies) {
     const emp = index.employers.find((e) => e.id === c.id)
@@ -278,6 +310,13 @@ async function main() {
     )
   }
 
+  function payrollRowSubtitle(row) {
+    if (row.agencyKey && row.agencyKey !== row.agency) {
+      return `${row.agency} · ${row.agencyKey}`
+    }
+    return row.agency
+  }
+
   function indexPayrollBundle(bundle, prefix, rowKind, agencyKind, badge, searchExtra) {
     const rows = bundle.rows ?? []
     const byAgency = new Map()
@@ -322,13 +361,14 @@ async function main() {
       )
     }
     for (const row of rows) {
-      const slug = slugify(`${row.agency}-${row.title}`)
+      const detailKey = payrollDetailKey(row)
+      const subtitle = payrollRowSubtitle(row)
       records.push(
         compactRecord({
-          id: `${prefix}:${slug}`,
+          id: allocateId(payrollRecordId(prefix, row)),
           kind: rowKind,
           title: row.title,
-          subtitle: row.agency,
+          subtitle,
           badge,
           pay: row.avgTotalPay ?? row.avgBaseSalary,
           records: row.headcount,
@@ -341,9 +381,9 @@ async function main() {
             overtime: row.avgOvertime ?? 0,
             title: row.title.toLowerCase(),
           },
-          detailKey: `${row.agency}::${row.title}`,
+          detailKey,
           metroId: 'nyc',
-          searchText: `${row.title} ${row.agency} ${searchExtra} payroll`,
+          searchText: `${row.title} ${subtitle} ${row.agencyKey ?? ''} ${searchExtra} payroll`,
         }),
       )
     }
@@ -530,6 +570,8 @@ async function main() {
       r.searchText = `${r.searchText ?? blob} ${extra.join(' ')}`.trim()
     }
   }
+
+  assertGloballyUniqueIds(records)
 
   const dest = path.join(OUT_DIR, 'search-unified.json')
   await writeFile(dest, JSON.stringify(out))

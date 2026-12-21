@@ -3,11 +3,13 @@
 import {
   formatFederalAgencyLabel,
   formatFederalOccupationLabel,
+  formatNjJobTitle,
   formatNycAgencyLabel,
   formatNycJobTitle,
 } from '@/components/john-pay/display'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {SourceLine} from '@/components/john-pay/SourceLine'
+import {payrollDetailKey} from '@/lib/john-pay/payroll-detail-key'
 import type {FederalPayRow, NycPayrollRow, RegionalPayrollRow} from '@/lib/john-pay/types'
 import {useMemo, useState, type ReactNode} from 'react'
 
@@ -42,6 +44,7 @@ type PayrollProps = {
   onRoleFilter: (v: string) => void
   onOpenPayrollRole: (detailKey: string) => void
   formatTitle?: (title: string) => string
+  variantKind?: 'mta' | 'panynj' | 'nj'
 }
 
 type Props = NycProps | FederalProps | PayrollProps
@@ -178,16 +181,23 @@ export function AgencyPanel(props: Props) {
             const openRole =
               props.variant === 'nyc'
                 ? () => props.onOpenNycRole(`${r.agency}::${r.title}`)
-                : () => (props as PayrollProps).onOpenPayrollRole(`${r.agency}::${r.title}`)
+                : () => (props as PayrollProps).onOpenPayrollRole(payrollDetailKey(r))
+            const liKey = props.variant === 'nyc' ? `${r.agency}::${r.title}` : payrollDetailKey(r)
+            const njTitle =
+              props.variant === 'payroll' && props.variantKind === 'nj'
+                ? formatNjJobTitle(r.title)
+                : props.variant === 'payroll'
+                  ? formatNycJobTitle(r.title)
+                  : titleFmt(r.title)
             return (
-              <li key={`${r.agency}::${r.title}`}>
+              <li key={liKey}>
                 <button
                   type="button"
                   className="jp-role-row jp-agency-role-row"
                   onClick={openRole}
                 >
                   <div className="jp-role-main">
-                    <h3 className="jp-role-title">{titleFmt(r.title)}</h3>
+                    <h3 className="jp-role-title">{njTitle}</h3>
                     <p className="jp-muted jp-role-meta">
                       {formatUsdShort(r.avgBaseSalary)} base
                       {r.avgOvertime != null && r.avgOvertime > 0

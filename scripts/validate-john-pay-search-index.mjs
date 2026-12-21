@@ -4,7 +4,7 @@
  */
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
-import {OUT_DIR, socToOcc} from './john-pay-ingest-common.mjs'
+import {OUT_DIR, payrollDetailKey, socToOcc} from './john-pay-ingest-common.mjs'
 import {federalAgencyGroupKey} from './john-pay-agency-aliases.mjs'
 
 function socSix(soc) {
@@ -39,7 +39,7 @@ async function main() {
   const employers = new Set(index.employers.map((e) => e.id))
   const h1bJobs = new Set(index.search.jobs.map((j) => j.key))
   const nycKeys = new Set(nyc.rows.map((r) => `${r.agency}::${r.title}`))
-  const payrollKeySet = (bundle) => new Set((bundle.rows ?? []).map((r) => `${r.agency}::${r.title}`))
+  const payrollKeySet = (bundle) => new Set((bundle.rows ?? []).map((r) => payrollDetailKey(r)))
   const mtaKeys = payrollKeySet(mta)
   const panynjKeys = payrollKeySet(panynj)
   const njKeys = payrollKeySet(nj)
@@ -50,6 +50,14 @@ async function main() {
   const secEmployers = new Set(sec.companies.map((c) => c.employerId))
 
   const errors = []
+  const idSeen = new Map()
+  for (const r of unified.records) {
+    if (idSeen.has(r.id)) {
+      errors.push(`duplicate search id ${r.id} (kinds ${idSeen.get(r.id)} and ${r.kind})`)
+    } else {
+      idSeen.set(r.id, r.kind)
+    }
+  }
 
   for (const r of unified.records) {
     const id = r.id
