@@ -23,6 +23,8 @@ export function sourceBadgeLabel(record: Pick<UnifiedSearchRecord, 'kind' | 'id'
   if (record.kind === 'federal-judge') return 'Judges'
   if (record.kind === 'federal-usps') return 'USPS'
   if (record.kind === 'federal-bah') return 'Military BAH'
+  if (record.kind === 'federal-military-base-pay') return 'Military base pay'
+  if (record.kind === 'ny-authorities' || record.kind === 'ny-authorities-agency') return 'NY Authorities'
   if (record.kind === 'zip-income') return 'IRS ZIP'
   if (record.kind === 'nonprofit') return 'NONPROFIT'
   if (record.kind === 'job') {

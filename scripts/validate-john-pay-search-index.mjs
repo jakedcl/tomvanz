@@ -38,6 +38,7 @@ async function main() {
   const mta = await readJson('mta-payroll.json')
   const panynj = await readJson('panynj-payroll.json')
   const nj = await readJson('nj-payroll.json')
+  const nyAuthorities = await readJson('ny-authorities-payroll.json').catch(() => ({rows: []}))
   const prevailing = await readJson('nyc-prevailing-wage.json')
   const nyState = await readJson('ny-state-salary-schedules.json')
   const federal = await readJson('federal-pay.json')
@@ -72,6 +73,7 @@ async function main() {
   const mtaKeys = payrollKeySet(mta)
   const panynjKeys = payrollKeySet(panynj)
   const njKeys = payrollKeySet(nj)
+  const nyAuthKeys = payrollKeySet(nyAuthorities)
   const prevailingIds = new Set((prevailing.rows ?? []).map((r) => r.id))
   const nyStateIds = new Set((nyState.rows ?? []).map((r) => r.id))
   const federalKeys = new Set(federal.rows.map((r) => r.key))
@@ -83,6 +85,7 @@ async function main() {
   const bahIds = new Set(
     [...(batch2?.bah?.mhaTables ?? []), ...(batch2?.bah?.gradeRows ?? [])].map((r) => r.id),
   )
+  const milBaseIds = new Set((batch2?.militaryBasePay?.rows ?? []).map((r) => r.id))
   if (irsZipIndex.stats?.zips && zipIds.size < 1000) {
     console.warn('irs-zip-slim.json missing or sparse; skipping zip cross-check count')
   }
@@ -178,6 +181,15 @@ async function main() {
         if (!nyStateIds.has(r.detailKey)) errors.push(`ny-state-schedule ${id}: missing id ${r.detailKey}`)
         break
       }
+      case 'ny-authorities': {
+        if (!nyAuthKeys.has(r.detailKey)) errors.push(`ny-authorities ${id}: missing payroll row ${r.detailKey}`)
+        break
+      }
+      case 'ny-authorities-agency': {
+        const rows = (nyAuthorities.rows ?? []).filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`ny-authorities-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
       case 'federal': {
         if (!federalKeys.has(r.detailKey)) errors.push(`federal ${id}: missing key ${r.detailKey}`)
         break
@@ -238,6 +250,10 @@ async function main() {
         if (!bahIds.has(r.detailKey)) errors.push(`federal-bah ${id}: missing ${r.detailKey}`)
         break
       }
+      case 'federal-military-base-pay': {
+        if (!milBaseIds.has(r.detailKey)) errors.push(`federal-military-base-pay ${id}: missing ${r.detailKey}`)
+        break
+      }
       case 'zip-income': {
         if (!zipIds.has(r.detailKey)) errors.push(`zip-income ${id}: missing zip ${r.detailKey}`)
         break
@@ -252,6 +268,32 @@ async function main() {
     if (!Number.isFinite(pay) || pay < 200_000 || pay > 400_000) {
       errors.push(`judge ${j.id}: payAnnual ${pay} outside $200k–$400k`)
     }
+  }
+
+  for (const row of batch2?.militaryBasePay?.rows ?? []) {
+    for (const label of ['payStartAnnual', 'payMidAnnual', 'payTopAnnual']) {
+      const v = row[label]
+      if (!Number.isFinite(v) || v < 20_000 || v > 260_000) {
+        errors.push(`mil-base ${row.id}: ${label} ${v} outside $20k–$260k`)
+      }
+    }
+    if (!(row.payStartAnnual <= row.payMidAnnual && row.payMidAnnual <= row.payTopAnnual)) {
+      errors.push(`mil-base ${row.id}: annual steps not ordered`)
+    }
+  }
+
+  const nyAuthRowIds = new Set()
+  for (const row of nyAuthorities.rows ?? []) {
+    const pay = row.avgTotalPay ?? row.avgBaseSalary
+    if (pay < 25_000 || pay > 1_000_000) {
+      errors.push(`ny-auth backing ${row.agency}::${row.title}: pay ${pay} out of bounds`)
+    }
+    if (row.title === row.title.toUpperCase() && row.title.length > 6) {
+      errors.push(`ny-auth backing ${row.title}: ALL CAPS title`)
+    }
+    const rk = payrollDetailKey(row)
+    if (nyAuthRowIds.has(rk)) errors.push(`ny-auth duplicate backing key ${rk}`)
+    nyAuthRowIds.add(rk)
   }
 
   for (const u of batch2?.usps ?? []) {
@@ -338,6 +380,17 @@ async function main() {
     if (irsBracketErrors > 8) {
       errors.push(`irs: ${irsBracketErrors} ZIPs failed 6-bracket / totalReturns check`)
     }
+    const SENTINEL = -666_666_666
+    let sentinelHits = 0
+    for (const row of irsFull.rows ?? []) {
+      if (row.medianRent === SENTINEL || row.medianHomeValue === SENTINEL) sentinelHits++
+      if (row.medianRent != null && row.medianRent < 0) errors.push(`irs ${row.zip}: negative medianRent`)
+      if (row.medianHomeValue != null && row.medianHomeValue < 0) {
+        errors.push(`irs ${row.zip}: negative medianHomeValue`)
+      }
+    }
+    if (sentinelHits) errors.push(`irs: ${sentinelHits} rows with Census sentinel -666666666`)
+
     for (const zip of ['10001', '10301']) {
       const row = (irsFull.rows ?? []).find((r) => r.zip === zip)
       if (!row) {
@@ -349,6 +402,16 @@ async function main() {
       }
       if (zip === '10001' && row.avgAgi < 150_000) {
         errors.push(`irs 10001: avgAgi ${row.avgAgi} expected >$150k`)
+      }
+      if (row.medianRent == null || row.medianRent < 1000 || row.medianRent > 6000) {
+        errors.push(`irs ${zip}: medianRent ${row.medianRent} outside $1k–$6k/mo`)
+      }
+      if (
+        row.medianHomeValue == null ||
+        row.medianHomeValue < 250_000 ||
+        row.medianHomeValue > 3_000_000
+      ) {
+        errors.push(`irs ${zip}: medianHomeValue ${row.medianHomeValue} outside $250k–$3M`)
       }
       const stub1 = row.brackets?.find((b) => b.stub === 1)
       if (!stub1?.label?.includes('25,000') || !String(stub1.label).toLowerCase().includes('under')) {

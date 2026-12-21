@@ -359,9 +359,11 @@ export function FederalUspsDetail({row}: {row: FederalUspsRow}) {
 export function FederalBahDetail({
   mhaTable,
   gradeRow,
+  militaryBaseByGrade,
 }: {
   mhaTable?: FederalBahMhaTable | null
   gradeRow?: FederalBahGradeRow | null
+  militaryBaseByGrade?: Record<string, number>
 }) {
   const title = mhaTable
     ? `2026 Military BAH · ${mhaTable.label}`
@@ -401,6 +403,20 @@ export function FederalBahDetail({
           </div>
         </div>
       ) : null}
+      {gradeRow && militaryBaseByGrade?.[gradeRow.grade] ? (
+        <div className="jp-stat-grid" style={{marginTop: '1rem'}}>
+          <div className="jp-stat">
+            <div className="jp-stat-label">Est. total comp (this duty station)</div>
+            <div className="jp-stat-value">
+              {formatUsd((militaryBaseByGrade[gradeRow.grade] ?? 0) + gradeRow.payAnnualWith)}
+            </div>
+            <p className="jp-muted">
+              Mid-career taxable base {formatUsd(militaryBaseByGrade[gradeRow.grade] ?? 0)}/yr + tax-free
+              BAH {formatUsd(gradeRow.payAnnualWith)}/yr ({gradeRow.grade}, with dependents)
+            </p>
+          </div>
+        </div>
+      ) : null}
       {mhaTable ? (
         <div className="jp-agency-role-list" style={{marginTop: '1rem'}}>
           <p className="jp-muted">Selected grades (monthly, with dependents):</p>
@@ -418,6 +434,78 @@ export function FederalBahDetail({
               )
             })}
           </ul>
+        </div>
+      ) : null}
+      {mhaTable && militaryBaseByGrade ? (
+        <div className="jp-stat-grid" style={{marginTop: '1rem'}}>
+          {['E-5', 'O-3'].map((g) => {
+            const bahMo = mhaTable.withDependents[g]
+            const baseAnnual = militaryBaseByGrade[g]
+            if (!bahMo || !baseAnnual) return null
+            return (
+              <div key={g} className="jp-stat">
+                <div className="jp-stat-label">{g} est. total comp (this MHA)</div>
+                <div className="jp-stat-value">{formatUsd(baseAnnual + bahMo * 12)}</div>
+                <p className="jp-muted">
+                  Base {formatUsd(baseAnnual)} + BAH {formatUsd(bahMo)}/mo
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function FederalMilitaryBasePayDetail({
+  row,
+  bahCompanion,
+}: {
+  row: import('@/lib/john-pay/types').FederalMilitaryBasePayRow
+  bahCompanion?: {monthly: number; label: string} | null
+}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.role}</h2>
+      <p className="jp-muted">{row.subtitle}</p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          DFAS basic pay chart
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Starting (&lt;2 yr) monthly</div>
+          <div className="jp-stat-value">{formatUsd(row.payStartMonthly)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Mid-career monthly</div>
+          <div className="jp-stat-value">{formatUsd(row.payMidMonthly)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Top longevity monthly</div>
+          <div className="jp-stat-value">{formatUsd(row.payTopMonthly)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Top longevity annual</div>
+          <div className="jp-stat-value">{formatUsd(row.payTopAnnual)}</div>
+        </div>
+      </div>
+      {bahCompanion ? (
+        <div className="jp-stat-grid" style={{marginTop: '1rem'}}>
+          <div className="jp-stat">
+            <div className="jp-stat-label">Est. total comp ({bahCompanion.label})</div>
+            <div className="jp-stat-value">
+              {formatUsd(row.payMidAnnual + bahCompanion.monthly * 12)}
+            </div>
+            <p className="jp-muted">
+              Mid-career taxable base {formatUsd(row.payMidAnnual)}/yr + tax-free BAH{' '}
+              {formatUsd(bahCompanion.monthly)}/mo (with dependents)
+            </p>
+          </div>
         </div>
       ) : null}
     </div>
@@ -481,6 +569,24 @@ export function ZipIncomeDetail({
           <div className="jp-stat-label">Average wages & salaries</div>
           <div className="jp-stat-value">{formatUsd(display.avgWages)}</div>
         </div>
+        {display.medianRent != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Median gross rent (ACS 2024)</div>
+            <div className="jp-stat-value">{formatUsd(display.medianRent)}/mo</div>
+          </div>
+        ) : null}
+        {display.medianHomeValue != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Median home value (ACS 2024)</div>
+            <div className="jp-stat-value">{formatUsd(display.medianHomeValue)}</div>
+          </div>
+        ) : null}
+        {display.rentToIncome != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Rent-to-income (median rent ÷ monthly AGI)</div>
+            <div className="jp-stat-value">{(display.rentToIncome * 100).toFixed(0)}%</div>
+          </div>
+        ) : null}
         {display.share200kPlus != null ? (
           <div className="jp-stat">
             <div className="jp-stat-label">Share at $200k+ wages (top bracket proxy)</div>

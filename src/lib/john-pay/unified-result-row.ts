@@ -12,7 +12,9 @@ export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 
     record.kind === 'panynj-agency' ||
     record.kind === 'nj' ||
     record.kind === 'nj-agency' ||
-    record.kind === 'ny-state-schedule'
+    record.kind === 'ny-state-schedule' ||
+    record.kind === 'ny-authorities' ||
+    record.kind === 'ny-authorities-agency'
   ) {
     return 'nyc'
   }
@@ -22,7 +24,8 @@ export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 
     record.kind === 'federal-congress' ||
     record.kind === 'federal-judge' ||
     record.kind === 'federal-usps' ||
-    record.kind === 'federal-bah'
+    record.kind === 'federal-bah' ||
+    record.kind === 'federal-military-base-pay'
   ) {
     return 'federal'
   }
@@ -47,6 +50,9 @@ export function formatVolumeLabel(kind: UnifiedSearchKind, count: number | null 
     case 'panynj-agency':
     case 'nj':
     case 'nj-agency':
+      return n === 1 ? '1 employee' : `${n.toLocaleString('en-US')} employees`
+    case 'ny-authorities':
+    case 'ny-authorities-agency':
       return n === 1 ? '1 employee' : `${n.toLocaleString('en-US')} employees`
     case 'federal':
     case 'federal-agency':
@@ -95,6 +101,8 @@ function payCaption(record: UnifiedSearchRecord): string {
       return 'top step pay'
     case 'federal-bah':
       return 'annualized BAH'
+    case 'federal-military-base-pay':
+      return 'top base pay (annual)'
     case 'zip-income':
       return 'avg AGI'
     case 'job':
@@ -151,6 +159,7 @@ export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | nul
     record.kind === 'mta-agency' ||
     record.kind === 'panynj-agency' ||
     record.kind === 'nj-agency' ||
+    record.kind === 'ny-authorities-agency' ||
     record.kind === 'federal-agency'
   ) {
     const agencyParts: string[] = []
@@ -161,7 +170,8 @@ export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | nul
       (record.kind === 'nyc-agency' ||
         record.kind === 'mta-agency' ||
         record.kind === 'panynj-agency' ||
-        record.kind === 'nj-agency') &&
+        record.kind === 'nj-agency' ||
+        record.kind === 'ny-authorities-agency') &&
       record.secondaryStat != null &&
       record.secondaryStat > 0
     ) {

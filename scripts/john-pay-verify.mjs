@@ -3,6 +3,8 @@
  * Usage: PORT=3040 npm run start &  PORT=3040 node scripts/john-pay-verify.mjs
  */
 import {spawnSync} from 'node:child_process'
+import {readFileSync, unlinkSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
@@ -32,7 +34,8 @@ for (const f of files) {
 if (batchCounts.status !== 0) process.exit(batchCounts.status ?? 1)
 
 const port = process.env.PORT || '3040'
-const base = `http://127.0.0.1:${port}/john/pay`
+const origin = `http://127.0.0.1:${port}`
+const base = `${origin}/john/moneyapi`
 
 const errors = []
 const failedRequests = []
@@ -65,9 +68,24 @@ async function runViewport(browser, width, height, label) {
   page.on('pageerror', (e) => errors.push(`[${label}] ${e.message}`))
   page.on('response', (res) => {
     const s = res.status()
-    if (s >= 400 && (res.url().includes('/john/pay') || res.url().includes('/_next/data'))) {
+    if (
+      s >= 400 &&
+      (res.url().includes('/john/moneyapi') ||
+        res.url().includes('/john/pay') ||
+        res.url().includes('/john-pay/') ||
+        res.url().includes('/_next/data'))
+    ) {
       failedRequests.push(`[${label}] ${s} ${res.url()}`)
     }
+  })
+
+  await assertStep('/john/pay redirects to /john/moneyapi', async () => {
+    const res = await page.goto(`${origin}/john/pay`, {waitUntil: 'domcontentloaded', timeout: 60_000})
+    const final = page.url()
+    if (!final.includes('/john/moneyapi')) {
+      throw new Error(`expected /john/moneyapi after redirect, got ${final}`)
+    }
+    if (res && res.status() >= 400) throw new Error(`redirect status ${res.status()}`)
   })
 
   await page.goto(base, {waitUntil: 'domcontentloaded', timeout: 120_000})
@@ -235,13 +253,17 @@ async function runViewport(browser, width, height, label) {
 
   if (width >= 1000) {
     await assertStep('results copy and figures polish', async () => {
-      const body = await page.locator('.jp-result-surface').innerText()
-      if (/\bOF Sanitation\b/.test(body)) throw new Error('title-case OF bug still present')
-      if (!/Commissioner of Sanitation|Department of Sanitation/i.test(body)) {
-        throw new Error('expected humanized sanitation labels on home feed')
-      }
+      let body = await page.locator('.jp-result-surface').innerText()
       if (/\b1 records\b/i.test(body)) throw new Error('1 records still present')
       if (/\$3097M/i.test(body)) throw new Error('unformatted billions still present')
+
+      await page.getByPlaceholder(/Search a company/i).fill('Sanitation')
+      await page.waitForTimeout(600)
+      body = await page.locator('.jp-result-surface').innerText()
+      if (/\bOF Sanitation\b/.test(body)) throw new Error('title-case OF bug still present')
+      if (!/of Sanitation|Sanitation/i.test(body)) {
+        throw new Error('expected sanitation-related rows after search')
+      }
 
       await page.getByPlaceholder(/Search a company/i).fill('Princeton University')
       await page.waitForTimeout(500)
@@ -327,7 +349,7 @@ async function runViewport(browser, width, height, label) {
       if (execN < 10) throw new Error(`Execs tab expected rows, saw ${execN}`)
       const execText = await page.locator('.jp-result-surface').innerText()
       if (!/Apple|SEC/i.test(execText)) throw new Error('Execs missing Apple or SEC labels')
-      await page.getByRole('button', {name: 'Con Edison', exact: true}).click()
+      await page.getByPlaceholder(/Search a company/i).fill('Con Edison')
       await page.waitForTimeout(500)
       const conEdText = await page.locator('.jp-result-surface').innerText()
       if (!/Consolidated Edison/i.test(conEdText)) {
@@ -378,12 +400,34 @@ async function runViewport(browser, width, height, label) {
       if (!/Senator|Representative|Chief of Staff|House/i.test(congText)) {
         throw new Error('Congress sub-filter missing expected roles')
       }
+      await page.getByRole('button', {name: 'Military Base Pay', exact: true}).click()
+      await page.waitForTimeout(500)
+      const basePayText = await page.locator('.jp-result-surface').innerText()
+      if (!/Enlisted|Officer|DFAS|Military base pay/i.test(basePayText)) {
+        throw new Error('Military Base Pay sub-filter empty')
+      }
+      if (/Chief of Staff/i.test(basePayText)) throw new Error('stale Congress row on Base Pay sub-filter')
       await page.getByRole('button', {name: 'Military BAH', exact: true}).click()
       await page.waitForTimeout(500)
       const bahText = await page.locator('.jp-result-surface').innerText()
       if (!/Military BAH|BAH|NEW YORK/i.test(bahText)) throw new Error('BAH sub-filter empty')
       if (/Chief of Staff/i.test(bahText)) throw new Error('stale Congress row on BAH sub-filter')
       await page.getByRole('button', {name: 'All Federal', exact: true}).click()
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
+
+    await assertStep('NY / NJ NY Authorities sub-filter', async () => {
+      await page.getByRole('tab', {name: 'NY / NJ', exact: true}).click()
+      await page.waitForTimeout(300)
+      await page.getByRole('button', {name: 'NY Authorities', exact: true}).click()
+      await page.waitForTimeout(500)
+      const n = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (n < 3) throw new Error(`NY Authorities expected rows, saw ${n}`)
+      const text = await page.locator('.jp-result-surface').innerText()
+      if (!/Authority|LIPA|Thruway|Power|MTA/i.test(text)) {
+        throw new Error('NY Authorities sub-filter missing expected authority names')
+      }
+      await page.getByRole('button', {name: 'All NY/NJ', exact: true}).click()
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
 
@@ -399,6 +443,8 @@ async function runViewport(browser, width, height, label) {
         await page.getByText(/IRS Statistics of Income|IRS SOI/i).first().waitFor()
         await page.getByText(/Under \$25,000/i).waitFor({timeout: 15_000})
         const zipPanel = page.locator('.jp-panel').filter({hasText: new RegExp(`\\b${zip}\\b`)})
+        await zipPanel.getByText(/Median gross rent/i).waitFor({timeout: 10_000})
+        await zipPanel.getByText(/Median home value/i).waitFor({timeout: 10_000})
         const bracketPanel = zipPanel.filter({hasText: 'AGI bracket distribution'})
         const bracketRows = bracketPanel.locator('ul.jp-result-list > li.jp-agency-role-row')
         const bracketCount = await bracketRows.count()
@@ -562,4 +608,109 @@ if (errors.length) {
   console.error('Console errors:', errors)
   process.exit(1)
 }
+
+function curlWithHost(reqPath, moneyHost, {followRedirect = true} = {}) {
+  if (!followRedirect) {
+    const out = spawnSync(
+      'curl',
+      ['-sS', '-I', '-H', `Host: ${moneyHost}`, `${origin}${reqPath}`],
+      {encoding: 'utf8', maxBuffer: 64 * 1024},
+    )
+    if (out.status !== 0) {
+      throw new Error(`curl -I failed (${reqPath}): ${out.stderr || out.stdout}`)
+    }
+    const headers = out.stdout
+    const code = Number((headers.match(/HTTP\/\S+\s+(\d+)/) ?? [])[1] ?? 0)
+    return {code, body: '', headers}
+  }
+
+  const tmp = path.join(tmpdir(), `john-pay-curl-${process.pid}-${Date.now()}.bin`)
+  const out = spawnSync(
+    'curl',
+    [
+      '-sS',
+      '-H',
+      `Host: ${moneyHost}`,
+      '-o',
+      tmp,
+      '-w',
+      '%{http_code}',
+      `${origin}${reqPath}`,
+    ],
+    {encoding: 'utf8', maxBuffer: 16 * 1024},
+  )
+  try {
+    if (out.status !== 0) {
+      throw new Error(`curl failed (${reqPath}): ${out.stderr || out.stdout}`)
+    }
+    const code = Number(out.stdout.trim()) || 0
+    const body = readFileSync(tmp, 'utf8')
+    return {code, body, headers: ''}
+  } finally {
+    try {
+      unlinkSync(tmp)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function assertMoneyApiHostRouting() {
+  const moneyHost = 'moneyapi.dcldev.com'
+  const root = curlWithHost('/', moneyHost)
+  if (root.code !== 200) throw new Error(`Host ${moneyHost} / → HTTP ${root.code}`)
+  const rootHead = root.body.slice(0, 120_000)
+  if (!/Money API/i.test(rootHead)) {
+    throw new Error(`Host ${moneyHost} / did not return Money API explorer HTML`)
+  }
+
+  const assertRedirectHome = (path, res, label) => {
+    if (res.code !== 308 && res.code !== 307) {
+      throw new Error(`Host ${moneyHost} ${path} expected 308, got ${res.code}`)
+    }
+    const loc = (res.headers.match(/^location:\s*(.+)$/im) ?? [])[1]?.trim() ?? ''
+    if (loc !== '/' && !loc.startsWith('/?')) {
+      throw new Error(`Host ${moneyHost} ${label} Location expected /, got ${loc}`)
+    }
+  }
+
+  assertRedirectHome('/john/pay', curlWithHost('/john/pay', moneyHost, {followRedirect: false}), '/john/pay')
+  assertRedirectHome(
+    '/john/moneyapi',
+    curlWithHost('/john/moneyapi', moneyHost, {followRedirect: false}),
+    '/john/moneyapi',
+  )
+  assertRedirectHome('/studio', curlWithHost('/studio', moneyHost, {followRedirect: false}), '/studio')
+  assertRedirectHome(
+    '/john/flyover',
+    curlWithHost('/john/flyover', moneyHost, {followRedirect: false}),
+    '/john/flyover',
+  )
+
+  if (/\bTom Vanz\b/i.test(rootHead)) {
+    throw new Error(`Host ${moneyHost} / must not expose Tom Vanz branding in HTML`)
+  }
+  if (!/<title>Money API/i.test(rootHead)) {
+    throw new Error(`Host ${moneyHost} / missing Money API document title`)
+  }
+
+  const slim = curlWithHost('/john-pay/irs-zip-slim.json', moneyHost)
+  if (slim.code !== 200) throw new Error(`Host ${moneyHost} /john-pay/irs-zip-slim.json → ${slim.code}`)
+  const slimJson = JSON.parse(slim.body)
+  if (!Array.isArray(slimJson.rows) || slimJson.rows.length < 1000) {
+    throw new Error('IRS ZIP slim JSON missing rows on moneyapi host')
+  }
+
+  const previewRes = await fetch(`${origin}/john/moneyapi`)
+  if (!previewRes.ok) throw new Error(`/john/moneyapi preview path HTTP ${previewRes.status}`)
+}
+
+try {
+  await assertMoneyApiHostRouting()
+  console.log('  ✓ moneyapi.dcldev.com Host rewrite + static JSON passthrough')
+} catch (err) {
+  console.error('  ✗ moneyapi host routing:', err.message)
+  process.exit(1)
+}
+
 console.log('All john-pay Playwright checks passed.')

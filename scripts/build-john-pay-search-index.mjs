@@ -89,6 +89,7 @@ async function main() {
   const mta = await readJson('mta-payroll.json').catch(() => ({rows: []}))
   const panynj = await readJson('panynj-payroll.json').catch(() => ({rows: []}))
   const nj = await readJson('nj-payroll.json').catch(() => ({rows: []}))
+  const nyAuthorities = await readJson('ny-authorities-payroll.json').catch(() => ({rows: []}))
   const prevailing = await readJson('nyc-prevailing-wage.json').catch(() => ({rows: []}))
   const nyState = await readJson('ny-state-salary-schedules.json').catch(() => ({rows: []}))
   const federal = await readJson('federal-pay.json').catch(() => ({rows: []}))
@@ -412,6 +413,14 @@ async function main() {
   indexPayrollBundle(mta, 'mta', 'mta', 'mta-agency', 'MTA', 'mta nyct lirr')
   indexPayrollBundle(panynj, 'panynj', 'panynj', 'panynj-agency', 'Port Authority', 'panynj')
   indexPayrollBundle(nj, 'nj', 'nj', 'nj-agency', 'NJ', 'nj transit turnpike')
+  indexPayrollBundle(
+    nyAuthorities,
+    'ny-auth',
+    'ny-authorities',
+    'ny-authorities-agency',
+    'NY Authorities',
+    'ny state authority lipa nypa thruway nassau suffolk westchester',
+  )
 
   for (const row of prevailing.rows ?? []) {
     records.push(
@@ -603,6 +612,28 @@ async function main() {
         }),
       )
     }
+    for (const row of batch2.militaryBasePay?.rows ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-mil:${row.id}`,
+          kind: 'federal-military-base-pay',
+          title: row.role,
+          subtitle: row.subtitle,
+          badge: 'Military base pay',
+          pay: row.payTopAnnual,
+          records: row.payStartAnnual,
+          secondaryStat: row.payMidAnnual,
+          secondaryLabel: `Mid-career ${row.payMidAnnual.toLocaleString()}/yr base`,
+          sortKeys: {
+            pay: row.payTopAnnual,
+            volume: row.payStartAnnual,
+            title: row.grade.toLowerCase(),
+          },
+          detailKey: row.id,
+          searchText: `${row.role} ${row.grade} dfas military basic pay base bah`,
+        }),
+      )
+    }
   }
 
   // ZIP income search records ship in /john-pay/irs-zip-slim.json (lazy-loaded in the UI).
@@ -752,6 +783,7 @@ async function main() {
       mta: mta.sourceUrl ?? null,
       panynj: panynj.sourceUrl ?? null,
       nj: nj.sources ?? null,
+      nyAuthorities: nyAuthorities.sourceUrl ?? null,
       prevailing: prevailing.sourceUrl ?? null,
       nyState: nyState.sources ?? null,
       federal: federal.sourceZipUrl ?? null,

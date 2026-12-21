@@ -127,6 +127,9 @@ export type UnifiedSearchKind =
   | 'federal-judge'
   | 'federal-usps'
   | 'federal-bah'
+  | 'federal-military-base-pay'
+  | 'ny-authorities'
+  | 'ny-authorities-agency'
   | 'zip-income'
   | 'nonprofit'
   | 'sec-company'
@@ -309,6 +312,9 @@ export type IrsZipIncomeRow = {
   totalReturns: number
   avgAgi: number
   avgWages: number
+  medianRent?: number | null
+  medianHomeValue?: number | null
+  rentToIncome?: number | null
   share200kPlus: number | null
   share100kPlus: number
   brackets?: IrsZipIncomeBracket[]
@@ -386,13 +392,37 @@ export type FederalBahGradeRow = {
   sourceLabel: string
 }
 
+export type FederalMilitaryBasePayRow = {
+  id: string
+  grade: string
+  role: string
+  subtitle: string
+  payStartMonthly: number
+  payMidMonthly: number
+  payTopMonthly: number
+  payStartAnnual: number
+  payMidAnnual: number
+  payTopAnnual: number
+  sourceUrl: string
+  sourceLabel: string
+}
+
 export type JohnPayMapLayers = {
   generatedAt: string
   geocodeSource: string
   irsZip?: {
     taxYear: number
     sourceUrl: string
-    points: {zip: string; lat: number; lng: number; avgAgi: number; returns: number; state: string}[]
+    points: {
+      zip: string
+      lat: number
+      lng: number
+      avgAgi: number
+      medianRent?: number | null
+      medianHomeValue?: number | null
+      returns: number
+      state: string
+    }[]
   }
   metros: {id: string; label: string; lat: number; lng: number}[]
   bls: {

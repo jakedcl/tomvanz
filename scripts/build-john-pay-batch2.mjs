@@ -19,6 +19,8 @@ import {
   fetchText,
   slugify,
 } from './john-pay-ingest-common.mjs'
+import {assertCensusSamples, loadCensusZctaHousing} from './john-pay-census-acs.mjs'
+import {buildMilitaryBasePayRows} from './john-pay-military-base-pay.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
@@ -35,6 +37,8 @@ const SOURCES = {
   irsZipAgi: 'https://www.irs.gov/pub/irs-soi/23zpallagi.csv',
   zctaCentroidsZip:
     'https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_zcta_national.zip',
+  censusAcsZcta: 'https://api.census.gov/data/2024/acs/acs5?get=NAME,B25064_001E,B25077_001E&for=zip%20code%20tabulation%20area:*',
+  militaryPayChart: 'https://www.navycs.com/charts/2026-military-pay-chart.html',
 }
 
 const IRS_BRACKET_LABELS = {
@@ -507,7 +511,7 @@ async function loadZctaCentroids() {
   return map
 }
 
-async function buildIrsZipIncome() {
+async function buildIrsZipIncome(censusByZip) {
   const dest = path.join(CACHE_DIR, '23zpallagi.csv')
   if (!existsSync(dest)) {
     console.log('  Downloading IRS SOI ZIP AGI…')
@@ -608,6 +612,14 @@ async function buildIrsZipIncome() {
     const geo = zcta.get(rec.zip)
     if (!geo) continue
 
+    const census = censusByZip.get(rec.zip) ?? {}
+    const medianRent = census.medianRent ?? null
+    const medianHomeValue = census.medianHomeValue ?? null
+    let rentToIncome = null
+    if (medianRent != null && avgAgi > 0) {
+      rentToIncome = Math.round((medianRent / (avgAgi / 12)) * 1000) / 1000
+    }
+
     rows.push({
       id: rec.zip,
       zip: rec.zip,
@@ -618,6 +630,9 @@ async function buildIrsZipIncome() {
       totalReturns: Math.round(totalReturns),
       avgAgi,
       avgWages,
+      medianRent,
+      medianHomeValue,
+      rentToIncome,
       share200kPlus: Math.round(share200kPlus * 1000) / 1000,
       share100kPlus: Math.round(share100kPlus * 1000) / 1000,
       brackets,
@@ -656,6 +671,8 @@ async function buildIrsZipIncome() {
     lat: r.lat,
     lng: r.lng,
     avgAgi: r.avgAgi,
+    medianRent: r.medianRent,
+    medianHomeValue: r.medianHomeValue,
     returns: r.totalReturns,
     state: r.state,
   }))
@@ -692,8 +709,17 @@ async function main() {
   const bah = await buildBah()
   console.log('  bah MHA tables:', bah.mhaTables.length, 'grade rows:', bah.gradeRows.length)
 
+  console.log('2026 Military Base Pay (DFAS)…')
+  const militaryBasePay = await buildMilitaryBasePayRows()
+  console.log('  base pay grades:', militaryBasePay.rows.length)
+
+  console.log('Census ACS 2024 ZCTA housing…')
+  const censusByZip = await loadCensusZctaHousing({cacheDir: CACHE_DIR, fetchUa: FETCH_UA})
+  assertCensusSamples(censusByZip)
+  console.log('  zctas with housing:', censusByZip.size)
+
   console.log('IRS ZIP income TY2023…')
-  const irsZip = await buildIrsZipIncome()
+  const irsZip = await buildIrsZipIncome(censusByZip)
   console.log('  zips:', irsZip.stats.zips)
 
   const payload = {
@@ -704,6 +730,7 @@ async function main() {
     judges,
     usps,
     bah,
+    militaryBasePay,
     irsZipMeta: {
       taxYear: irsZip.taxYear,
       sourceUrl: irsZip.sourceUrl,

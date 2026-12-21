@@ -66,5 +66,11 @@ export function formatUnifiedRecordDisplay(
       subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
     }
   }
+  if (record.kind === 'ny-authorities' || record.kind === 'ny-authorities-agency') {
+    return {
+      title: formatNycJobTitle(record.title),
+      subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
+    }
+  }
   return {title: record.title, subtitle: record.subtitle}
 }

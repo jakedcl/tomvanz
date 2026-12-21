@@ -9,6 +9,7 @@ import {
   FederalBahDetail,
   FederalCongressDetail,
   FederalJudgeDetail,
+  FederalMilitaryBasePayDetail,
   FederalPayDetail,
   FederalUspsDetail,
   NjPrevailingWageDetail,
@@ -105,6 +106,12 @@ type PublicLookups = {
   uspsById: Map<string, FederalUspsRow>
   bahMhaById: Map<string, FederalBahMhaTable>
   bahGradeById: Map<string, FederalBahGradeRow>
+  militaryBaseById: Map<string, import('@/lib/john-pay/types').FederalMilitaryBasePayRow>
+  militaryBaseMidByGrade: Record<string, number>
+  bahMhaTables: FederalBahMhaTable[]
+  nyAuthRows: Map<string, RegionalPayrollRow>
+  nyAuthByAgency: Map<string, RegionalPayrollRow[]>
+  nyAuthMeta: {fiscalYearEnd: string; sourceUrl: string}
   zipById: Map<string, IrsZipIncomeRow>
   irsZipSource: string
   irsZipPublicPath: string
@@ -704,6 +711,35 @@ function DetailBody({
     return <NyStateScheduleDetail row={row} />
   }
 
+  if (detail.kind === 'ny-authorities-agency') {
+    const rows = lookups.nyAuthByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Authority not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="payroll"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        sourceLine={`NY State public authorities · FY ending ${lookups.nyAuthMeta.fiscalYearEnd.slice(0, 10)} (NY Open Data)`}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenPayrollRole={(detailKey) => onDetail({kind: 'ny-authorities', detailKey})}
+        variantKind="mta"
+      />
+    )
+  }
+
+  if (detail.kind === 'ny-authorities') {
+    const row = lookups.nyAuthRows.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Authority payroll row not found.</p>
+    return (
+      <RegionalPayrollDetail
+        row={row}
+        sourceLine={`NY public authority salaries · FY ${lookups.nyAuthMeta.fiscalYearEnd.slice(0, 4)}`}
+      />
+    )
+  }
+
   if (detail.kind === 'federal') {
     const row = lookups.federalByKey.get(detail.detailKey)
     if (!row) return <p className="jp-muted">Federal row not found.</p>
@@ -768,7 +804,28 @@ function DetailBody({
     const mha = lookups.bahMhaById.get(detail.detailKey) ?? null
     const grade = lookups.bahGradeById.get(detail.detailKey) ?? null
     if (!mha && !grade) return <p className="jp-muted">BAH record not found.</p>
-    return <FederalBahDetail mhaTable={mha} gradeRow={grade} />
+    return (
+      <FederalBahDetail
+        mhaTable={mha}
+        gradeRow={grade}
+        militaryBaseByGrade={lookups.militaryBaseMidByGrade}
+      />
+    )
+  }
+
+  if (detail.kind === 'federal-military-base-pay') {
+    const row = lookups.militaryBaseById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Military base pay row not found.</p>
+    const bahCompanion = (() => {
+      const table =
+        lookups.bahMhaById.get('bah-ny219') ??
+        lookups.bahMhaTables.find((t) => t.mha === 'NY219')
+      if (!table) return null
+      const monthly = table.withDependents[row.grade]
+      if (!monthly) return null
+      return {monthly, label: table.label}
+    })()
+    return <FederalMilitaryBasePayDetail row={row} bahCompanion={bahCompanion} />
   }
 
   if (detail.kind === 'zip-income') {
