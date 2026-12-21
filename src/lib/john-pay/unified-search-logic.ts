@@ -170,6 +170,7 @@ const FEDERAL_KINDS: UnifiedSearchKind[] = [
   'federal-usps',
   'federal-bah',
   'federal-military-base-pay',
+  'federal-gs-schedule',
 ]
 
 const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
@@ -203,7 +204,7 @@ export function datasetTabForKind(kind: UnifiedSearchKind): DatasetFilter | null
 
 const FEDERAL_SUBFILTER_KINDS: Record<FederalSubFilter, UnifiedSearchKind[] | null> = {
   all: null,
-  gs: ['federal', 'federal-agency'],
+  gs: ['federal', 'federal-agency', 'federal-gs-schedule'],
   congress: ['federal-congress'],
   judges: ['federal-judge'],
   usps: ['federal-usps'],

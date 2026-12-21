@@ -90,7 +90,7 @@ function payCaption(record: UnifiedSearchRecord): string {
     case 'sports-contract':
       return 'annual salary'
     case 'ny-state-schedule':
-      return 'Step 1 scale'
+      return 'pay schedule'
     case 'federal':
     case 'federal-agency':
     case 'federal-judge':

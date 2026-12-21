@@ -1,6 +1,6 @@
 # AGENTS.md — tomvanz
 
-Personal site for Tom Vanz (tomvanz.com): MapLibre map of trips, pins and GPX tracks at `/` (and `/map`, which carries shared-link query strings), the Video compressor (Drone) at `/droneclips`, and embedded Sanity Studio at `/studio`.
+Personal site for Tom Vanz (tomvanz.com): MapLibre map of trips, pins and GPX tracks at `/` (and `/map`, which carries shared-link query strings), the Video compressor (Drone) at `/droneclips`, embedded Sanity Studio at `/studio`, and the Money API at `/john/moneyapi` (also served on `moneyapi.dcldev.com` via `src/proxy.ts`).
 
 ## Stack (`package.json`)
 
@@ -10,14 +10,15 @@ This Next.js version has breaking changes; check `node_modules/next/dist/docs` b
 
 ## Layout
 
-- `src/app/(site)/` map site; `src/app/studio/` embedded Studio
-- `src/components/`, `src/lib/`
+- `src/app/(site)/` map site; `src/app/studio/` embedded Studio; `src/app/john/moneyapi/` Money API
+- `src/components/`, `src/lib/` (`src/components/john-pay/`, `src/lib/john-pay/` for Money API only — not `src/components/john/` flyover UI)
 - `src/sanity/` schemaTypes, structure
 - `scripts/copy-maplibre-worker.mjs` runs before dev and build
+- `scripts/build-john-pay-*.mjs` ingest and emit Money API JSON; `docs/money-api.md` describes the pipeline
 
 ## Commands
 
-From the repo root: `npm install && npm run dev`; `npm run build`; `npm run lint`; `npm run typegen` after schema or GROQ query changes.
+From the repo root: `npm install && npm run dev`; `npm run build`; `npm run lint`; `npm run typegen` after schema or GROQ query changes. After Money API ingest or search changes: `npm run build:john-pay` (includes search validation, client chunks, and display-label validation).
 
 ## Content
 
@@ -36,6 +37,14 @@ Sanity project and dataset come from `NEXT_PUBLIC_SANITY_PROJECT_ID` and `NEXT_P
 - Track colors come from the activity field: bike blue, hike green.
 - 3D flyover: with the map tilted past 20° and terrain on, flights draw as tubes floating at their real altitude (a three.js custom layer, `src/components/flyover/`, loaded on demand; altitude = terrain at takeoff + exaggeration × height above takeoff, never under the ground). Tracks come thinned from `/api/flights/tracks`. The replay (`src/lib/flyover/replay-controller.ts`) drives the marker, the follow camera and the profile cursors; the 2D lines are untouched. Flight paths use one accent color (`src/lib/flight-color.ts`).
 - Map filters (`src/lib/map-filters.ts`): every pill belongs to the ground world (Ground photos, bike, hike, other) or the aerial world (Aerial photos, Flights). Once one is chosen the other world's pills are greyed out, and the world also limits the photos shown. Change filters only through `toggleGroup` / `toggleKind` / `toggleAircraft` so that stays true.
+
+## Money API
+
+- Routes: `/john/moneyapi` (canonical UI), `/john/pay` → redirect; `moneyapi.dcldev.com` rewrites `/` to Money API in `src/proxy.ts` with passthrough for `/data`, `/john-pay`, and `/_next`.
+- Data: `src/data/john-pay/` build artifacts; browser loads `public/data/john-pay/manifest.json` and lazy tab chunks. Full pay schedule matrices live in `public/data/john-pay/schedules/*.json`.
+- Search index dedupes list rows (`scripts/john-pay-dedupe.mjs`). Pay schedules (FDNY, UPS, UAW, PEF/CSEA/Trooper, OPM GS 2026, military, USPS, NYPD/DSNY) are **one unified search row each** with ladders in `PayScheduleDetail`.
+- Update the Sources dropdown (`MoneyApiSourcesDisclosure.tsx`) when adding datasets or changing vintages. Keep `build-john-pay-search-index.mjs` `sources` metadata aligned.
+- Smoke: `PORT=3040 node scripts/john-pay-verify.mjs` after UI or data changes.
 
 ## Repo facts
 

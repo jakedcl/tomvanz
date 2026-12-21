@@ -4,6 +4,7 @@ import {AgencyPanel} from '@/components/john-pay/AgencyPanel'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
 import type {PayDetailState} from '@/components/john-pay/JohnPayExplorer'
 import {JobPanel} from '@/components/john-pay/JobPanel'
+import {LazyPayScheduleDetail} from '@/components/john-pay/PayScheduleDetail'
 import {humanizeLabel} from '@/components/john-pay/display'
 import {
   FederalBahDetail,
@@ -735,6 +736,8 @@ function DetailBody({
   }
 
   if (detail.kind === 'ny-state-schedule') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (schedule) return <LazyPayScheduleDetail stub={schedule} />
     const row = lookups.nyStateById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">Salary schedule not found.</p>
     return <NyStateScheduleDetail row={row} />
@@ -794,6 +797,8 @@ function DetailBody({
   }
 
   if (detail.kind === 'union-scale') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (schedule) return <LazyPayScheduleDetail stub={schedule} />
     const row = lookups.unionScaleById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">Union scale not found.</p>
     return <UnionScaleDetail row={row} />
@@ -824,9 +829,17 @@ function DetailBody({
   }
 
   if (detail.kind === 'federal-usps') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (schedule) return <LazyPayScheduleDetail stub={schedule} />
     const row = lookups.uspsById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">USPS record not found.</p>
     return <FederalUspsDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-gs-schedule') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (!schedule) return <p className="jp-muted">GS schedule not found.</p>
+    return <LazyPayScheduleDetail stub={schedule} />
   }
 
   if (detail.kind === 'federal-bah') {
@@ -843,6 +856,8 @@ function DetailBody({
   }
 
   if (detail.kind === 'federal-military-base-pay') {
+    const schedule = lookups.payScheduleById.get(detail.detailKey)
+    if (schedule) return <LazyPayScheduleDetail stub={schedule} />
     const row = lookups.militaryBaseById.get(detail.detailKey)
     if (!row) return <p className="jp-muted">Military base pay row not found.</p>
     const bahCompanion = (() => {

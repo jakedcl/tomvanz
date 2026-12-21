@@ -13,6 +13,45 @@ async function readJson(name) {
   return JSON.parse(await readFile(path.join(OUT_DIR, name), 'utf8'))
 }
 
+/** @param {import('../src/lib/john-pay/types').PaySchedulesBundle} bundle */
+async function publishPayScheduleDetailChunks(bundle) {
+  const schedules = bundle?.schedules ?? []
+  if (!schedules.length) return bundle
+  const dir = path.join(PUBLIC_CHUNKS, 'schedules')
+  await mkdir(dir, {recursive: true})
+  for (const schedule of schedules) {
+    await writeFile(
+      path.join(dir, `${schedule.id}.json`),
+      JSON.stringify(schedule),
+    )
+  }
+  return {
+    ...bundle,
+    schedules: schedules.map((schedule) => ({
+      id: schedule.id,
+      listKind: schedule.listKind,
+      title: schedule.title,
+      subtitle: schedule.subtitle,
+      badge: schedule.badge,
+      summaryLine: schedule.summaryLine,
+      payMin: schedule.payMin,
+      payMax: schedule.payMax,
+      sourceUrl: schedule.sourceUrl,
+      sourceLabel: schedule.sourceLabel,
+      notes: schedule.notes,
+      searchText: schedule.searchText,
+      metroId: schedule.metroId,
+      detailChunk: `schedules/${schedule.id}.json`,
+      tracks: [],
+      variants: schedule.variants?.map((v) => ({
+        id: v.id,
+        label: v.label,
+        tracks: [],
+      })),
+    })),
+  }
+}
+
 /** @param {import('../src/lib/john-pay/types').UnifiedSearchRecord[]} records */
 function buildHomePool(records) {
   const perKind = 7
@@ -89,6 +128,7 @@ function bundleSlice(tab, data) {
         prevailing: data.prevailing,
         njPrevailing: data.njPrevailing,
         unionScales: data.unionScales,
+        paySchedules: data.paySchedules,
       }
     case 'nyc':
       return {
@@ -98,6 +138,7 @@ function bundleSlice(tab, data) {
         nj: data.nj,
         nyAuthorities: data.nyAuthorities,
         nyState: data.nyState,
+        paySchedules: data.paySchedules,
       }
     case 'federal':
       return {
@@ -106,6 +147,7 @@ function bundleSlice(tab, data) {
           rows: data.federal.rows,
         },
         federalBatch2: data.federalBatch2,
+        paySchedules: data.paySchedules,
       }
     case 'healthcare':
       return {
@@ -167,6 +209,11 @@ async function main() {
     secMetrics: await readJson('sec-company-metrics.json'),
     secExec: await readJson('sec-exec-pay.json'),
     unionScales: await readJson('union-scales.json'),
+    paySchedules: await readJson('pay-schedules.json').catch(() => ({
+      generatedAt: '',
+      sources: {},
+      schedules: [],
+    })),
     njPrevailing: await readJson('nj-prevailing-wage.json'),
     sports: await readJson('sports-contracts.json'),
     irsZip: await readJson('irs-zip-income-index.json'),
@@ -188,6 +235,8 @@ async function main() {
       nycContracts: [],
     })),
   }
+
+  data.paySchedules = await publishPayScheduleDetailChunks(data.paySchedules)
 
   /** @param {import('../src/lib/john-pay/types').UnifiedSearchRecord[]} records */
   function buildCompareStarters(records) {

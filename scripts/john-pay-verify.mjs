@@ -110,7 +110,7 @@ async function runViewport(browser, width, height, label) {
         const match = text.match(/([\d,]+)\s+results?/)
         if (!match) return false
         const n = Number(match[1].replace(/,/g, ''))
-        return n >= 8140
+        return n >= 8080
       },
       {timeout: 90_000},
     )
@@ -457,12 +457,12 @@ async function runViewport(browser, width, height, label) {
       await page.getByRole('button', {name: 'NY State', exact: true}).click()
       await page.waitForTimeout(600)
       const nyCountLine = (await page.locator('.jp-results-count').textContent())?.trim() ?? ''
-      if (!/\b3\s+results?\b/.test(nyCountLine)) {
-        throw new Error(`NY State header expected 3 results, got: ${nyCountLine}`)
+      if (!/\b5\s+results?\b/.test(nyCountLine)) {
+        throw new Error(`NY State header expected 5 schedule rows, got: ${nyCountLine}`)
       }
       const nyRows = page.locator('.jp-result-surface .jp-result-row')
       const nyN = await nyRows.count()
-      if (nyN !== 3) throw new Error(`NY State expected 3 <li> rows, saw ${nyN}`)
+      if (nyN !== 5) throw new Error(`NY State expected 5 schedule rows, saw ${nyN}`)
       const nyTexts = await nyRows.allTextContents()
       if (nyTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
         throw new Error('stale Port Authority row still visible on NY State sub-filter')
@@ -540,6 +540,34 @@ async function runViewport(browser, width, height, label) {
       if (/Elevator Constructor/i.test(nbaText)) {
         throw new Error('stale union row on NBA sports sub-filter')
       }
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
+
+    await assertStep('Integrated pay schedule detail ladders', async () => {
+      await page.getByRole('tab', {name: 'Unions', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByRole('button', {name: 'Union Scales', exact: true}).click()
+      await page.getByPlaceholder(/Search a company/i).fill('FDNY')
+      await page.waitForTimeout(600)
+      await page.locator('.jp-result-row').filter({hasText: /FDNY Firefighter/i}).first().click()
+      await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 15_000})
+      await page.locator('.jp-step-table').waitFor({timeout: 15_000})
+      await page.getByRole('heading', {name: 'Promotion maximums'}).waitFor()
+      await page.getByText(/\$130,260|130,260/).first().waitFor()
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+
+      await page.getByRole('tab', {name: 'Federal', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByPlaceholder(/Search a company/i).fill('General Schedule')
+      await page.waitForTimeout(600)
+      await page.locator('.jp-result-row').filter({hasText: /Federal General Schedule/i}).first().click()
+      await page.locator('.jp-step-table').waitFor({timeout: 15_000})
+      const gradeSelect = page.locator('.jp-schedule-select').last()
+      await gradeSelect.waitFor()
+      await gradeSelect.selectOption({label: 'GS-13'})
+      await page.waitForTimeout(400)
+      await page.getByRole('cell', {name: 'Step 1', exact: true}).waitFor()
+      await page.getByRole('button', {name: '← Back to Search'}).click()
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
 

@@ -25,6 +25,7 @@ import type {
   GovernmentContractsBundle,
   MoneyApiCompareStarter,
   UnionScaleRow,
+  PaySchedulesBundle,
   UnifiedSearchIndex,
 } from '@/lib/john-pay/types'
 
@@ -47,6 +48,7 @@ export type JohnPayPublicBundle = {
   secMetrics: {companies: SecCompanyMetrics[]}
   secExec: {sourceUrl: string; rows: SecExecPayRow[]}
   unionScales: {rows: UnionScaleRow[]}
+  paySchedules: PaySchedulesBundle
   njPrevailing: {sourceUrl: string; rows: PrevailingWageRow[]}
   sports: SportsContractsBundle
   federalBatch2: {

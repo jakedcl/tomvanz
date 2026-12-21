@@ -28,6 +28,7 @@ export function mergePublicBundles(
     secMetrics: {companies: []},
     secExec: {sourceUrl: '', rows: []},
     unionScales: {rows: []},
+    paySchedules: {generatedAt: '', sources: {}, schedules: []},
     njPrevailing: {sourceUrl: '', rows: []},
     sports: {
       generatedAt: '',
@@ -94,6 +95,7 @@ export function mergePublicBundles(
       secMetrics: part.secMetrics ?? acc.secMetrics,
       secExec: part.secExec ?? acc.secExec,
       unionScales: part.unionScales ?? acc.unionScales,
+      paySchedules: part.paySchedules ?? acc.paySchedules,
       njPrevailing: part.njPrevailing ?? acc.njPrevailing,
       sports: part.sports ?? acc.sports,
       federalBatch2: nextFederalBatch2,
@@ -169,6 +171,9 @@ export function buildPublicLookups(
   const zipById = new Map<string, IrsZipIncomeRow>((zipSlimRows ?? []).map((r) => [r.id, r]))
   const secExecById = new Map(publicBundle.secExec.rows.map((r) => [r.id, r]))
   const unionScaleById = new Map(publicBundle.unionScales.rows.map((r) => [r.id, r]))
+  const payScheduleById = new Map(
+    (publicBundle.paySchedules?.schedules ?? []).map((r) => [r.id, r]),
+  )
   const njPrevailingById = new Map(publicBundle.njPrevailing.rows.map((r) => [r.id, r]))
   const sportsById = new Map(
     (sportsSlimRows ?? publicBundle.sports.rows).map((r) => [r.id, r]),
@@ -228,6 +233,7 @@ export function buildPublicLookups(
     irsZipPublicPath: publicBundle.irsZip.publicPath,
     secExecById,
     unionScaleById,
+    payScheduleById,
     njPrevailingById,
     njPrevailingSource: publicBundle.njPrevailing.sourceUrl,
     sportsById,

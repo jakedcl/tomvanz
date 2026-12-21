@@ -70,6 +70,7 @@ export type PublicLookups = {
   irsZipPublicPath: string
   secExecById: Map<string, SecExecPayRow>
   unionScaleById: Map<string, UnionScaleRow>
+  payScheduleById: Map<string, import('@/lib/john-pay/types').PaySchedule>
   njPrevailingById: Map<string, PrevailingWageRow>
   njPrevailingSource: string
   sportsById: Map<string, SportsContractRow>

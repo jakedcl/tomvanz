@@ -6,79 +6,112 @@ const SOURCE_GROUPS: {heading: string; items: string[]}[] = [
   {
     heading: 'Companies & Execs',
     items: [
-      'DOL H-1B LCA disclosures (FY2026 Q4)',
-      'SEC EDGAR XBRL company facts',
-      'SEC CEO/PEO comp (CY2025/2026)',
+      'U.S. DOL H-1B Labor Condition Application disclosures (FY2026 Q4)',
+      'SEC EDGAR XBRL company facts (revenue, headcount)',
+      'SEC DEF 14A named executive officer compensation (latest filings in index)',
     ],
   },
   {
-    heading: 'Jobs & Unions',
+    heading: 'Jobs',
     items: [
-      'BLS OEWS wage data',
+      'BLS Occupational Employment and Wage Statistics (OEWS official time-series bulk)',
       'BEA Regional Price Parities (metro & state)',
-      'NYC Comptroller FY2026–27 prevailing wages (§220/§230)',
-      'FDNY, UPS Teamsters, and UAW-GM scales',
     ],
   },
   {
-    heading: 'NY / NJ',
+    heading: 'Unions & prevailing wage',
     items: [
-      'NYC Citywide Payroll',
-      'MTA payroll',
-      'Port Authority (Q4 2025)',
-      'NJ State & Authorities payroll',
-      'NY Open Data Public Authorities',
-      'NY State OER/Civil Service scales (Troopers, PEF, CSEA)',
+      'NYC Comptroller prevailing wage schedule FY2026–2027 (§220 / §230)',
+      'FDNY firefighter ladder & promotion maximums (joinfdny.com)',
+      'UPS–Teamsters national wage progression PDF (2023–2028 tentative agreement)',
+      'UAW–GM hourly contract highlighter PDF',
     ],
   },
   {
-    heading: 'Federal',
+    heading: 'NY / NJ public payroll',
     items: [
-      'OPM federal payroll',
-      'U.S. Senate & House SOD (2026)',
-      'U.S. Courts judicial pay',
-      'USPS (APWU & NALC)',
-      '2026 DFAS Military Base Pay',
-      '2026 Military BAH',
+      'NYC Citywide Payroll (NYC Open Data)',
+      'MTA payroll (data.ny.gov)',
+      'Port Authority of NY & NJ payroll (Q4 2025 YTD)',
+      'New Jersey state & authority payroll (NJ Open Data)',
+      'New York State public authority payroll (NY Open Data)',
+    ],
+  },
+  {
+    heading: 'NY State & NYC civil service schedules',
+    items: [
+      'NY OER PEF salary schedule (effective March 26, 2026)',
+      'NY OER CSEA salary schedule (effective March 26, 2026)',
+      'NY OER State Police Trooper schedule (effective April 1, 2025)',
+      'NYC DCAS NYPD Police Officer notice of examination (published start & 5½-year pay)',
+      'NYC DCAS DSNY Sanitation Worker notice of examination (published milestones)',
+    ],
+  },
+  {
+    heading: 'Federal civilian & postal',
+    items: [
+      'OPM FedScope FACTDATA (civilian employment & pay)',
+      'OPM 2026 General Schedule pay tables (GS-1–GS-15, base & NYC-Newark locality)',
+      'U.S. Senate statutory salaries',
+      'U.S. House Statement of Disbursements (July–Sept 2026)',
+      'U.S. Courts judicial compensation (2026)',
+      'USPS APWU regular employee pay scales (effective Nov 14, 2026)',
+      'USPS NALC city carrier pay chart (March 7, 2026)',
+    ],
+  },
+  {
+    heading: 'Military pay',
+    items: [
+      '2026 DFAS military basic pay (enlisted, warrant & officer grades)',
+      '2026 Defense Travel Management Office military BAH rates',
     ],
   },
   {
     heading: 'By ZIP',
     items: [
-      'IRS SOI Tax Year 2023 ZIP AGI brackets',
-      'Census 2024 ACS 5-year median rent & home values',
-      'Census ZCTA centroids',
+      'IRS Statistics of Income ZIP code AGI (tax year 2023)',
+      'U.S. Census Bureau ACS 5-year estimates: median rent & home value (2024 release)',
+      'Census Gazetteer ZCTA centroids',
     ],
   },
   {
     heading: 'Healthcare',
-    items: ['CMS Open Payments', 'BLS OEWS clinical & hospital pay'],
+    items: [
+      'CMS Open Payments (2024 program year)',
+      'BLS OEWS healthcare & hospital occupations (NY metro & U.S.)',
+    ],
   },
   {
     heading: 'Schools',
     items: [
-      'NYC & NJ public educator/school payroll',
+      'NYC & NJ public educator and university payroll (official open payroll feeds)',
       'U.S. Dept. of Education College Scorecard',
     ],
   },
   {
     heading: 'Politics',
     items: [
-      'NYC Campaign Finance Board (NYC Open Data)',
-      'FEC federal campaign finance bulk totals',
+      'NYC Campaign Finance Board candidate totals (NYC Open Data)',
+      'FEC federal campaign finance bulk summaries',
     ],
   },
   {
-    heading: 'City & Federal Contracts',
-    items: ['USASpending.gov federal contract awards & contractors', 'Checkbook NYC city contracts'],
+    heading: 'Contracts',
+    items: [
+      'USASpending.gov federal contract awards & recipients (FY2025)',
+      'Checkbook NYC registered contracts (FY2024)',
+    ],
   },
   {
-    heading: 'Sports & Nonprofits',
-    items: ['NFL & NBA active contracts', 'ProPublica IRS 990 nonprofits'],
+    heading: 'Sports & nonprofits',
+    items: [
+      'NFL & NBA active player contracts (public salary datasets)',
+      'ProPublica Nonprofit Explorer (IRS Form 990)',
+    ],
   },
 ]
 
-/** Official source list for Money API (matches john-pay manifest datasets). */
+/** Official source list for Money API (aligned with `manifest.json` datasets). */
 export function MoneyApiSourcesDisclosure() {
   return (
     <MoneyApiDropdown label="Sources" className="jp-sources-dropdown" menuAriaLabel="Official data sources">
@@ -101,4 +134,4 @@ export function MoneyApiSourcesDisclosure() {
 }
 
 export const MONEY_API_FOOTER_SOURCES =
-  'Official public data only · DOL H-1B · SEC · BLS · BEA · NYC/NY/NJ Open Data · PANYNJ · NYC Comptroller · NY OER · OPM · U.S. Senate & House · U.S. Courts · USPS · DFAS · IRS SOI · Census ACS · CMS Open Payments · College Scorecard · NYC CFB · FEC · USASpending · Checkbook NYC · NFL/NBA · ProPublica 990'
+  'Official public data only · DOL H-1B FY2026 · SEC EDGAR · BLS OEWS · BEA RPP · NYC Comptroller FY2026–27 · FDNY · UPS Teamsters · UAW–GM · NYC/NY/NJ Open Data · PANYNJ · NY OER (PEF/CSEA/Troopers) · NYC DCAS · OPM FedScope · OPM GS 2026 · Congress · U.S. Courts · USPS APWU/NALC · DFAS 2026 · BAH 2026 · IRS SOI TY2023 · Census ACS 2024 · CMS Open Payments · College Scorecard · NYC CFB · FEC · USASpending FY2025 · Checkbook NYC · NFL/NBA · ProPublica 990'

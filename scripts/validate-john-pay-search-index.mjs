@@ -56,6 +56,7 @@ async function main() {
   const sec = await readJson('sec-company-metrics.json')
   const secExec = await readJson('sec-exec-pay.json').catch(() => ({rows: []}))
   const unionScales = await readJson('union-scales.json').catch(() => ({rows: []}))
+  const paySchedules = await readJson('pay-schedules.json').catch(() => ({schedules: []}))
   const njPrevailing = await readJson('nj-prevailing-wage.json').catch(() => ({rows: []}))
   let sportsRows = []
   try {
@@ -93,6 +94,7 @@ async function main() {
   const secEmployers = new Set(sec.companies.map((c) => c.employerId))
   const secExecIds = new Set((secExec.rows ?? []).map((r) => r.id))
   const unionScaleIds = new Set((unionScales.rows ?? []).map((r) => r.id))
+  const payScheduleIds = new Set((paySchedules.schedules ?? []).map((r) => r.id))
   const njPrevailingIds = new Set((njPrevailing.rows ?? []).map((r) => r.id))
   const sportsIds = new Set(sportsRows.map((r) => r.id))
   const healthcareOpen = await readJson('healthcare-open-payments.json').catch(() => ({
@@ -204,7 +206,9 @@ async function main() {
         break
       }
       case 'ny-state-schedule': {
-        if (!nyStateIds.has(r.detailKey)) errors.push(`ny-state-schedule ${id}: missing id ${r.detailKey}`)
+        if (!payScheduleIds.has(r.detailKey)) {
+          errors.push(`ny-state-schedule ${id}: missing schedule ${r.detailKey}`)
+        }
         break
       }
       case 'ny-authorities': {
@@ -247,7 +251,9 @@ async function main() {
         break
       }
       case 'union-scale': {
-        if (!unionScaleIds.has(r.detailKey)) errors.push(`union-scale ${id}: missing ${r.detailKey}`)
+        if (!payScheduleIds.has(r.detailKey) && !unionScaleIds.has(r.detailKey)) {
+          errors.push(`union-scale ${id}: missing ${r.detailKey}`)
+        }
         if (!r.title?.trim() || r.title.length > 120) errors.push(`union-scale ${id}: bad title`)
         for (const re of garbageTitle) {
           if (re.test(r.title ?? '')) errors.push(`union-scale ${id}: garbage title`)
@@ -269,7 +275,15 @@ async function main() {
         break
       }
       case 'federal-usps': {
-        if (!uspsIds.has(r.detailKey)) errors.push(`federal-usps ${id}: missing ${r.detailKey}`)
+        if (!payScheduleIds.has(r.detailKey) && !uspsIds.has(r.detailKey)) {
+          errors.push(`federal-usps ${id}: missing ${r.detailKey}`)
+        }
+        break
+      }
+      case 'federal-gs-schedule': {
+        if (!payScheduleIds.has(r.detailKey)) {
+          errors.push(`federal-gs-schedule ${id}: missing ${r.detailKey}`)
+        }
         break
       }
       case 'federal-bah': {
@@ -277,7 +291,9 @@ async function main() {
         break
       }
       case 'federal-military-base-pay': {
-        if (!milBaseIds.has(r.detailKey)) errors.push(`federal-military-base-pay ${id}: missing ${r.detailKey}`)
+        if (!payScheduleIds.has(r.detailKey) && !milBaseIds.has(r.detailKey)) {
+          errors.push(`federal-military-base-pay ${id}: missing ${r.detailKey}`)
+        }
         break
       }
       case 'zip-income': {
@@ -408,9 +424,11 @@ async function main() {
   for (const row of unionScales.rows ?? []) {
     if (isGarbageUnionTitle(row.title)) errors.push(`union-scale backing garbage: ${row.id}`)
   }
-  if ((unionScales.rows ?? []).length < 3) {
-    errors.push('union-scales: expected at least 3 published scale rows')
+  if ((paySchedules.schedules ?? []).length < 10) {
+    errors.push('pay-schedules: expected at least 10 integrated schedules')
   }
+  const fdny = (paySchedules.schedules ?? []).find((s) => s.id === 'schedule-fdny-firefighter')
+  if (!fdny?.promotions?.length) errors.push('pay-schedules: FDNY missing promotion maximums')
 
   const sportsSeen = new Set()
   for (const row of sportsRows) {

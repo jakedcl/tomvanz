@@ -402,19 +402,18 @@ async function propublicaOrg(ein) {
 }
 
 function pickBest990Filing(filings) {
-  let best = null
-  let bestScore = -1
+  const ranked = []
   for (const f of filings ?? []) {
     const comp = Number(f.compnsatncurrofcr) || 0
     const rev = Number(f.totrevenue) || 0
     if (comp <= 0 && rev <= 0) continue
-    const score = comp + rev
-    if (score > bestScore) {
-      bestScore = score
-      best = f
-    }
+    const yr = Number(f.tax_prd_yr) || 0
+    ranked.push({f, score: comp + rev, yr})
   }
-  return best
+  ranked.sort((a, b) => b.yr - a.yr || b.score - a.score)
+  const recent = ranked.filter((x) => x.yr >= 2020)
+  const pool = recent.length ? recent : ranked
+  return pool[0]?.f ?? null
 }
 
 async function buildNonprofitPay() {
@@ -437,6 +436,13 @@ async function buildNonprofitPay() {
       if (comp <= 0 && rev <= 0) continue
       seenEin.add(hit.ein)
       const name = detail.organization?.name || hit.name
+      if (
+        /^stanford university$/i.test(query.trim()) &&
+        /bookstore/i.test(name) &&
+        !/stanford university$/i.test(name.trim())
+      ) {
+        continue
+      }
       const category = nonprofitCategory(name)
       rows.push({
         ein: hit.ein,

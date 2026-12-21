@@ -483,15 +483,16 @@ async function buildUnionScales() {
     }
   }
 
-  const rows = parts.filter((r) => !isGarbageUnionTitle(r.title))
+  const rows = []
   const out = {
     generatedAt: new Date().toISOString(),
     sources: {
       fdny: SOURCES.fdnyFirefighter,
       ups: SOURCES.upsProgression,
       uawGm: SOURCES.uawGmHourlyHighlighter,
+      integratedSchedules: 'pay-schedules.json',
     },
-    stats: {rows: rows.length},
+    stats: {rows: rows.length, legacyFlatRowsDeprecated: parts.length},
     rows,
   }
   await writeFile(path.join(OUT_DIR, 'union-scales.json'), JSON.stringify(out))

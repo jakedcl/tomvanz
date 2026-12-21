@@ -2261,6 +2261,126 @@ button.jp-company-role-row .jp-role-pay {
   gap: 1.25rem;
 }
 
+.jp-schedule-summary {
+  font-weight: 600;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.jp-schedule-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.85rem 0 1rem;
+}
+
+.jp-schedule-picker-label {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.jp-schedule-select {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1c1f26;
+  color: #f3f4f6;
+  font-size: 1rem;
+  max-width: 100%;
+}
+
+.jp-step-table-wrap {
+  overflow-x: auto;
+  margin: 0.5rem 0 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.jp-step-table {
+  width: 100%;
+  min-width: 280px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  background: #14161a;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.jp-step-table th,
+.jp-step-table td {
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-step-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.jp-step-row-start td:first-child {
+  font-weight: 600;
+}
+
+.jp-step-row-top td {
+  background: rgba(96, 165, 250, 0.08);
+}
+
+.jp-step-annual-cell {
+  position: relative;
+  display: block;
+  min-width: 5.5rem;
+}
+
+.jp-step-bar {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.jp-step-annual-value {
+  position: relative;
+  z-index: 1;
+}
+
+.jp-promo-block {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.jp-promo-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.jp-promo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.jp-promo-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
 @media (min-width: 768px) {
   .jp-ladder-compare {
     grid-template-columns: 1fr 1fr;

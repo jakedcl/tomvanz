@@ -8,6 +8,7 @@ Personal site for Tom Vanz: a Next.js app at the repository root.
 
 - Home (opens the map): https://tomvanz.com/
 - Map: https://tomvanz.com/map
+- Money API (official pay & contract search): https://moneyapi.dcldev.com/ (same app at https://tomvanz.com/john/moneyapi)
 - Video compressor (runs in the browser; files stay on your device): https://tomvanz.com/droneclips
 - Studio: https://tomvanz.com/studio
 
@@ -38,6 +39,18 @@ npm test
 ## Editing content
 
 Content is edited in the embedded Sanity Studio at `/studio`. Add editors as **Editor** in [sanity.io/manage](https://www.sanity.io/manage). Published documents appear on the site; drafts do not.
+
+## Money API
+
+The Money API is a dataset browser inside the same Next.js app. It serves pre-built JSON from `public/data/john-pay/` (lazy tab chunks + per-schedule detail files) and ingested snapshots under `src/data/john-pay/`. Rebuild data after changing ingest or search:
+
+```bash
+npm run build:john-pay
+```
+
+`moneyapi.dcldev.com` is wired through `src/proxy.ts` to `/john/moneyapi` while static assets and `/data/john-pay/*` pass through on that host. Tabs cover companies, jobs, unions, federal and military pay, NY/NJ payroll, ZIP income, healthcare, schools, politics, sports contracts, nonprofits, federal/NYC contracts, and a Compare view. Union and civil-service pay schedules use **one list row per official schedule** with full step ladders in the detail panel.
+
+Maintainer notes: [docs/money-api.md](docs/money-api.md).
 
 ## Contributing
 
