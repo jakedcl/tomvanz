@@ -12,6 +12,8 @@ function moneyApiHost(hostHeader: string | null): boolean {
 /** Never rewrite these on the Money API host — assets, datasets, and platform routes only. */
 function passthroughPath(pathname: string): boolean {
   if (pathname.startsWith('/_next')) return true
+  if (pathname.startsWith('/maplibre')) return true
+  if (pathname.startsWith('/vendor')) return true
   if (pathname.startsWith('/data')) return true
   if (pathname.startsWith('/john-pay')) return true
   if (pathname.startsWith('/api')) return true

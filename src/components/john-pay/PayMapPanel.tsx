@@ -363,8 +363,8 @@ export function PayMapPanel({
       maxZoom: 12,
       attributionControl: false,
     })
-    map.addControl(new NavigationControl({showCompass: false}), 'top-right')
-    map.addControl(new AttributionControl({compact: true}), 'bottom-right')
+    map.addControl(new NavigationControl({showCompass: false}), 'top-left')
+    map.addControl(new AttributionControl({compact: true}), 'bottom-left')
     mapRef.current = map
     popupRef.current = new Popup({closeButton: false, closeOnClick: false, className: 'jp-map-popup'})
 
@@ -523,6 +523,15 @@ export function PayMapPanel({
   }, [selectedH1b, h1bFilter])
 
   const showH1bFilters = dataset === 'company' || dataset === 'all'
+
+  const showIsland =
+    dataset === 'nyc' ||
+    selected?.source === 'nyc' ||
+    (selected?.source === 'bls' && Boolean(blsPoint)) ||
+    (selected?.source === 'nonprofit' && Boolean(selectedNonprofitCity)) ||
+    selected?.source === 'irs-zip' ||
+    Boolean(selectedH1b)
+
   const heading =
     dataset === 'job'
       ? 'BLS wages by metro'
@@ -717,10 +726,13 @@ export function PayMapPanel({
       </div>
 
       <div className="jp-map-body">
-        <div className="jp-map-canvas-wrap">
+        <div
+          className="jp-map-canvas-wrap"
+          data-map-detail-open={showIsland ? 'true' : undefined}
+        >
           <div ref={containerRef} className="jp-map-canvas" role="application" aria-label="Interactive U.S. pay map" />
-        </div>
-        <aside className="jp-map-side">
+          {showIsland ? (
+            <aside className="jp-map-island" aria-live="polite">
           {dataset !== 'nyc' && selected?.source === 'bls' && blsPoint ? (
             <div className="jp-map-inspector">
               <div className="jp-map-inspector-head">
@@ -855,11 +867,11 @@ export function PayMapPanel({
               </ul>
             </div>
           ) : null}
-
-          {!selected && dataset !== 'nyc' ? (
-            <p className="jp-map-prompt jp-muted">Tap a point on the map to see pay and sources.</p>
-          ) : null}
-        </aside>
+            </aside>
+          ) : (
+            <p className="jp-map-hint jp-muted">Tap a point for pay details</p>
+          )}
+        </div>
       </div>
     </section>
   )

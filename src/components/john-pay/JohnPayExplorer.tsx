@@ -1,5 +1,10 @@
 'use client'
 
+import {DatasetTabStrip} from '@/components/john-pay/DatasetTabStrip'
+import {
+  MONEY_API_FOOTER_SOURCES,
+  MoneyApiSourcesDisclosure,
+} from '@/components/john-pay/MoneyApiSourcesDisclosure'
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
@@ -8,7 +13,6 @@ import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {useJohnPayChunks} from '@/lib/john-pay/use-john-pay-chunks'
 export type {JohnPayPublicBundle} from '@/lib/john-pay/john-pay-bundle'
 import {
-  DATASET_TAB_OPTIONS,
   datasetTabForKind,
   JOBS_SUBFILTER_OPTIONS,
   sportsContractSearchRecords,
@@ -35,7 +39,7 @@ import {
 } from '@/lib/john-pay/unified-search-logic'
 import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import type {UnifiedSearchIndex, UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
-import {useEffect, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 
 type ViewMode = 'list' | 'map'
 
@@ -116,6 +120,10 @@ export function JohnPayExplorer() {
     if (detail.kind === 'zip-income') void ensureZip()
     if (detail.kind === 'sports-contract') void ensureSports()
   }, [detail, loadTabChunk, ensureZip, ensureSports])
+
+  useEffect(() => {
+    if (dataset === 'all') void ensureAllRecords()
+  }, [dataset, ensureAllRecords])
 
   useEffect(() => {
     if (query.trim()) void ensureAllRecords()
@@ -235,9 +243,24 @@ export function JohnPayExplorer() {
     setDetail(next)
   }
 
+  const selectDataset = useCallback((id: DatasetFilter) => {
+    setDataset(id)
+    if (id !== 'nyc') setNyNjSub('all')
+    if (id !== 'job') setJobsSub('all')
+    if (id !== 'federal') setFederalSub('all')
+    if (id !== 'union') setUnionsSub('all')
+    if (id !== 'sports') setSportsSub('all')
+    if (id !== 'healthcare') setHealthcareSub('all')
+    if (id !== 'schools') setSchoolsSub('all')
+    if (id !== 'politics') setPoliticsSub('all')
+    setDetail(null)
+    setDetailReturn(null)
+  }, [])
+
   const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
   const tabDataLoading =
+    (dataset === 'all' && allLoading && !allRecords) ||
     (query.trim() && allLoading && !allRecords) ||
     (dataset !== 'all' &&
       dataset !== 'zip' &&
@@ -268,46 +291,19 @@ export function JohnPayExplorer() {
     <div className="jp-shell">
       <header className="jp-header jp-header-top">
         <div className="jp-header-main">
-          <h1 className="jp-title">Money API</h1>
-          <p className="jp-lead">
-            Official public money data only: DOL H-1B, BLS OEWS, NYC &amp; NY/NJ payroll, IRS ZIP income with Census ACS
-            2024 housing, DFAS 2026 military base pay, NY Open Data authorities, CMS Open Payments, College Scorecard,
-            NYC Campaign Finance Board, FEC totals, nonprofits (990), SEC, unions, and pro sports contracts.
-          </p>
+          <div className="jp-header-title-row">
+            <h1 className="jp-title">Money API</h1>
+            <MoneyApiSourcesDisclosure />
+          </div>
         </div>
         <ViewModeToggle mode={viewMode} onChange={setViewMode} />
       </header>
 
-      <div
-        className="jp-dataset-tabs jp-scroll-hide"
-        role="tablist"
-        aria-label="Pay record sources"
-      >
-        {DATASET_TAB_OPTIONS.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            role="tab"
-            aria-selected={dataset === d.id}
-            className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
-            onClick={() => {
-              setDataset(d.id)
-              if (d.id !== 'nyc') setNyNjSub('all')
-              if (d.id !== 'job') setJobsSub('all')
-              if (d.id !== 'federal') setFederalSub('all')
-              if (d.id !== 'union') setUnionsSub('all')
-              if (d.id !== 'sports') setSportsSub('all')
-              if (d.id !== 'healthcare') setHealthcareSub('all')
-              if (d.id !== 'schools') setSchoolsSub('all')
-              if (d.id !== 'politics') setPoliticsSub('all')
-              setPayDetail(null)
-              setDetailReturn(null)
-            }}
-          >
-            {d.label}
-          </button>
-        ))}
-      </div>
+      <DatasetTabStrip
+        dataset={dataset}
+        countsByTab={manifest?.countsByTab}
+        onSelect={selectDataset}
+      />
 
       {viewMode === 'list' && dataset === 'nyc' ? (
         <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="NY / NJ source filters">
@@ -532,6 +528,7 @@ export function JohnPayExplorer() {
             onRequestAllRecords={() => void ensureAllRecords()}
             tabDataLoading={tabDataLoading}
             allSearchRecords={allRecords ?? homePool}
+            allRecordsReady={Boolean(allRecords)}
           />
         </>
       ) : null}
@@ -589,12 +586,7 @@ export function JohnPayExplorer() {
       ) : null}
 
       <footer className="jp-footer">
-        <p>
-          Figures from official feeds only · DOL H-1B, BLS OEWS, BEA RPP, IRS SOI, Census ACS 2024, NYC/NY/NJ Open Data,
-          PANYNJ, NY authorities (ABO), DFAS military pay, CMS Open Payments, U.S. Dept. of Education College Scorecard,
-          NYC Campaign Finance Board, FEC bulk summaries, NYC Comptroller prevailing wage, NY OER, OPM FedScope,
-          ProPublica 990, SEC
-        </p>
+        <p>{MONEY_API_FOOTER_SOURCES}</p>
       </footer>
     </div>
   )
@@ -604,8 +596,10 @@ function MoneyApiShellPlaceholder() {
   return (
     <>
       <div className="jp-header-main">
-        <h1 className="jp-title">Money API</h1>
-        <p className="jp-lead jp-skeleton-line jp-skeleton-line--wide" />
+        <div className="jp-header-title-row">
+          <h1 className="jp-title">Money API</h1>
+          <span className="jp-menu-trigger jp-skeleton-line" style={{width: '5.5rem', borderRadius: 999}} />
+        </div>
       </div>
     </>
   )
