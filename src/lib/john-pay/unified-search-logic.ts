@@ -4,7 +4,7 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'all', label: 'All'},
   {id: 'company', label: 'Companies'},
   {id: 'job', label: 'Jobs'},
-  {id: 'nyc', label: 'NYC Payroll'},
+  {id: 'nyc', label: 'NYC'},
   {id: 'federal', label: 'Federal'},
   {id: 'nonprofit', label: 'Nonprofits'},
 ]
@@ -122,7 +122,7 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
       return 'BLS'
     case 'nyc':
     case 'nyc-agency':
-      return 'NYC Payroll'
+      return 'NYC'
     case 'federal':
     case 'federal-agency':
       return 'Federal'

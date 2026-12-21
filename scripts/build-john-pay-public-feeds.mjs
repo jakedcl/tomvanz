@@ -22,6 +22,7 @@ import {
   pickLatestYearColumn,
   slugify,
 } from './john-pay-ingest-common.mjs'
+import {cleanNycPayrollTitle} from './john-pay-nyc-title.mjs'
 
 const BEA_MARPP_URL = 'https://apps.bea.gov/regional/zip/MARPP.zip'
 const BEA_SARPP_URL = 'https://apps.bea.gov/regional/zip/SARPP.zip'
@@ -261,7 +262,7 @@ async function fetchNycPayroll() {
   const byKey = new Map()
   for (const r of rows) {
     const agency = String(r.agency_name || '').trim()
-    const title = String(r.title_description || '').trim()
+    const title = cleanNycPayrollTitle(String(r.title_description || '').trim())
     if (!agency || !title) continue
     const key = `${agency}::${title}`
     byKey.set(key, {
@@ -293,7 +294,7 @@ async function fetchNycPayroll() {
     const extra = await extraRes.json()
     for (const r of extra) {
       const agency = String(r.agency_name || '').trim()
-      const title = String(r.title_description || '').trim()
+      const title = cleanNycPayrollTitle(String(r.title_description || '').trim())
       const key = `${agency}::${title}`
       if (!byKey.has(key)) {
         byKey.set(key, {

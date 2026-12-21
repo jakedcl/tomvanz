@@ -13,7 +13,7 @@ const NONPROFIT_ACRONYMS = new Set([
 
 const SMALL_WORDS = new Set(['of', 'for', 'and', 'in', 'the', 'on', 'at', 'to', 'by', 'a', 'an'])
 
-function titleCaseToken(bare: string, wordIdx: number): string {
+function titleCaseWord(bare: string, wordIdx: number): string {
   const upper = bare.toUpperCase()
   if (NONPROFIT_ACRONYMS.has(upper)) return upper
   if (wordIdx > 0 && SMALL_WORDS.has(bare.toLowerCase())) return bare.toLowerCase()
@@ -21,32 +21,38 @@ function titleCaseToken(bare: string, wordIdx: number): string {
   return bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase()
 }
 
+function titleCaseHyphenatedWord(word: string, wordIdxStart: number): {text: string; nextIdx: number} {
+  let idx = wordIdxStart
+  const parts = word.split('-').map((part) => {
+    const bare = part.replace(/[.,]/g, '')
+    const punct = part.slice(bare.length)
+    const t = titleCaseWord(bare, idx)
+    idx++
+    return t + punct
+  })
+  return {text: parts.join('-'), nextIdx: idx}
+}
+
 /** IRS / ProPublica org names → readable title case. */
 export function formatNonprofitName(raw: string): string {
-  const s = raw.trim()
+  let s = raw.trim().replace(/\s*-\s*/g, '-')
   if (!s) return s
   const letters = s.replace(/[^a-zA-Z]/g, '')
-  const base = letters.length >= 4 && letters === letters.toUpperCase() ? s.toLowerCase() : s
-
-  let wordIdx = 0
-  const pieces: string[] = []
-  for (const segment of base.split(/(\s+|-)/)) {
-    if (segment === '-' || /^\s+$/.test(segment)) {
-      pieces.push(segment)
-      continue
-    }
-    const words = segment.split(/\s+/).filter(Boolean)
-    for (const w of words) {
-      const bare = w.replace(/[.,]/g, '')
-      const punct = w.slice(bare.length)
-      pieces.push((pieces.length > 0 && !/\s$/.test(pieces[pieces.length - 1] ?? '') ? ' ' : '') + titleCaseToken(bare, wordIdx) + punct)
-      wordIdx++
-    }
+  if (letters.length >= 4 && letters === letters.toUpperCase()) {
+    s = s.toLowerCase()
   }
 
-  return pieces
-    .join('')
-    .replace(/\s+/g, ' ')
-    .replace(/-([a-z])/g, (_, c) => `-${c.toUpperCase()}`)
-    .trim()
+  let wordIdx = 0
+  const words = s.split(/\s+/).filter(Boolean)
+  const out = words.map((word) => {
+    const {text, nextIdx} = titleCaseHyphenatedWord(word, wordIdx)
+    wordIdx = nextIdx
+    return text
+  })
+
+  let result = out.join(' ')
+  result = result.replace(/^St\s+(?!\.)/i, "St. ")
+  result = result.replace(/^ST\s+/i, 'St. ')
+  result = result.replace(/\bChildrens\b/g, "Children's")
+  return result
 }

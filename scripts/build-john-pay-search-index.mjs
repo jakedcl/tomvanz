@@ -253,7 +253,7 @@ async function main() {
         kind: 'nyc',
         title: row.title,
         subtitle: row.agency,
-        badge: 'NYC Payroll',
+        badge: 'NYC',
         pay: row.avgTotalPay ?? row.avgBaseSalary,
         records: row.headcount,
         secondaryStat: row.avgOvertime ?? null,

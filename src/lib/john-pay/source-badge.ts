@@ -5,7 +5,7 @@ export function sourceBadgeLabel(record: Pick<UnifiedSearchRecord, 'kind' | 'id'
   if (record.kind === 'company' || record.kind === 'sec-company') return 'Company'
   if (record.kind === 'nyc-agency') return 'NYC Agency'
   if (record.kind === 'federal-agency') return 'Federal Agency'
-  if (record.kind === 'nyc') return 'NYC Payroll'
+  if (record.kind === 'nyc') return 'NYC'
   if (record.kind === 'federal') return 'Federal'
   if (record.kind === 'nonprofit') return 'Nonprofit'
   if (record.kind === 'job') {

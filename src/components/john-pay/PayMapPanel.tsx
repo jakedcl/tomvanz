@@ -192,7 +192,7 @@ function buildFeatures(
           source: 'nyc',
           weight: 800,
           median: 0,
-          badge: 'NYC Payroll',
+          badge: 'NYC',
         },
       },
     ]
@@ -226,7 +226,7 @@ function buildFeatures(
         source: 'nyc',
         weight: 600,
         median: 0,
-        badge: 'NYC Payroll',
+        badge: 'NYC',
       },
     })
   }
@@ -486,7 +486,7 @@ export function PayMapPanel({
       : dataset === 'nonprofit'
         ? 'Nonprofit HQs (Form 990)'
         : dataset === 'nyc'
-          ? 'NYC municipal payroll'
+          ? 'NYC employees'
           : dataset === 'federal'
             ? 'Federal salaries (OPM)'
             : 'H-1B pay by city'
@@ -705,8 +705,8 @@ export function PayMapPanel({
           {dataset === 'nyc' || selected?.source === 'nyc' ? (
             <div className="jp-map-inspector">
               <div className="jp-map-inspector-head">
-                <h3 className="jp-map-inspector-title">NYC payroll titles</h3>
-                <span className="jp-result-badge">NYC Payroll</span>
+                <h3 className="jp-map-inspector-title">NYC titles</h3>
+                <span className="jp-result-badge">NYC</span>
                 {selected?.source === 'nyc' ? (
                   <button type="button" className="jp-map-close" aria-label="Close" onClick={() => setSelected(null)}>
                     ×

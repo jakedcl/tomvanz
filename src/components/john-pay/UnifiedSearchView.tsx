@@ -267,7 +267,8 @@ export function UnifiedSearchView({
                   className="jp-empty-fallback-btn"
                   onClick={() => onDataset('all')}
                 >
-                  Show all {allTabMatchCount.toLocaleString('en-US')} results
+                  Show all {allTabMatchCount.toLocaleString('en-US')}{' '}
+                  {allTabMatchCount === 1 ? 'result' : 'results'}
                 </button>
               </div>
             ) : (

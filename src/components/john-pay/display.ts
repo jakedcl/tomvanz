@@ -52,10 +52,17 @@ export function cleanNycPayrollTitle(raw: string): string {
   let s = raw.trim().replace(/\s+/g, ' ')
   s = s.replace(/-\s*$/g, '')
   s = s.replace(/\s+-\s+NON\s+SUPVR/gi, ', Non-Supervisory')
+  s = s.replace(/-\s*D\/A/gi, ', ')
+  s = s.replace(/,?\s*D\/A\s*/gi, ', ')
+  s = s.replace(/\bSTt\b/gi, '')
+  s = s.replace(/\bNDd\b/gi, '')
+  s = s.replace(/,?\s*\bST\s+GR\b/gi, '')
+  s = s.replace(/\bSERGEANT\s*-\s*$/gi, 'SERGEANT')
+  s = s.replace(/\s+,/g, ',')
+  s = s.replace(/,\s*,/g, ',')
+  s = s.replace(/,\s+/g, ', ')
   s = s.replace(/\s{2,}/g, ' ')
-  s = s.replace(/\sD\/A\s/gi, ', D/A ')
-  s = s.replace(/-\s*D\/A/gi, ', D/A')
-  return s.trim()
+  return s.trim().replace(/,\s*$/g, '')
 }
 
 export function formatNycJobTitle(title: string): string {
@@ -96,32 +103,76 @@ function humanizeAgencyLabel(raw: string): string {
     .join(' ')
 }
 
-/** Readable casing for DOL-style ALL CAPS labels. */
+const COMPANY_ACRONYMS = new Set([
+  'NY',
+  'NYC',
+  'US',
+  'USA',
+  'PC',
+  'LLC',
+  'LLP',
+  'LP',
+  'INC',
+  'CORP',
+  'LTD',
+  'PLC',
+  'NA',
+  'U.S.',
+])
+
+/** Readable casing for DOL-style ALL CAPS company / role labels. */
 export function humanizeLabel(value: string): string {
   const raw = value.trim()
   if (!raw) return raw
   const letters = raw.replace(/[^a-zA-Z]/g, '')
   const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
-  if (!mostlyUpper) return raw
+  if (!mostlyUpper) return fixCompanyCasingArtifacts(raw)
 
-  const titled = raw
-    .toLowerCase()
-    .split(/(\s+|,\s*)/)
-    .map((part) => {
-      if (/^\s+$/.test(part) || /^,\s*$/.test(part)) return part
-      const bare = part.replace(/[.,]/g, '')
-      if (/^(llc|llp|lp|inc|corp|ltd|plc)$/i.test(bare)) return bare.toUpperCase()
-      if (part.length <= 2 && /^[a-z]+$/i.test(bare)) return bare.toUpperCase()
-      return part.charAt(0).toUpperCase() + part.slice(1)
+  const smallWords = new Set(['of', 'and', 'the', 'for', 'in', 'on', 'at', 'to', 'by'])
+  const tokens = raw.toLowerCase().split(/(\s+|,\s*)/)
+  let wordIdx = 0
+  const titled = tokens
+    .map((token) => {
+      if (/^\s+$/.test(token) || /^,\s*$/.test(token)) return token
+      const trimmed = token.replace(/\s+$/, '')
+      if (/^n\.a\.?$/i.test(trimmed)) {
+        wordIdx++
+        return token.includes(',') ? 'N.A.,' : 'N.A.'
+      }
+      const bare = token.replace(/[^a-z]/gi, '')
+      const punct = token.replace(/[a-z]/gi, '')
+      if (/^(llc|llp|lp|inc|corp|ltd|plc|pc)$/i.test(bare)) {
+        wordIdx++
+        if (/^inc$/i.test(bare)) return `Inc.${punct}`
+        if (/^corp$/i.test(bare)) return `Corp.${punct}`
+        return bare.toUpperCase() + punct
+      }
+      if (COMPANY_ACRONYMS.has(bare.toUpperCase())) {
+        wordIdx++
+        return bare.toUpperCase() + punct
+      }
+      if (wordIdx > 0 && smallWords.has(bare)) {
+        wordIdx++
+        return bare + punct
+      }
+      wordIdx++
+      if (bare.length <= 2 && bare.length > 0) return bare.toUpperCase() + punct
+      return bare.charAt(0).toUpperCase() + bare.slice(1) + punct
     })
     .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
 
-  return titled
-    .replace(/\bLlc\b/g, 'LLC')
-    .replace(/\bLlp\b/g, 'LLP')
-    .replace(/\bLp\b/g, 'LP')
-    .replace(/\bInc\b/g, 'Inc.')
-    .replace(/\bCorp\b/g, 'Corp.')
+  return fixCompanyCasingArtifacts(titled)
+}
+
+function fixCompanyCasingArtifacts(s: string): string {
+  return s
+    .replace(/\bN\.A\.{2,}\b/g, 'N.A.')
+    .replace(/\bBank\s+OF\b/g, 'Bank of')
+    .replace(/\bGroup\s+OF\b/g, 'Group of')
+    .replace(/\bOF\s+(?=[A-Z]{2}\b)/g, 'of ')
+    .replace(/\s+OF\s+/g, ' of ')
 }
 
 export function roleMatchKey(soc: string, title: string): string {

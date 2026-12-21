@@ -247,7 +247,7 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
-  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC Payroll']) {
+  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC']) {
     await assertStep(`dataset tab ${tabName}`, async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.waitForTimeout(200)
@@ -282,8 +282,8 @@ async function runViewport(browser, width, height, label) {
         await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('NYC Payroll', async () => {
-        await page.getByText(/NYC payroll titles/i).waitFor()
+      await mapTab('NYC', async () => {
+        await page.getByText(/NYC titles/i).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
         const canvas = page.locator('.jp-map-canvas')
         await page.waitForFunction(
