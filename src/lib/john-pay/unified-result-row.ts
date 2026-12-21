@@ -103,6 +103,18 @@ function payCaption(record: UnifiedSearchRecord): string {
       return 'annualized BAH'
     case 'federal-military-base-pay':
       return 'top base pay (annual)'
+    case 'cms-open-payment':
+      return 'total payments'
+    case 'healthcare-bls':
+      return 'median wage'
+    case 'school-educator':
+      return 'avg total pay'
+    case 'college-scorecard':
+      return 'median earnings'
+    case 'nyc-campaign':
+      return 'net contributions'
+    case 'fec-candidate':
+      return 'total receipts'
     case 'zip-income':
       return 'avg AGI'
     case 'job':
@@ -142,6 +154,9 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
     record.kind === 'nonprofit' ||
     record.kind === 'sec-exec' ||
     record.kind === 'sports-contract' ||
+    record.kind === 'cms-open-payment' ||
+    record.kind === 'fec-candidate' ||
+    record.kind === 'nyc-campaign' ||
     (record.pay >= 1_000_000 &&
       record.kind !== 'nyc' &&
       record.kind !== 'nyc-agency' &&

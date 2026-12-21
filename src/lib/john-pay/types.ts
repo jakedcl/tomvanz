@@ -135,6 +135,12 @@ export type UnifiedSearchKind =
   | 'sec-company'
   | 'sec-exec'
   | 'sports-contract'
+  | 'cms-open-payment'
+  | 'healthcare-bls'
+  | 'school-educator'
+  | 'college-scorecard'
+  | 'nyc-campaign'
+  | 'fec-candidate'
 
 export type UnifiedSearchRecord = {
   id: string
@@ -456,6 +462,101 @@ export type JohnPayMapLayers = {
     }[]
   }[]
   nyc: {lat: number; lng: number; label: string}
+}
+
+export type CmsOpenPaymentRow = {
+  id: string
+  recipientType: string
+  name: string
+  specialty?: string | null
+  state?: string | null
+  city?: string | null
+  programYear: number
+  totalPayments: number
+  paymentCount: number
+  manufacturerSample?: string | null
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type HealthcareOpenPaymentsBundle = {
+  generatedAt: string
+  programYear: number
+  sourceUrl: string
+  physicians: CmsOpenPaymentRow[]
+  hospitals: CmsOpenPaymentRow[]
+}
+
+export type HealthcareOewsRow = {
+  id: string
+  soc: string
+  title: string
+  programYear: string
+  usMedian: number | null
+  usEmployment: number | null
+  nycMedian: number | null
+  nycEmployment: number | null
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type SchoolEducatorPayRow = {
+  id: string
+  employer: string
+  title: string
+  headcount: number
+  avgBaseSalary: number
+  avgOvertime?: number | null
+  avgTotalPay: number
+  programYear: string
+  region: string
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type CollegeScorecardRow = {
+  id: string
+  unitId: string
+  name: string
+  city: string
+  state: string
+  control: string
+  enrollment: number | null
+  medianEarnings10yr: number | null
+  tuitionSticker: number | null
+  netPrice: number | null
+  medianDebt: number | null
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type NycCampaignFinanceRow = {
+  id: string
+  candidateName: string
+  electionCycle: string
+  office: string
+  contributionsNet: number
+  matchingFunds: number
+  publicFundsReceived: number
+  spendingNet: number
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type FecCandidateFinanceRow = {
+  id: string
+  candidateId: string
+  name: string
+  party: string
+  office: string
+  state: string | null
+  cycleYear: string
+  receiptsTotal: number
+  disbursementsTotal: number
+  cashOnHandClose: number
+  coverageThrough: string | null
+  sourceUrl: string
+  sourceLabel: string
 }
 
 export type BlsOewsSnapshot = {

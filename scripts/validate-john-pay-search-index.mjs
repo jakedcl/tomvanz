@@ -95,6 +95,24 @@ async function main() {
   const unionScaleIds = new Set((unionScales.rows ?? []).map((r) => r.id))
   const njPrevailingIds = new Set((njPrevailing.rows ?? []).map((r) => r.id))
   const sportsIds = new Set(sportsRows.map((r) => r.id))
+  const healthcareOpen = await readJson('healthcare-open-payments.json').catch(() => ({
+    physicians: [],
+    hospitals: [],
+  }))
+  const healthcareOews = await readJson('healthcare-oews.json').catch(() => ({rows: []}))
+  const schoolsEducator = await readJson('schools-educator-pay.json').catch(() => ({rows: []}))
+  const schoolsScorecard = await readJson('schools-college-scorecard.json').catch(() => ({rows: []}))
+  const politicsNyc = await readJson('politics-nyc-cfb.json').catch(() => ({rows: []}))
+  const politicsFec = await readJson('politics-fec.json').catch(() => ({rows: []}))
+  const cmsOpenIds = new Set([
+    ...(healthcareOpen.physicians ?? []).map((r) => r.id),
+    ...(healthcareOpen.hospitals ?? []).map((r) => r.id),
+  ])
+  const healthcareOewsIds = new Set((healthcareOews.rows ?? []).map((r) => r.id))
+  const schoolEducatorIds = new Set((schoolsEducator.rows ?? []).map((r) => r.id))
+  const scorecardIds = new Set((schoolsScorecard.rows ?? []).map((r) => r.id))
+  const nycCampaignIds = new Set((politicsNyc.rows ?? []).map((r) => r.id))
+  const fecIds = new Set((politicsFec.rows ?? []).map((r) => r.id))
 
   const garbageTitle = [
     /PUBLISH DATE/i,
@@ -256,6 +274,34 @@ async function main() {
       }
       case 'zip-income': {
         if (!zipIds.has(r.detailKey)) errors.push(`zip-income ${id}: missing zip ${r.detailKey}`)
+        break
+      }
+      case 'cms-open-payment': {
+        if (!cmsOpenIds.has(r.detailKey)) errors.push(`cms-open-payment ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'healthcare-bls': {
+        if (!healthcareOewsIds.has(r.detailKey)) {
+          errors.push(`healthcare-bls ${id}: missing ${r.detailKey}`)
+        }
+        break
+      }
+      case 'school-educator': {
+        if (!schoolEducatorIds.has(r.detailKey)) {
+          errors.push(`school-educator ${id}: missing ${r.detailKey}`)
+        }
+        break
+      }
+      case 'college-scorecard': {
+        if (!scorecardIds.has(r.detailKey)) errors.push(`college-scorecard ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'nyc-campaign': {
+        if (!nycCampaignIds.has(r.detailKey)) errors.push(`nyc-campaign ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'fec-candidate': {
+        if (!fecIds.has(r.detailKey)) errors.push(`fec-candidate ${id}: missing ${r.detailKey}`)
         break
       }
       default:

@@ -73,6 +73,7 @@ async function runViewport(browser, width, height, label) {
       (res.url().includes('/john/moneyapi') ||
         res.url().includes('/john/pay') ||
         res.url().includes('/john-pay/') ||
+        res.url().includes('/data/john-pay/') ||
         res.url().includes('/_next/data'))
     ) {
       failedRequests.push(`[${label}] ${s} ${res.url()}`)
@@ -152,15 +153,29 @@ async function runViewport(browser, width, height, label) {
 
       const emptyJobMsg = page.getByText('Search for a job or tap a starter pill above.')
 
-      async function openFromResults(titleRe) {
-        await input.fill('technician')
-        await page.waitForTimeout(500)
+      async function openFromResults(titleRe, searchQuery = 'technician') {
+        await input.fill(searchQuery)
+        await page.waitForFunction(
+          () =>
+            !document.querySelector('.jp-chunk-skeleton--list') &&
+            document.querySelectorAll('.jp-result-surface .jp-result-row').length > 0,
+          undefined,
+          {timeout: 45_000},
+        )
         await page.locator('.jp-result-row').filter({hasText: titleRe}).first().click()
         await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 15_000})
         if ((await emptyJobMsg.count()) > 0) throw new Error(`empty job placeholder for ${titleRe}`)
       }
 
-      await openFromResults(/Radiologic technologists and technicians/i)
+      await input.fill('technician')
+      await page.waitForTimeout(1500)
+      await page
+        .locator('.jp-result-row')
+        .filter({hasText: /Radiologic technologists and technicians/i})
+        .filter({has: page.locator('.jp-source-pill', {hasText: 'BLS Job'})})
+        .first()
+        .click()
+      await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 15_000})
       await page.getByText(/Bureau of Labor Statistics/i).first().waitFor({timeout: 10_000})
       await input.fill('radiologic')
       await page.locator('.jp-result-surface').waitFor()
@@ -170,7 +185,7 @@ async function runViewport(browser, width, height, label) {
       await page.getByText(/NYC Open Data/i).first().waitFor({timeout: 10_000})
       await page.getByRole('button', {name: '← Back to Search'}).click()
 
-      await openFromResults(/Forestry Technician/i)
+      await openFromResults(/Forestry Technician/i, 'Forestry Technician')
       await page.getByText(/Avg salary/i).first().waitFor({timeout: 10_000})
       const agy = await page.locator('.jp-muted').first().textContent()
       if (!agy || /AG11-/i.test(agy)) throw new Error(`raw federal agency label: ${agy}`)
@@ -493,6 +508,9 @@ async function runViewport(browser, width, height, label) {
     'Jobs',
     'Unions',
     'Federal',
+    'Healthcare',
+    'Schools',
+    'Politics',
     'Sports',
     'By ZIP',
     'Nonprofits',
@@ -512,11 +530,11 @@ async function runViewport(browser, width, height, label) {
           {timeout: 30_000},
         )
       }
-      if (tabName === 'Sports') {
+      if (tabName === 'Sports' || (tabName !== 'By ZIP' && tabName !== 'All')) {
         await page.waitForFunction(
           () =>
-            document.querySelectorAll('.jp-result-row').length > 0 ||
-            !document.body.textContent?.includes('Loading pro sports'),
+            !document.querySelector('.jp-chunk-skeleton--list') &&
+            document.querySelectorAll('.jp-result-surface .jp-result-row').length > 0,
           undefined,
           {timeout: 45_000},
         )
@@ -655,10 +673,18 @@ function curlWithHost(reqPath, moneyHost, {followRedirect = true} = {}) {
   }
 }
 
+function assertSsrHtmlUnder250Kb(html, label) {
+  const bytes = Buffer.byteLength(html, 'utf8')
+  if (bytes >= 250 * 1024) {
+    throw new Error(`${label} SSR HTML is ${bytes} bytes (max 250 KiB uncompressed)`)
+  }
+}
+
 async function assertMoneyApiHostRouting() {
   const moneyHost = 'moneyapi.dcldev.com'
   const root = curlWithHost('/', moneyHost)
   if (root.code !== 200) throw new Error(`Host ${moneyHost} / → HTTP ${root.code}`)
+  assertSsrHtmlUnder250Kb(root.body, `Host ${moneyHost} /`)
   const rootHead = root.body.slice(0, 120_000)
   if (!/Money API/i.test(rootHead)) {
     throw new Error(`Host ${moneyHost} / did not return Money API explorer HTML`)
@@ -694,6 +720,11 @@ async function assertMoneyApiHostRouting() {
     throw new Error(`Host ${moneyHost} / missing Money API document title`)
   }
 
+  const manifest = curlWithHost('/data/john-pay/manifest.json', moneyHost)
+  if (manifest.code !== 200) {
+    throw new Error(`Host ${moneyHost} /data/john-pay/manifest.json → ${manifest.code}`)
+  }
+
   const slim = curlWithHost('/john-pay/irs-zip-slim.json', moneyHost)
   if (slim.code !== 200) throw new Error(`Host ${moneyHost} /john-pay/irs-zip-slim.json → ${slim.code}`)
   const slimJson = JSON.parse(slim.body)
@@ -703,6 +734,8 @@ async function assertMoneyApiHostRouting() {
 
   const previewRes = await fetch(`${origin}/john/moneyapi`)
   if (!previewRes.ok) throw new Error(`/john/moneyapi preview path HTTP ${previewRes.status}`)
+  const previewHtml = await previewRes.text()
+  assertSsrHtmlUnder250Kb(previewHtml, '/john/moneyapi')
 }
 
 try {

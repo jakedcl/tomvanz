@@ -28,6 +28,12 @@ import type {
   SecExecPayRow,
   SportsContractRow,
   UnionScaleRow,
+  CmsOpenPaymentRow,
+  HealthcareOewsRow,
+  SchoolEducatorPayRow,
+  CollegeScorecardRow,
+  NycCampaignFinanceRow,
+  FecCandidateFinanceRow,
 } from '@/lib/john-pay/types'
 
 export function NycPayrollDetail({
@@ -797,6 +803,244 @@ export function SecCompanyDetail({metrics}: {metrics: SecCompanyMetrics}) {
           <div className="jp-stat">
             <div className="jp-stat-label">Revenue</div>
             <div className="jp-stat-value">{formatUsdShort(metrics.revenue)}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function CmsOpenPaymentDetail({row}: {row: CmsOpenPaymentRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.name}</h2>
+      <p className="jp-muted">
+        {row.recipientType}
+        {row.specialty ? ` · ${row.specialty}` : ''}
+        {row.city || row.state ? ` · ${[row.city, row.state].filter(Boolean).join(', ')}` : ''}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          CMS Open Payments
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total payments (program year {row.programYear})</div>
+          <div className="jp-stat-value">{formatUsd(row.totalPayments)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Payment records aggregated</div>
+          <div className="jp-stat-value">{row.paymentCount.toLocaleString()}</div>
+        </div>
+        {row.manufacturerSample ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Sample reporting company</div>
+            <div className="jp-stat-value jp-stat-value-sm">{row.manufacturerSample}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function HealthcareOewsDetail({row}: {row: HealthcareOewsRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.title}</h2>
+      <p className="jp-muted">SOC {row.soc} · BLS OEWS {row.programYear}</p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official source
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        {row.nycMedian != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">NY metro median annual wage</div>
+            <div className="jp-stat-value">{formatUsd(row.nycMedian)}</div>
+          </div>
+        ) : null}
+        {row.usMedian != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">U.S. median annual wage</div>
+            <div className="jp-stat-value">{formatUsd(row.usMedian)}</div>
+          </div>
+        ) : null}
+        {row.nycEmployment != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">NY metro employment</div>
+            <div className="jp-stat-value">{row.nycEmployment.toLocaleString()}</div>
+          </div>
+        ) : null}
+        {row.usEmployment != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">U.S. employment</div>
+            <div className="jp-stat-value">{row.usEmployment.toLocaleString()}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function SchoolEducatorPayDetail({row}: {row: SchoolEducatorPayRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{formatNycJobTitle(row.title)}</h2>
+      <p className="jp-muted">{formatNycAgencyLabel(row.employer)} · {row.region}</p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official payroll
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Avg total pay</div>
+          <div className="jp-stat-value">{formatUsd(row.avgTotalPay)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Avg base salary</div>
+          <div className="jp-stat-value">{formatUsd(row.avgBaseSalary)}</div>
+        </div>
+        {row.avgOvertime != null && row.avgOvertime > 0 ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Avg overtime</div>
+            <div className="jp-stat-value">{formatUsd(row.avgOvertime)}</div>
+          </div>
+        ) : null}
+        <div className="jp-stat">
+          <div className="jp-stat-label">Employees in title</div>
+          <div className="jp-stat-value">{row.headcount.toLocaleString()}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Payroll year</div>
+          <div className="jp-stat-value">{row.programYear}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function CollegeScorecardDetail({row}: {row: CollegeScorecardRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.name}</h2>
+      <p className="jp-muted">
+        {row.city}, {row.state}
+        {row.enrollment ? ` · ${row.enrollment.toLocaleString()} undergraduates` : ''}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          College Scorecard data
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        {row.medianEarnings10yr != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Median earnings 10 years after entry</div>
+            <div className="jp-stat-value">{formatUsd(row.medianEarnings10yr)}</div>
+          </div>
+        ) : null}
+        {row.tuitionSticker != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">In-state / sticker tuition</div>
+            <div className="jp-stat-value">{formatUsd(row.tuitionSticker)}</div>
+          </div>
+        ) : null}
+        {row.netPrice != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Average net price</div>
+            <div className="jp-stat-value">{formatUsd(row.netPrice)}</div>
+          </div>
+        ) : null}
+        {row.medianDebt != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Median debt at completion</div>
+            <div className="jp-stat-value">{formatUsd(row.medianDebt)}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function NycCampaignFinanceDetail({row}: {row: NycCampaignFinanceRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.candidateName}</h2>
+      <p className="jp-muted">
+        {row.office} · {row.electionCycle} election cycle
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          NYC Open Data
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Net contributions</div>
+          <div className="jp-stat-value">{formatUsd(row.contributionsNet)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Public matching / funds received</div>
+          <div className="jp-stat-value">{formatUsd(row.publicFundsReceived)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Matching funds (reported)</div>
+          <div className="jp-stat-value">{formatUsd(row.matchingFunds)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Net spending</div>
+          <div className="jp-stat-value">{formatUsd(row.spendingNet)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function FecCandidateFinanceDetail({row}: {row: FecCandidateFinanceRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.name}</h2>
+      <p className="jp-muted">
+        {row.office}
+        {row.state ? ` · ${row.state}` : ''} · {row.party} · cycle {row.cycleYear}
+      </p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          FEC bulk data
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total receipts</div>
+          <div className="jp-stat-value">{formatUsd(row.receiptsTotal)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total disbursements</div>
+          <div className="jp-stat-value">{formatUsd(row.disbursementsTotal)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Cash on hand (close)</div>
+          <div className="jp-stat-value">{formatUsd(row.cashOnHandClose)}</div>
+        </div>
+        {row.coverageThrough ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Coverage through</div>
+            <div className="jp-stat-value">{row.coverageThrough}</div>
           </div>
         ) : null}
       </div>
