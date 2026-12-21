@@ -9,15 +9,25 @@ import {payrollDetailKey} from '@/lib/john-pay/payroll-detail-key'
 import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {
   DATASET_TAB_OPTIONS,
+  FEDERAL_SUBFILTER_OPTIONS,
   JOBS_SUBFILTER_OPTIONS,
   NY_NJ_SUBFILTER_OPTIONS,
+  zipIncomeSearchRecords,
   type DatasetFilter,
+  type FederalSubFilter,
   type JobsSubFilter,
   type NyNjSubFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import type {
+  FederalBahGradeRow,
+  FederalBahMhaTable,
+  FederalCongressRow,
+  FederalJudgeRow,
   FederalPayRow,
+  FederalUspsRow,
+  IrsZipIncomeIndex,
+  IrsZipIncomeRow,
   JohnPayIndex,
   JohnPayMapLayers,
   NonprofitPayRow,
@@ -29,8 +39,9 @@ import type {
   SecCompanyMetrics,
   UnifiedSearchIndex,
   UnifiedSearchKind,
+  UnifiedSearchRecord,
 } from '@/lib/john-pay/types'
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 
 type ViewMode = 'list' | 'map'
 
@@ -57,6 +68,14 @@ export type JohnPayPublicBundle = {
   federal: {sourceLabel: string; rows: FederalPayRow[]}
   nonprofit: {sourceApi: string; rows: NonprofitPayRow[]}
   secMetrics: {companies: SecCompanyMetrics[]}
+  federalBatch2: {
+    congress: FederalCongressRow[]
+    houseStaff: FederalCongressRow[]
+    judges: FederalJudgeRow[]
+    usps: FederalUspsRow[]
+    bah: {mhaTables: FederalBahMhaTable[]; gradeRows: FederalBahGradeRow[]}
+  }
+  irsZip: IrsZipIncomeIndex
 }
 
 type Props = {
@@ -72,8 +91,41 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
   const [dataset, setDataset] = useState<DatasetFilter>('all')
   const [nyNjSub, setNyNjSub] = useState<NyNjSubFilter>('all')
   const [jobsSub, setJobsSub] = useState<JobsSubFilter>('all')
+  const [federalSub, setFederalSub] = useState<FederalSubFilter>('all')
   const [detail, setDetail] = useState<DetailState>(null)
   const [detailReturn, setDetailReturn] = useState<PayDetailState | null>(null)
+  const [zipSlimRows, setZipSlimRows] = useState<IrsZipIncomeRow[] | null>(null)
+
+  const needsZipSlim =
+    dataset === 'zip' ||
+    detail?.kind === 'zip-income' ||
+    (viewMode === 'map' && Boolean(mapLayers.irsZip?.points?.length))
+
+  useEffect(() => {
+    if (!needsZipSlim || zipSlimRows) return
+    let cancelled = false
+    fetch(publicBundle.irsZip.slimPublicPath)
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        return res.json() as Promise<{rows: IrsZipIncomeRow[]}>
+      })
+      .then((data) => {
+        if (!cancelled) setZipSlimRows(data.rows)
+      })
+      .catch(() => {
+        if (!cancelled) setZipSlimRows([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [needsZipSlim, publicBundle.irsZip.slimPublicPath, zipSlimRows])
+
+  const zipSearchLoading = needsZipSlim && zipSlimRows === null
+
+  const zipSearchRecords = useMemo((): UnifiedSearchRecord[] | null => {
+    if (!zipSlimRows) return null
+    return zipIncomeSearchRecords(zipSlimRows, publicBundle.irsZip.taxYear)
+  }, [zipSlimRows, publicBundle.irsZip.taxYear])
 
   const setPayDetail = (next: DetailState) => {
     if (!next) {
@@ -129,6 +181,18 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     const nj = payrollMaps(publicBundle.nj.rows)
     const prevailingById = new Map(publicBundle.prevailing.rows.map((r) => [r.id, r]))
     const nyStateById = new Map(publicBundle.nyState.rows.map((r) => [r.id, r]))
+    const congressById = new Map(
+      [...publicBundle.federalBatch2.congress, ...publicBundle.federalBatch2.houseStaff].map(
+        (r) => [r.id, r],
+      ),
+    )
+    const judgesById = new Map(publicBundle.federalBatch2.judges.map((r) => [r.id, r]))
+    const uspsById = new Map(publicBundle.federalBatch2.usps.map((r) => [r.id, r]))
+    const bahMhaById = new Map(publicBundle.federalBatch2.bah.mhaTables.map((r) => [r.id, r]))
+    const bahGradeById = new Map(publicBundle.federalBatch2.bah.gradeRows.map((r) => [r.id, r]))
+    const zipById = new Map<string, IrsZipIncomeRow>(
+      (zipSlimRows ?? []).map((r) => [r.id, r]),
+    )
 
     return {
       nycRows,
@@ -156,8 +220,16 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
       nonprofitByEin,
       nonprofitApi: publicBundle.nonprofit.sourceApi,
       secByEmployerId,
+      congressById,
+      judgesById,
+      uspsById,
+      bahMhaById,
+      bahGradeById,
+      zipById,
+      irsZipSource: publicBundle.irsZip.sourceUrl,
+      irsZipPublicPath: publicBundle.irsZip.publicPath,
     }
-  }, [publicBundle])
+  }, [publicBundle, zipSlimRows])
 
   const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
@@ -190,6 +262,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               setDataset(d.id)
               if (d.id !== 'nyc') setNyNjSub('all')
               if (d.id !== 'job') setJobsSub('all')
+              if (d.id !== 'federal') setFederalSub('all')
               setPayDetail(null)
               setDetailReturn(null)
             }}
@@ -211,6 +284,28 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               aria-pressed={nyNjSub === opt.id}
               onClick={() => {
                 setNyNjSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {viewMode === 'list' && dataset === 'federal' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Federal source filters">
+          {FEDERAL_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                federalSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+              }
+              aria-pressed={federalSub === opt.id}
+              onClick={() => {
+                setFederalSub(opt.id)
                 setPayDetail(null)
                 setDetailReturn(null)
               }}
@@ -263,11 +358,14 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
           <UnifiedSearchView
             index={index}
             unified={publicBundle.unified}
+            zipSearchRecords={zipSearchRecords}
+            zipSearchLoading={zipSearchLoading}
             lookups={lookups}
             query={query}
             dataset={dataset}
             nyNjSub={nyNjSub}
             jobsSub={jobsSub}
+            federalSub={federalSub}
             detail={detail}
             detailReturn={detailReturn}
             onDetail={setPayDetail}
@@ -314,6 +412,13 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             setDataset('nonprofit')
             setPayDetail({kind: 'nonprofit', detailKey: ein})
             setDetailReturn(null)
+          }}
+          onOpenZip={(zipId) => {
+            setViewMode('list')
+            setDataset('zip')
+            setPayDetail({kind: 'zip-income', detailKey: zipId})
+            setDetailReturn(null)
+            setQuery('')
           }}
         />
       ) : null}

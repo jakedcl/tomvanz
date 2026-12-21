@@ -6,13 +6,18 @@ import type {PayDetailState} from '@/components/john-pay/JohnPayExplorer'
 import {JobPanel} from '@/components/john-pay/JobPanel'
 import {humanizeLabel} from '@/components/john-pay/display'
 import {
+  FederalBahDetail,
+  FederalCongressDetail,
+  FederalJudgeDetail,
   FederalPayDetail,
+  FederalUspsDetail,
   NonprofitDetail,
   NycPayrollDetail,
   NyStateScheduleDetail,
   PrevailingWageDetail,
   RegionalPayrollDetail,
   SecCompanyDetail,
+  ZipIncomeDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
 import {
@@ -30,12 +35,19 @@ import {
   nyNjKindsIncludeOvertime,
   sortRecords,
   type DatasetFilter,
+  type FederalSubFilter,
   type JobsSubFilter,
   type NyNjSubFilter,
   type SortMode,
 } from '@/lib/john-pay/unified-search-logic'
 import type {
+  FederalBahGradeRow,
+  FederalBahMhaTable,
+  FederalCongressRow,
+  FederalJudgeRow,
   FederalPayRow,
+  FederalUspsRow,
+  IrsZipIncomeRow,
   JohnPayIndex,
   NonprofitPayRow,
   NycPayrollRow,
@@ -82,16 +94,27 @@ type PublicLookups = {
   prevailingSource: string
   nyStateById: Map<string, NyStateSalaryScheduleRow>
   nyStateMeta: {fiscalYears: string}
+  congressById: Map<string, FederalCongressRow>
+  judgesById: Map<string, FederalJudgeRow>
+  uspsById: Map<string, FederalUspsRow>
+  bahMhaById: Map<string, FederalBahMhaTable>
+  bahGradeById: Map<string, FederalBahGradeRow>
+  zipById: Map<string, IrsZipIncomeRow>
+  irsZipSource: string
+  irsZipPublicPath: string
 }
 
 type Props = {
   index: JohnPayIndex
   unified: UnifiedSearchIndex
+  zipSearchRecords: UnifiedSearchRecord[] | null
+  zipSearchLoading: boolean
   lookups: PublicLookups
   query: string
   dataset: DatasetFilter
   nyNjSub: NyNjSubFilter
   jobsSub: JobsSubFilter
+  federalSub: FederalSubFilter
   detail: DetailState
   detailReturn: PayDetailState | null
   onDetail: (d: DetailState) => void
@@ -102,11 +125,14 @@ type Props = {
 export function UnifiedSearchView({
   index,
   unified,
+  zipSearchRecords,
+  zipSearchLoading,
   lookups,
   query,
   dataset,
   nyNjSub,
   jobsSub,
+  federalSub,
   detail,
   detailReturn,
   onDetail,
@@ -118,7 +144,7 @@ export function UnifiedSearchView({
     Record<string, {visibleCount: number; homeExpanded: boolean}>
   >({})
 
-  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${query}\0${sort}`
+  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${federalSub}\0${query}\0${sort}`
   const pagination = paginationByListKey[listResetKey] ?? {
     visibleCount: RESULTS_PAGE_SIZE,
     homeExpanded: false,
@@ -176,7 +202,8 @@ export function UnifiedSearchView({
     DATASET_TAB_OPTIONS.find((t) => t.id === dataset)?.label ?? 'this tab'
 
   const {totalCount, visibleList, isCuratedHome} = useMemo(() => {
-    const filtered = filterRecords(unified.records, dataset, query, {nyNjSub, jobsSub})
+    const recordPool = dataset === 'zip' ? (zipSearchRecords ?? []) : unified.records
+    const filtered = filterRecords(recordPool, dataset, query, {nyNjSub, jobsSub, federalSub})
     const sorted = sortRecords(filtered, sort)
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
     const total = ranked.length
@@ -191,12 +218,12 @@ export function UnifiedSearchView({
       visibleList: ranked.slice(0, visibleCount),
       isCuratedHome: false,
     }
-  }, [unified.records, dataset, nyNjSub, jobsSub, query, sort, visibleCount, homeExpanded])
+  }, [unified.records, zipSearchRecords, dataset, nyNjSub, jobsSub, federalSub, query, sort, visibleCount, homeExpanded])
 
   const allTabMatchCount = useMemo(() => {
     if (!query.trim() || dataset === 'all' || totalCount > 0) return 0
-    return filterRecords(unified.records, 'all', query, {nyNjSub, jobsSub}).length
-  }, [unified.records, dataset, nyNjSub, jobsSub, query, totalCount])
+    return filterRecords(unified.records, 'all', query, {nyNjSub, jobsSub, federalSub}).length
+  }, [unified.records, dataset, nyNjSub, jobsSub, federalSub, query, totalCount])
 
   const showMoreResults = useCallback(() => {
     if (isCuratedHome) patchPagination({homeExpanded: true})
@@ -310,7 +337,9 @@ export function UnifiedSearchView({
       >
         {visibleList.length === 0 ? (
           <li className="jp-result-item jp-result-item--empty">
-            {allTabMatchCount > 0 ? (
+            {dataset === 'zip' && zipSearchLoading ? (
+              <p className="jp-empty-fallback-text">Loading IRS ZIP income data…</p>
+            ) : allTabMatchCount > 0 ? (
               <div className="jp-empty-fallback">
                 <p className="jp-empty-fallback-text">
                   No matches in {tabLabel} — found{' '}
@@ -639,6 +668,43 @@ function DetailBody({
     const metrics = lookups.secByEmployerId.get(detail.detailKey)
     if (!metrics) return <p className="jp-muted">SEC metrics not found.</p>
     return <SecCompanyDetail metrics={metrics} />
+  }
+
+  if (detail.kind === 'federal-congress') {
+    const row = lookups.congressById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Congress record not found.</p>
+    return <FederalCongressDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-judge') {
+    const row = lookups.judgesById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Judge record not found.</p>
+    return <FederalJudgeDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-usps') {
+    const row = lookups.uspsById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">USPS record not found.</p>
+    return <FederalUspsDetail row={row} />
+  }
+
+  if (detail.kind === 'federal-bah') {
+    const mha = lookups.bahMhaById.get(detail.detailKey) ?? null
+    const grade = lookups.bahGradeById.get(detail.detailKey) ?? null
+    if (!mha && !grade) return <p className="jp-muted">BAH record not found.</p>
+    return <FederalBahDetail mhaTable={mha} gradeRow={grade} />
+  }
+
+  if (detail.kind === 'zip-income') {
+    const row = lookups.zipById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">ZIP income record not found.</p>
+    return (
+      <ZipIncomeDetail
+        row={row}
+        sourceUrl={lookups.irsZipSource}
+        publicPath={lookups.irsZipPublicPath}
+      />
+    )
   }
 
   return null

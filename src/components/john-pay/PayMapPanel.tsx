@@ -51,7 +51,7 @@ function fitMapToDataset(map: MapLibreMap, ds: DatasetFilter, canvas: HTMLDivEle
   map.once('moveend', publish)
 }
 
-type MapSourceKind = 'h1b' | 'nonprofit' | 'nyc' | 'bls'
+type MapSourceKind = 'h1b' | 'nonprofit' | 'nyc' | 'bls' | 'irs-zip'
 
 type MapFeatureProps = {
   id: string
@@ -94,6 +94,7 @@ type Props = {
   onOpenJob: (detailKey: string) => void
   onOpenNyc: (detailKey: string) => void
   onOpenNonprofit: (ein: string) => void
+  onOpenZip: (zipId: string) => void
   onSwitchToList: () => void
 }
 
@@ -143,6 +144,22 @@ function buildFeatures(
   blsOccupationKey: string,
 ): CityPointFeature[] {
   if (dataset === 'federal') return []
+
+  if (dataset === 'zip') {
+    const points = mapLayers.irsZip?.points ?? []
+    return points.map((p) => ({
+      type: 'Feature',
+      geometry: {type: 'Point', coordinates: [p.lng, p.lat]},
+      properties: {
+        id: p.zip,
+        label: `${p.zip} · avg AGI ${formatUsdShort(p.avgAgi)}`,
+        source: 'irs-zip',
+        weight: Math.sqrt(p.returns),
+        median: p.avgAgi,
+        badge: 'IRS',
+      },
+    }))
+  }
 
   if (dataset === 'job') {
     const points = mapLayers.bls.pointsByOccupationKey[blsOccupationKey] ?? []
@@ -246,6 +263,7 @@ export function PayMapPanel({
   onOpenJob,
   onOpenNyc,
   onOpenNonprofit,
+  onOpenZip,
   onSwitchToList,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -489,7 +507,9 @@ export function PayMapPanel({
           ? 'NYC employees'
           : dataset === 'federal'
             ? 'Federal salaries (OPM)'
-            : 'H-1B pay by city'
+            : dataset === 'zip'
+              ? 'IRS ZIP income (TY2023)'
+              : 'H-1B pay by city'
 
   if (dataset === 'federal') {
     return (
@@ -517,7 +537,9 @@ export function PayMapPanel({
             ? `Source: IRS Form 990 via ProPublica · ${mapLayers.nonprofitCities.length} cities`
             : dataset === 'nyc'
               ? `Source: NYC Open Data · FY${nycFiscalYear}`
-              : `Source: U.S. DOL H-1B worksite filings · ${citiesMap.cities.length.toLocaleString('en-US')} cities`}
+              : dataset === 'zip'
+                ? `Source: IRS SOI ZIP AGI · TY${mapLayers.irsZip?.taxYear ?? 2023} · ${(mapLayers.irsZip?.points.length ?? 0).toLocaleString('en-US')} ZIPs (top by returns)`
+                : `Source: U.S. DOL H-1B worksite filings · ${citiesMap.cities.length.toLocaleString('en-US')} cities`}
       </SourceLine>
 
       <div className="jp-map-toolbar">
@@ -699,6 +721,22 @@ export function PayMapPanel({
                   </li>
                 ))}
               </ul>
+            </div>
+          ) : null}
+
+          {selected?.source === 'irs-zip' ? (
+            <div className="jp-map-inspector">
+              <div className="jp-map-inspector-head">
+                <h3 className="jp-map-inspector-title">ZIP {selected.id}</h3>
+                <span className="jp-result-badge">IRS</span>
+                <button type="button" className="jp-map-close" aria-label="Close" onClick={() => setSelected(null)}>
+                  ×
+                </button>
+              </div>
+              <p className="jp-muted jp-tabular">Average AGI {formatUsd(selected.median)}</p>
+              <button type="button" className="jp-map-cta" onClick={() => onOpenZip(selected.id)}>
+                Open ZIP income detail →
+              </button>
             </div>
           ) : null}
 

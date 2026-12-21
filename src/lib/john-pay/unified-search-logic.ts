@@ -1,4 +1,4 @@
-import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
+import type {IrsZipIncomeRow, UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
 
 export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'all', label: 'All'},
@@ -6,6 +6,7 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'job', label: 'Jobs & Trades'},
   {id: 'nyc', label: 'NY / NJ'},
   {id: 'federal', label: 'Federal'},
+  {id: 'zip', label: 'By ZIP'},
   {id: 'nonprofit', label: 'Nonprofits'},
 ]
 
@@ -15,7 +16,19 @@ export type DatasetFilter =
   | 'job'
   | 'nyc'
   | 'federal'
+  | 'zip'
   | 'nonprofit'
+
+export type FederalSubFilter = 'all' | 'gs' | 'congress' | 'judges' | 'usps' | 'bah'
+
+export const FEDERAL_SUBFILTER_OPTIONS: {id: FederalSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Federal'},
+  {id: 'gs', label: 'GS / Agencies'},
+  {id: 'congress', label: 'Congress'},
+  {id: 'judges', label: 'Judges'},
+  {id: 'usps', label: 'USPS'},
+  {id: 'bah', label: 'Military BAH'},
+]
 
 export type NyNjSubFilter = 'all' | 'nyc' | 'mta' | 'panynj' | 'nj' | 'ny-state'
 export type JobsSubFilter = 'all' | 'bls' | 'prevailing'
@@ -56,13 +69,32 @@ const NY_NJ_KINDS: UnifiedSearchKind[] = [
 
 const JOBS_KINDS: UnifiedSearchKind[] = ['job', 'prevailing-wage']
 
+const FEDERAL_KINDS: UnifiedSearchKind[] = [
+  'federal',
+  'federal-agency',
+  'federal-congress',
+  'federal-judge',
+  'federal-usps',
+  'federal-bah',
+]
+
 const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   all: null,
   company: ['company', 'sec-company'],
   job: JOBS_KINDS,
   nyc: NY_NJ_KINDS,
-  federal: ['federal', 'federal-agency'],
+  federal: FEDERAL_KINDS,
+  zip: ['zip-income'],
   nonprofit: ['nonprofit'],
+}
+
+const FEDERAL_SUBFILTER_KINDS: Record<FederalSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  gs: ['federal', 'federal-agency'],
+  congress: ['federal-congress'],
+  judges: ['federal-judge'],
+  usps: ['federal-usps'],
+  bah: ['federal-bah'],
 }
 
 const NY_NJ_SUBFILTER_KINDS: Record<NyNjSubFilter, UnifiedSearchKind[] | null> = {
@@ -80,11 +112,40 @@ const JOBS_SUBFILTER_KINDS: Record<JobsSubFilter, UnifiedSearchKind[] | null> = 
   prevailing: ['prevailing-wage'],
 }
 
+export function zipIncomeSearchRecords(
+  rows: IrsZipIncomeRow[],
+  taxYear: number,
+): UnifiedSearchRecord[] {
+  return rows.map((row) => ({
+    id: `zip:${row.zip}`,
+    kind: 'zip-income' as const,
+    title: `${row.zip} · ${row.areaLabel}`,
+    subtitle: `IRS SOI TY${taxYear} · ${row.state} · ${row.totalReturns.toLocaleString()} returns`,
+    badge: 'ZIP income',
+    pay: row.avgAgi,
+    records: row.totalReturns,
+    secondaryStat: row.avgWages,
+    secondaryLabel: `Avg wages ${row.avgWages.toLocaleString()}`,
+    sortKeys: {
+      pay: row.avgAgi,
+      volume: row.totalReturns,
+      title: row.zip,
+    },
+    detailKey: row.id,
+    metroId: row.state === 'NY' || row.state === 'NJ' ? 'nyc' : null,
+    searchText: `${row.zip} ${row.areaLabel} ${row.state} zip code irs agi income`,
+  }))
+}
+
 export function filterRecords(
   records: UnifiedSearchRecord[],
   dataset: DatasetFilter,
   query: string,
-  options?: {nyNjSub?: NyNjSubFilter; jobsSub?: JobsSubFilter},
+  options?: {
+    nyNjSub?: NyNjSubFilter
+    jobsSub?: JobsSubFilter
+    federalSub?: FederalSubFilter
+  },
 ): UnifiedSearchRecord[] {
   const q = query.trim().toLowerCase()
   let list = records
@@ -97,6 +158,10 @@ export function filterRecords(
   }
   if (dataset === 'job' && options?.jobsSub && options.jobsSub !== 'all') {
     const subKinds = JOBS_SUBFILTER_KINDS[options.jobsSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'federal' && options?.federalSub && options.federalSub !== 'all') {
+    const subKinds = FEDERAL_SUBFILTER_KINDS[options.federalSub]
     if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
   }
 
@@ -144,8 +209,17 @@ function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
   ) {
     return 'ny-nj'
   }
-  if (kind === 'federal-agency') return 'federal'
+  if (
+    kind === 'federal-agency' ||
+    kind === 'federal-congress' ||
+    kind === 'federal-judge' ||
+    kind === 'federal-usps' ||
+    kind === 'federal-bah'
+  ) {
+    return 'federal'
+  }
   if (kind === 'federal' || kind === 'nonprofit') return kind
+  if (kind === 'zip-income') return null
   if (kind === 'job' || kind === 'prevailing-wage') return 'jobs'
   if (kind === 'company' || kind === 'sec-company') {
     return kind === 'sec-company' ? 'sec-company' : 'company'
@@ -209,7 +283,13 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
       return 'NY State scale'
     case 'federal':
     case 'federal-agency':
+    case 'federal-congress':
+    case 'federal-judge':
+    case 'federal-usps':
+    case 'federal-bah':
       return 'Federal'
+    case 'zip-income':
+      return 'IRS ZIP'
     case 'nonprofit':
       return 'NONPROFIT'
     case 'sec-company':

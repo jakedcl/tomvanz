@@ -16,7 +16,17 @@ export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 
   ) {
     return 'nyc'
   }
-  if (record.kind === 'federal' || record.kind === 'federal-agency') return 'federal'
+  if (
+    record.kind === 'federal' ||
+    record.kind === 'federal-agency' ||
+    record.kind === 'federal-congress' ||
+    record.kind === 'federal-judge' ||
+    record.kind === 'federal-usps' ||
+    record.kind === 'federal-bah'
+  ) {
+    return 'federal'
+  }
+  if (record.kind === 'zip-income') return 'default'
   if (record.kind === 'nonprofit') return 'nonprofit'
   if (record.kind === 'prevailing-wage') return 'bls'
   if (record.kind === 'job') {
@@ -70,7 +80,16 @@ function payCaption(record: UnifiedSearchRecord): string {
       return 'Step 1 scale'
     case 'federal':
     case 'federal-agency':
+    case 'federal-judge':
       return 'avg salary'
+    case 'federal-congress':
+      return 'annual pay'
+    case 'federal-usps':
+      return 'top step pay'
+    case 'federal-bah':
+      return 'annualized BAH'
+    case 'zip-income':
+      return 'avg AGI'
     case 'job':
       return 'median base'
     case 'nonprofit':

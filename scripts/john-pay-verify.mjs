@@ -286,21 +286,127 @@ async function runViewport(browser, width, height, label) {
       await page.getByRole('button', {name: 'NYC Prevailing Wages', exact: true}).click()
       await page.waitForTimeout(600)
       const prevN = await page.locator('.jp-result-surface .jp-result-row').count()
-      if (prevN !== 12) throw new Error(`NYC Prevailing Wages expected 12 rows, saw ${prevN}`)
+      if (prevN < 50) throw new Error(`NYC Prevailing Wages expected many trade rows, saw ${prevN}`)
       const prevTexts = await page.locator('.jp-result-surface .jp-result-row').allTextContents()
       if (prevTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
         throw new Error('stale Port Authority row still visible on prevailing wages sub-filter')
       }
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
+
+    await assertStep('Elevator prevailing wage search', async () => {
+      const input = page.getByPlaceholder(/Search a company/i)
+      await input.fill('Elevator')
+      await page.waitForTimeout(500)
+      const text = await page.locator('.jp-result-surface').innerText()
+      if (!/Elevator Constructor|Elevator Service|Elevator Operator|Elevator Repair/i.test(text)) {
+        throw new Error('Elevator search missing constructor/repair/operator prevailing rows')
+      }
+      await input.fill('')
+    })
+
+    await assertStep('Federal sub-filters non-empty and swap cleanly', async () => {
+      await page.getByPlaceholder(/Search a company/i).fill('')
+      await page.getByRole('tab', {name: 'Federal', exact: true}).click()
+      await page.waitForTimeout(300)
+      await page.getByRole('button', {name: 'GS / Agencies', exact: true}).click()
+      await page.waitForTimeout(500)
+      const gsCount = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (gsCount < 5) throw new Error(`GS / Agencies expected rows, saw ${gsCount}`)
+      const gsText = await page.locator('.jp-result-surface').innerText()
+      await page.getByRole('button', {name: 'Congress', exact: true}).click()
+      await page.waitForTimeout(500)
+      const congCount = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (congCount < 3) throw new Error(`Congress expected rows, saw ${congCount}`)
+      const congText = await page.locator('.jp-result-surface').innerText()
+      if (/Forestry Technician/i.test(congText)) throw new Error('stale GS row on Congress sub-filter')
+      if (!/Senator|Representative|Chief of Staff|House/i.test(congText)) {
+        throw new Error('Congress sub-filter missing expected roles')
+      }
+      await page.getByRole('button', {name: 'Military BAH', exact: true}).click()
+      await page.waitForTimeout(500)
+      const bahText = await page.locator('.jp-result-surface').innerText()
+      if (!/Military BAH|BAH|NEW YORK/i.test(bahText)) throw new Error('BAH sub-filter empty')
+      if (/Chief of Staff/i.test(bahText)) throw new Error('stale Congress row on BAH sub-filter')
+      await page.getByRole('button', {name: 'All Federal', exact: true}).click()
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
+
+    await assertStep('By ZIP search 10001 and 10301', async () => {
+      await page.getByRole('tab', {name: 'By ZIP', exact: true}).click()
+      await page.waitForTimeout(400)
+      const input = page.getByPlaceholder(/Search a company/i)
+      for (const zip of ['10001', '10301']) {
+        await input.fill(zip)
+        await page.waitForTimeout(500)
+        await page.locator('.jp-result-row').filter({hasText: zip}).first().click()
+        await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 10_000})
+        await page.getByText(/IRS Statistics of Income|IRS SOI/i).first().waitFor()
+        await page.getByText(/Under \$25,000/i).waitFor({timeout: 15_000})
+        const zipPanel = page.locator('.jp-panel').filter({hasText: new RegExp(`\\b${zip}\\b`)})
+        const bracketPanel = zipPanel.filter({hasText: 'AGI bracket distribution'})
+        const bracketRows = bracketPanel.locator('ul.jp-result-list > li.jp-agency-role-row')
+        const bracketCount = await bracketRows.count()
+        if (bracketCount !== 6) {
+          throw new Error(`${zip}: expected 6 AGI brackets in detail panel, saw ${bracketCount}`)
+        }
+        const bracketReturnCounts = await bracketRows.evaluateAll((els) =>
+          els.map((el) => {
+            const meta =
+              el.querySelector('.jp-agency-role-meta')?.textContent ??
+              el.querySelector('span:last-child')?.textContent ??
+              ''
+            const m = meta.match(/([\d,]+)\s+returns\b/i)
+            return m ? Number(m[1].replace(/,/g, '')) : 0
+          }),
+        )
+        const panelReturnSum = bracketReturnCounts.reduce((s, n) => s + n, 0)
+        const totalReturns = Number(
+          (await zipPanel.locator('.jp-stat').filter({hasText: 'Total returns'}).locator('.jp-stat-value').innerText()).replace(
+            /[^\d]/g,
+            '',
+          ),
+        )
+        if (panelReturnSum !== totalReturns) {
+          throw new Error(
+            `${zip}: bracket return counts ${bracketReturnCounts.join('+')} = ${panelReturnSum}, total ${totalReturns}`,
+          )
+        }
+        const stub1Returns = { '10001': 3380, '10301': 5350 }[zip]
+        if (stub1Returns) {
+          await bracketPanel
+            .getByText(new RegExp(`${stub1Returns.toLocaleString('en-US')}\\s+returns`))
+            .first()
+            .waitFor()
+        }
+        await page.getByRole('button', {name: '← Back to Search'}).click()
+      }
+      await input.fill('')
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
   }
 
-  for (const tabName of ['Companies', 'Jobs & Trades', 'Federal', 'Nonprofits', 'NY / NJ']) {
+  for (const tabName of ['Companies', 'Jobs & Trades', 'Federal', 'By ZIP', 'Nonprofits', 'NY / NJ']) {
     await assertStep(`dataset tab ${tabName}`, async () => {
-      await page.getByPlaceholder(/Search a company/i).fill('')
+      const input = page.getByPlaceholder(/Search a company/i)
+      await input.fill('')
       await page.waitForTimeout(200)
       await page.getByRole('tab', {name: tabName, exact: true}).click()
-      const count = await page.locator('.jp-result-row').count()
+      if (tabName === 'By ZIP') {
+        await page.waitForFunction(
+          () =>
+            document.querySelectorAll('.jp-result-row').length > 0 ||
+            !document.body.textContent?.includes('Loading IRS ZIP income'),
+          undefined,
+          {timeout: 30_000},
+        )
+      }
+      let count = await page.locator('.jp-result-row').count()
+      if (tabName === 'By ZIP' && count < 1) {
+        await input.fill('10001')
+        await page.waitForTimeout(600)
+        count = await page.locator('.jp-result-row').count()
+      }
       if (count < 1) throw new Error(`no rows for ${tabName}`)
       await page.locator('.jp-result-row').first().click()
       await page.getByRole('button', {name: '← Back to Search'}).click()

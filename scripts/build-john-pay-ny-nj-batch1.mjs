@@ -18,14 +18,21 @@ import {
 } from './john-pay-ingest-common.mjs'
 import {MTA_AGENCY_CODES, mtaAgencyLabel} from './john-pay-mta-agencies.mjs'
 import {njAuthorityAgencyCard, njStateAgencyCard} from './john-pay-nj-agency-groups.mjs'
+import {
+  BUILDING_SERVICE_SOURCE,
+  CONSTRUCTION_SOURCE,
+  mergePrevailingSchedules,
+  parsePrevailingWagePdfText,
+} from './john-pay-nyc-prevailing-parse.mjs'
 
 const MTA_URL = 'https://data.ny.gov/resource/kcjb-nf3e.json'
 const PANYNJ_XLSX =
   'https://www.panynj.gov/content/dam/corporate/payroll-information/Q4-2025.xlsx'
 const NJ_STATE_URL = 'https://data.nj.gov/resource/iqwc-r2w7.json'
 const NJ_AUTH_URL = 'https://data.nj.gov/resource/kiki-imre.json'
-const PREVAILING_PDF =
-  'https://comptroller.nyc.gov/wp-content/uploads/2026/07/Construction_Worker_Schedule-2026-2027.pdf'
+
+const PREVAILING_PDF = CONSTRUCTION_SOURCE
+const BUILDING_SERVICE_PDF = BUILDING_SERVICE_SOURCE
 const TROOPER_URL =
   'https://oer.ny.gov/police-benevolent-association-pba-troopers-salary-schedules'
 const PEF_URL = 'https://oer.ny.gov/public-employees-federation-pef-salary-schedules'
@@ -300,79 +307,35 @@ async function buildNjPayroll() {
   }
 }
 
-const PREVAILING_TRADE_PATTERNS = [
-  {id: 'electrician', label: 'Electrician (Local #3)', re: /Electrician "A" \(Regular Day \/ Day Shift\)/i},
-  {id: 'plumber', label: 'Plumber', re: /Plumber\s+\n\s+Effective Period:/i},
-  {
-    id: 'operating-engineer',
-    label: 'Operating Engineer I (heavy equipment)',
-    re: /Operating Engineer I\s+\n\s+Cherrypickers/i,
-  },
-  {id: 'oiler', label: 'Oiler I (Truck Crane)', re: /Oiler I\s+\n\s+On a Truck Crane/i},
-  {
-    id: 'ironworker-structural',
-    label: 'Ironworker — Structural',
-    re: /Iron Worker - Structural\s+\n/i,
-  },
-  {
-    id: 'ironworker-ornamental',
-    label: 'Ironworker — Ornamental',
-    re: /Iron Worker - Ornamental\s+\n/i,
-  },
-  {id: 'carpenter', label: 'Carpenter — Building Commercial', re: /BUILDING COMMERCIAL\s+\n\s+Building Commercial/i},
-  {id: 'steamfitter', label: 'Steamfitter', re: /Steamfitter\s+\n\s+Effective Period:/i},
-  {id: 'sheet-metal', label: 'Sheet Metal Worker', re: /Sheet Metal Worker\s+\n\s+Effective Period:/i},
-  {id: 'bricklayer', label: 'Bricklayer', re: /Bricklayer\s+\n\s+Effective Period:/i},
-  {id: 'elevator', label: 'Elevator Constructor', re: /Elevator Constructor\s+\n\s+Effective Period:/i},
-  {id: 'laborer', label: 'Laborer — Heavy & Highway', re: /Laborer - Heavy & Highway\s+\n/i},
-]
-
-function parseWageBlock(text, startIdx) {
-  const slice = text.slice(startIdx, startIdx + 1200)
-  const wageMatch = /Wage Rate per Hour:\s*(?:\n\s*)?\$([0-9]+(?:\.[0-9]{2})?)/i.exec(slice)
-  const suppMatch =
-    /Supplemental Benefit Rate per Hour:\s*(?:\n\s*)?\$?([0-9]+(?:\.[0-9]{2})?)/i.exec(slice)
-  if (!wageMatch) return null
-  const hourlyBase = parseMoney(wageMatch[1])
-  const hourlySupplement = suppMatch ? parseMoney(suppMatch[1]) : 0
-  const hourlyTotal = Math.round((hourlyBase + hourlySupplement) * 100) / 100
-  const annualFte2080 = Math.round(hourlyTotal * 2080)
-  return {hourlyBase, hourlySupplement, hourlyTotal, annualFte2080}
-}
-
 async function buildPrevailingWages() {
-  const dest = path.join(CACHE_DIR, 'nyc-prevailing-wage-2026-2027.pdf')
-  await downloadFile(PREVAILING_PDF, dest, FETCH_UA)
-  const pdfBuf = await readFile(dest)
-  const parsed = await pdf(pdfBuf)
-  const text = parsed.text
+  const constructionDest = path.join(CACHE_DIR, 'nyc-prevailing-construction-2026-2027.pdf')
+  const buildingDest = path.join(CACHE_DIR, 'nyc-prevailing-building-service-2026-2027.pdf')
+  await downloadFile(PREVAILING_PDF, constructionDest, FETCH_UA)
+  await downloadFile(BUILDING_SERVICE_PDF, buildingDest, FETCH_UA)
 
-  const rows = []
-  for (const trade of PREVAILING_TRADE_PATTERNS) {
-    const m = trade.re.exec(text)
-    if (!m) {
-      console.warn('  prevailing wage: pattern miss', trade.id)
-      continue
-    }
-    const wages = parseWageBlock(text, m.index)
-    if (!wages) {
-      console.warn('  prevailing wage: wage block miss', trade.id)
-      continue
-    }
-    rows.push({
-      id: trade.id,
-      trade: trade.label,
-      ...wages,
-      effectiveLabel: 'July 1, 2026 – June 30, 2027',
-      scheduleLabel: 'NYC Prevailing Wage · FY2026–27',
-    })
-  }
+  const constructionText = (await pdf(await readFile(constructionDest))).text
+  const buildingText = (await pdf(await readFile(buildingDest))).text
 
-  return {
-    generatedAt: new Date().toISOString(),
+  const constructionRows = parsePrevailingWagePdfText(constructionText, {
+    scheduleLabel: '§220 Construction',
+    scheduleTag: '220',
     sourceUrl: PREVAILING_PDF,
-    effectivePeriod: '2026-07-01 — 2027-06-30',
-    rows,
+  })
+  const buildingRows = parsePrevailingWagePdfText(buildingText, {
+    scheduleLabel: '§230 Building Service',
+    scheduleTag: '230',
+    sourceUrl: BUILDING_SERVICE_PDF,
+  })
+
+  const merged = mergePrevailingSchedules(constructionRows, buildingRows)
+  return {
+    ...merged,
+    sourceUrl: PREVAILING_PDF,
+    stats: {
+      constructionTrades: constructionRows.length,
+      buildingServiceTrades: buildingRows.length,
+      exportedTrades: merged.rows.length,
+    },
   }
 }
 
