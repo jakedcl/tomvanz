@@ -56,38 +56,25 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
   return (
     <div className="jp-dataset-tabs-row" role="tablist" aria-label="Pay record sources">
       <div className="jp-dataset-tabs-pin jp-dataset-tabs-pin--mobile" ref={pinRef}>
-        <div
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dataset === 'all' && !desktopTabRow}
+          aria-hidden={desktopTabRow}
+          tabIndex={desktopTabRow ? -1 : undefined}
           className={
             dataset === 'all' && !desktopTabRow
-              ? 'jp-dataset-all-split jp-dataset-all-split-active'
-              : 'jp-dataset-all-split'
+              ? 'jp-dataset-tab jp-dataset-tab-menu-trigger jp-dataset-tab-active'
+              : 'jp-dataset-tab jp-dataset-tab-menu-trigger'
           }
+          aria-label="All categories"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-controls={menuOpen ? menuId : undefined}
+          onClick={() => setMenuOpen((open) => !open)}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={dataset === 'all' && !desktopTabRow}
-            aria-hidden={desktopTabRow}
-            tabIndex={desktopTabRow ? -1 : undefined}
-            className={
-              dataset === 'all' && !desktopTabRow
-                ? 'jp-dataset-tab jp-dataset-tab-all jp-dataset-tab-active'
-                : 'jp-dataset-tab jp-dataset-tab-all'
-            }
-            onClick={() => onSelect('all')}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            className="jp-menu-chevron-btn"
-            aria-label="Choose category"
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-controls={menuOpen ? menuId : undefined}
-            onClick={() => setMenuOpen((open) => !open)}
-          />
-        </div>
+          All
+        </button>
         {menuOpen ? (
           <div id={menuId} className="jp-menu-panel jp-menu-panel--tabs" role="menu" aria-label="Pay categories">
             {DATASET_TAB_OPTIONS.map((tab) => {

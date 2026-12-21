@@ -34,6 +34,7 @@ import {
   FederalContractRecipientDetail,
   NycCityContractDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
+import {MoneyApiSortSelect} from '@/components/john-pay/money-api-sort-select'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
 import {showUnionMembershipPill} from '@/lib/john-pay/multitab'
 import {
@@ -397,22 +398,13 @@ export function UnifiedSearchView({
       <div className="jp-results-head">
         <p className="jp-results-count">{resultLabel}</p>
         <div className="jp-results-sort">
-          <label className="jp-sr-only" htmlFor="jp-sort-select">
-            Sort results
-          </label>
-          <select
+          <MoneyApiSortSelect
             id="jp-sort-select"
-            className="jp-select jp-select-compact jp-sort-select"
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortMode)}
-            aria-label="Sort results"
-          >
-            {sortOptions.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            options={sortOptions}
+            onChange={setSort}
+            ariaLabel="Sort results"
+          />
         </div>
       </div>
 

@@ -160,9 +160,9 @@ async function runViewport(browser, width, height, label) {
   if (width >= 768) {
     await assertStep('desktop All tab (no category chevron)', async () => {
       await page.keyboard.press('Escape')
-      const chevronCount = await page.getByRole('button', {name: 'Choose category'}).count()
-      if (chevronCount > 0) {
-        throw new Error('category chevron visible on desktop; expected mobile-only')
+      const mobileCategoryCount = await page.getByRole('button', {name: 'All categories'}).count()
+      if (mobileCategoryCount > 0) {
+        throw new Error('mobile category menu visible on desktop; expected mobile-only')
       }
       const allTabs = page.getByRole('tab', {name: 'All', exact: true})
       if ((await allTabs.count()) !== 1) {
@@ -191,7 +191,7 @@ async function runViewport(browser, width, height, label) {
       await page.keyboard.press('Escape')
       await page.getByRole('menu', {name: 'Official data sources'}).waitFor({state: 'hidden'})
 
-      const categoryBtn = page.getByRole('button', {name: 'Choose category'})
+      const categoryBtn = page.getByRole('button', {name: 'All categories'})
       await categoryBtn.click()
       const categoryMenu = page.getByRole('menu', {name: 'Pay categories'})
       await categoryMenu.waitFor({state: 'visible'})

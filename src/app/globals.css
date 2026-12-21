@@ -1098,25 +1098,29 @@ html:has(.john-pay-page) body {
   }
 }
 
-.jp-dataset-all-split {
-  display: flex;
-  align-items: stretch;
-  position: relative;
+.jp-dataset-tab-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 0.75rem;
 }
 
-.jp-dataset-all-split-active .jp-dataset-tab-all.jp-dataset-tab-active::after {
+.jp-dataset-tab-menu-trigger::before {
   content: '';
-  position: absolute;
-  left: 0.65rem;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: #ffffff;
-  border-radius: 1px 1px 0 0;
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.05rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  opacity: 0.72;
+  transition: transform 0.15s ease;
+  order: 2;
 }
 
-.jp-dataset-tab-all {
-  padding-right: 0.35rem;
+.jp-dataset-tab-menu-trigger[aria-expanded='true']::before {
+  transform: rotate(-135deg) translateY(1px);
 }
 
 .jp-dataset-tabs {
@@ -1957,11 +1961,105 @@ button.jp-company-role-row .jp-role-pay {
 
 .jp-results-sort {
   flex-shrink: 0;
+  min-width: 0;
 }
 
-.jp-sort-select {
+.jp-sort-dropdown {
+  position: relative;
+  max-width: 100%;
+}
+
+.jp-sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: min(100%, 16rem);
   min-height: 44px;
-  max-width: 12.5rem;
+  padding: 0 0.7rem 0 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--jp-border);
+  background: var(--jp-bg-surface);
+  color: var(--jp-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.jp-sort-trigger::after {
+  content: '';
+  flex-shrink: 0;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-left: 0.1rem;
+  border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.55);
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform 0.15s ease;
+}
+
+.jp-sort-trigger[aria-expanded='true']::after {
+  transform: rotate(-135deg) translateY(1px);
+}
+
+.jp-sort-trigger-prefix {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--jp-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.jp-sort-trigger-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jp-sort-trigger:hover {
+  background: var(--jp-bg-surface-hover);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.jp-sort-trigger:focus-visible {
+  outline: 2px solid rgba(147, 197, 253, 0.55);
+  outline-offset: 2px;
+}
+
+.jp-sort-panel {
+  right: 0;
+  left: auto;
+  width: max-content;
+  min-width: 11.5rem;
+  max-width: min(calc(100vw - 1.5rem), 18rem);
+}
+
+.jp-sort-option {
+  justify-content: flex-start;
+}
+
+.jp-sort-option-highlighted:not(.jp-menu-item-active) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.jp-sort-option-check {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 0.5rem;
+  font-size: 0.82rem;
+  color: rgba(147, 197, 253, 0.95);
+}
+
+@media (min-width: 768px) {
+  .jp-sort-trigger {
+    min-height: 2.25rem;
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+    font-size: 0.8rem;
+  }
 }
 
 .jp-dataset-pills {
