@@ -22,6 +22,14 @@ function parseDetailKeySoc(detailKey) {
   return detailKey.slice(0, idx).trim()
 }
 
+function isGarbageUnionTitle(title) {
+  const t = String(title ?? '').trim()
+  if (!t || t.length > 120) return true
+  if (/^page\s+\d+/i.test(t)) return true
+  if (/table of contents/i.test(t)) return true
+  return false
+}
+
 async function main() {
   const unified = await readJson('search-unified.json')
   const index = await readJson('index.json')
@@ -45,6 +53,17 @@ async function main() {
   }
   const nonprofit = await readJson('nonprofit-pay.json')
   const sec = await readJson('sec-company-metrics.json')
+  const secExec = await readJson('sec-exec-pay.json').catch(() => ({rows: []}))
+  const unionScales = await readJson('union-scales.json').catch(() => ({rows: []}))
+  const njPrevailing = await readJson('nj-prevailing-wage.json').catch(() => ({rows: []}))
+  let sportsRows = []
+  try {
+    const sportsPath = path.join(OUT_DIR, '../../../public/john-pay/sports-search-slim.json')
+    const sports = JSON.parse(await readFile(sportsPath, 'utf8'))
+    sportsRows = sports.rows ?? []
+  } catch {
+  sportsRows = []
+  }
 
   const employers = new Set(index.employers.map((e) => e.id))
   const h1bJobs = new Set(index.search.jobs.map((j) => j.key))
@@ -69,6 +88,20 @@ async function main() {
   }
   const nonprofitEins = new Set(nonprofit.rows.map((r) => String(r.ein)))
   const secEmployers = new Set(sec.companies.map((c) => c.employerId))
+  const secExecIds = new Set((secExec.rows ?? []).map((r) => r.id))
+  const unionScaleIds = new Set((unionScales.rows ?? []).map((r) => r.id))
+  const njPrevailingIds = new Set((njPrevailing.rows ?? []).map((r) => r.id))
+  const sportsIds = new Set(sportsRows.map((r) => r.id))
+
+  const garbageTitle = [
+    /PUBLISH DATE/i,
+    /EFFECTIVE PERIOD/i,
+    /Page \d+ of \d+/i,
+    /^Performs\b/i,
+    /^Packs,/i,
+    /regardless of size/i,
+    /TABLE OF CONTENTS/i,
+  ]
 
   const errors = []
   const idSeen = new Map()
@@ -164,6 +197,31 @@ async function main() {
         if (!secEmployers.has(r.detailKey)) errors.push(`sec ${id}: missing employerId ${r.detailKey}`)
         break
       }
+      case 'sec-exec': {
+        if (!secExecIds.has(r.detailKey)) errors.push(`sec-exec ${id}: missing backing ${r.detailKey}`)
+        if (!r.title?.trim()) errors.push(`sec-exec ${id}: empty company name`)
+        if (r.pay != null && (r.pay < 100_000 || r.pay > 500_000_000)) {
+          errors.push(`sec-exec ${id}: pay ${r.pay} outside $100k–$500M`)
+        }
+        for (const re of garbageTitle) {
+          if (re.test(r.title ?? '')) errors.push(`sec-exec ${id}: garbage title`)
+        }
+        break
+      }
+      case 'union-scale': {
+        if (!unionScaleIds.has(r.detailKey)) errors.push(`union-scale ${id}: missing ${r.detailKey}`)
+        if (!r.title?.trim() || r.title.length > 120) errors.push(`union-scale ${id}: bad title`)
+        for (const re of garbageTitle) {
+          if (re.test(r.title ?? '')) errors.push(`union-scale ${id}: garbage title`)
+        }
+        break
+      }
+      case 'nj-prevailing-wage': {
+        if (!njPrevailingIds.has(r.detailKey)) {
+          errors.push(`nj-prevailing-wage ${id}: missing trade id ${r.detailKey}`)
+        }
+        break
+      }
       case 'federal-congress': {
         if (!congressIds.has(r.detailKey)) errors.push(`federal-congress ${id}: missing ${r.detailKey}`)
         break
@@ -209,19 +267,50 @@ async function main() {
     }
   }
 
-  const badPrevailing = [
-    /PUBLISH DATE/i,
-    /EFFECTIVE PERIOD/i,
-    /Page \d+ of \d+/i,
-    /^Performs\b/i,
-    /^Packs,/i,
-    /regardless of size/i,
-  ]
   for (const row of prevailing.rows ?? []) {
-    for (const re of badPrevailing) {
+    for (const re of garbageTitle) {
       if (re.test(row.trade)) errors.push(`prevailing garbage title: ${row.id}`)
     }
   }
+
+  for (const row of secExec.rows ?? []) {
+    if (!row.companyName?.trim()) errors.push(`sec-exec backing ${row.id}: empty company`)
+    if (row.totalComp < 100_000 || row.totalComp > 500_000_000) {
+      errors.push(`sec-exec backing ${row.id}: totalComp ${row.totalComp} out of bounds`)
+    }
+    if (!row.edgarUrl?.startsWith('https://www.sec.gov/')) {
+      errors.push(`sec-exec backing ${row.id}: missing edgar url`)
+    }
+  }
+  const execCompanies = new Set((secExec.rows ?? []).map((r) => r.cik))
+  if (execCompanies.size !== (secExec.rows ?? []).length) {
+    errors.push('sec-exec: duplicate CIK rows')
+  }
+  const apple = (secExec.rows ?? []).find((r) => r.cik === 320193)
+  const conEd = (secExec.rows ?? []).find((r) => r.cik === 1047862)
+  if (!apple) errors.push('sec-exec: missing Apple supplement')
+  if (!conEd) errors.push('sec-exec: missing Consolidated Edison supplement')
+
+  for (const row of unionScales.rows ?? []) {
+    if (isGarbageUnionTitle(row.title)) errors.push(`union-scale backing garbage: ${row.id}`)
+  }
+  if ((unionScales.rows ?? []).length < 3) {
+    errors.push('union-scales: expected at least 3 published scale rows')
+  }
+
+  const sportsSeen = new Set()
+  for (const row of sportsRows) {
+    if (!row.playerName?.trim()) errors.push(`sports ${row.id}: missing player name`)
+    if (!['NFL', 'NBA', 'MLS'].includes(row.league)) errors.push(`sports ${row.id}: bad league`)
+    if (!row.team?.trim()) errors.push(`sports ${row.id}: missing team`)
+    if (row.annualSalary < 50_000 || row.annualSalary > 150_000_000) {
+      errors.push(`sports ${row.id}: annual ${row.annualSalary} outside bounds`)
+    }
+    if (sportsSeen.has(row.id)) errors.push(`sports duplicate id ${row.id}`)
+    sportsSeen.add(row.id)
+  }
+  if (!sportsRows.some((r) => r.league === 'NFL')) errors.push('sports slim: missing NFL rows')
+  if (!sportsRows.some((r) => r.league === 'NBA')) errors.push('sports slim: missing NBA rows')
   const tradeNames = (prevailing.rows ?? []).map((r) => r.trade.toLowerCase())
   if (!tradeNames.some((t) => t.includes('elevator constructor'))) {
     errors.push('prevailing: missing Elevator Constructor')

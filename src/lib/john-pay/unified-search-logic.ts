@@ -1,11 +1,19 @@
-import type {IrsZipIncomeRow, UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
+import type {
+  IrsZipIncomeRow,
+  SportsContractRow,
+  UnifiedSearchKind,
+  UnifiedSearchRecord,
+} from '@/lib/john-pay/types'
 
 export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'all', label: 'All'},
   {id: 'company', label: 'Companies'},
-  {id: 'job', label: 'Jobs & Trades'},
+  {id: 'exec', label: 'Execs'},
+  {id: 'job', label: 'Jobs'},
+  {id: 'union', label: 'Unions'},
   {id: 'nyc', label: 'NY / NJ'},
   {id: 'federal', label: 'Federal'},
+  {id: 'sports', label: 'Sports'},
   {id: 'zip', label: 'By ZIP'},
   {id: 'nonprofit', label: 'Nonprofits'},
 ]
@@ -13,9 +21,12 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
 export type DatasetFilter =
   | 'all'
   | 'company'
+  | 'exec'
   | 'job'
+  | 'union'
   | 'nyc'
   | 'federal'
+  | 'sports'
   | 'zip'
   | 'nonprofit'
 
@@ -31,7 +42,9 @@ export const FEDERAL_SUBFILTER_OPTIONS: {id: FederalSubFilter; label: string}[] 
 ]
 
 export type NyNjSubFilter = 'all' | 'nyc' | 'mta' | 'panynj' | 'nj' | 'ny-state'
-export type JobsSubFilter = 'all' | 'bls' | 'prevailing'
+export type JobsSubFilter = 'all' | 'bls'
+export type UnionsSubFilter = 'all' | 'nyc-prevailing' | 'union-scales' | 'nj-prevailing'
+export type SportsSubFilter = 'all' | 'nfl' | 'nba' | 'mls'
 
 export const NY_NJ_SUBFILTER_OPTIONS: {id: NyNjSubFilter; label: string}[] = [
   {id: 'all', label: 'All NY/NJ'},
@@ -43,9 +56,22 @@ export const NY_NJ_SUBFILTER_OPTIONS: {id: NyNjSubFilter; label: string}[] = [
 ]
 
 export const JOBS_SUBFILTER_OPTIONS: {id: JobsSubFilter; label: string}[] = [
-  {id: 'all', label: 'All'},
-  {id: 'bls', label: 'BLS Jobs'},
-  {id: 'prevailing', label: 'NYC Prevailing Wages'},
+  {id: 'all', label: 'All Jobs'},
+  {id: 'bls', label: 'BLS Occupations'},
+]
+
+export const UNIONS_SUBFILTER_OPTIONS: {id: UnionsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Unions'},
+  {id: 'nyc-prevailing', label: 'NYC Prevailing'},
+  {id: 'union-scales', label: 'Union Scales'},
+  {id: 'nj-prevailing', label: 'NJ Prevailing'},
+]
+
+export const SPORTS_SUBFILTER_OPTIONS: {id: SportsSubFilter; label: string}[] = [
+  {id: 'all', label: 'All Sports'},
+  {id: 'nfl', label: 'NFL'},
+  {id: 'nba', label: 'NBA'},
+  {id: 'mls', label: 'MLS'},
 ]
 
 export type SortMode =
@@ -67,7 +93,17 @@ const NY_NJ_KINDS: UnifiedSearchKind[] = [
   'ny-state-schedule',
 ]
 
-const JOBS_KINDS: UnifiedSearchKind[] = ['job', 'prevailing-wage']
+const JOBS_KINDS: UnifiedSearchKind[] = ['job']
+
+const UNION_KINDS: UnifiedSearchKind[] = [
+  'prevailing-wage',
+  'nj-prevailing-wage',
+  'union-scale',
+]
+
+const EXEC_KINDS: UnifiedSearchKind[] = ['sec-exec']
+
+const SPORTS_KINDS: UnifiedSearchKind[] = ['sports-contract']
 
 const FEDERAL_KINDS: UnifiedSearchKind[] = [
   'federal',
@@ -81,9 +117,12 @@ const FEDERAL_KINDS: UnifiedSearchKind[] = [
 const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   all: null,
   company: ['company', 'sec-company'],
+  exec: EXEC_KINDS,
   job: JOBS_KINDS,
+  union: UNION_KINDS,
   nyc: NY_NJ_KINDS,
   federal: FEDERAL_KINDS,
+  sports: SPORTS_KINDS,
   zip: ['zip-income'],
   nonprofit: ['nonprofit'],
 }
@@ -109,7 +148,20 @@ const NY_NJ_SUBFILTER_KINDS: Record<NyNjSubFilter, UnifiedSearchKind[] | null> =
 const JOBS_SUBFILTER_KINDS: Record<JobsSubFilter, UnifiedSearchKind[] | null> = {
   all: null,
   bls: ['job'],
-  prevailing: ['prevailing-wage'],
+}
+
+const UNIONS_SUBFILTER_KINDS: Record<UnionsSubFilter, UnifiedSearchKind[] | null> = {
+  all: null,
+  'nyc-prevailing': ['prevailing-wage'],
+  'union-scales': ['union-scale'],
+  'nj-prevailing': ['nj-prevailing-wage'],
+}
+
+const SPORTS_SUBFILTER_LEAGUE: Record<SportsSubFilter, SportsContractRow['league'] | null> = {
+  all: null,
+  nfl: 'NFL',
+  nba: 'NBA',
+  mls: 'MLS',
 }
 
 export function zipIncomeSearchRecords(
@@ -137,6 +189,31 @@ export function zipIncomeSearchRecords(
   }))
 }
 
+export function sportsContractSearchRecords(rows: SportsContractRow[]): UnifiedSearchRecord[] {
+  return rows.map((row) => ({
+    id: row.id,
+    kind: 'sports-contract' as const,
+    title: row.playerName,
+    subtitle: `${row.league} · ${row.team}${row.position ? ` · ${row.position}` : ''}`,
+    badge: row.league,
+    pay: row.annualSalary,
+    records: row.contractYears ?? null,
+    secondaryStat: row.guaranteed ?? row.totalValue ?? null,
+    secondaryLabel: row.guaranteed
+      ? `Guaranteed ${row.guaranteed.toLocaleString()}`
+      : row.totalValue
+        ? `Total value ${row.totalValue.toLocaleString()}`
+        : null,
+    sortKeys: {
+      pay: row.annualSalary,
+      volume: row.guaranteed ?? row.totalValue ?? 0,
+      title: row.playerName.toLowerCase(),
+    },
+    detailKey: row.id,
+    searchText: `${row.playerName} ${row.team} ${row.league} ${row.position ?? ''} contract salary`.toLowerCase(),
+  }))
+}
+
 export function filterRecords(
   records: UnifiedSearchRecord[],
   dataset: DatasetFilter,
@@ -145,6 +222,8 @@ export function filterRecords(
     nyNjSub?: NyNjSubFilter
     jobsSub?: JobsSubFilter
     federalSub?: FederalSubFilter
+    unionsSub?: UnionsSubFilter
+    sportsSub?: SportsSubFilter
   },
 ): UnifiedSearchRecord[] {
   const q = query.trim().toLowerCase()
@@ -159,6 +238,14 @@ export function filterRecords(
   if (dataset === 'job' && options?.jobsSub && options.jobsSub !== 'all') {
     const subKinds = JOBS_SUBFILTER_KINDS[options.jobsSub]
     if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'union' && options?.unionsSub && options.unionsSub !== 'all') {
+    const subKinds = UNIONS_SUBFILTER_KINDS[options.unionsSub]
+    if (subKinds) list = list.filter((r) => subKinds.includes(r.kind))
+  }
+  if (dataset === 'sports' && options?.sportsSub && options.sportsSub !== 'all') {
+    const league = SPORTS_SUBFILTER_LEAGUE[options.sportsSub]
+    if (league) list = list.filter((r) => r.badge === league || r.subtitle?.startsWith(`${league} ·`))
   }
   if (dataset === 'federal' && options?.federalSub && options.federalSub !== 'all') {
     const subKinds = FEDERAL_SUBFILTER_KINDS[options.federalSub]
@@ -194,6 +281,9 @@ type HomeBucket =
   | 'jobs'
   | 'company'
   | 'sec-company'
+  | 'exec'
+  | 'union'
+  | 'sports'
 
 function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
   if (
@@ -220,7 +310,12 @@ function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
   }
   if (kind === 'federal' || kind === 'nonprofit') return kind
   if (kind === 'zip-income') return null
-  if (kind === 'job' || kind === 'prevailing-wage') return 'jobs'
+  if (kind === 'job') return 'jobs'
+  if (kind === 'prevailing-wage' || kind === 'nj-prevailing-wage' || kind === 'union-scale') {
+    return 'union'
+  }
+  if (kind === 'sec-exec') return 'exec'
+  if (kind === 'sports-contract') return 'sports'
   if (kind === 'company' || kind === 'sec-company') {
     return kind === 'sec-company' ? 'sec-company' : 'company'
   }
@@ -235,6 +330,9 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
     nonprofit: [],
     company: [],
     'sec-company': [],
+    exec: [],
+    union: [],
+    sports: [],
   }
   for (const r of records) {
     const b = homeBucketKind(r.kind)
@@ -244,7 +342,17 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
   for (const k of Object.keys(buckets)) {
     buckets[k].sort((a, b) => (b.sortKeys.pay ?? 0) - (a.sortKeys.pay ?? 0))
   }
-  const order: HomeBucket[] = ['ny-nj', 'federal', 'nonprofit', 'jobs', 'company', 'sec-company']
+  const order: HomeBucket[] = [
+    'ny-nj',
+    'federal',
+    'nonprofit',
+    'jobs',
+    'union',
+    'exec',
+    'sports',
+    'company',
+    'sec-company',
+  ]
   const out: UnifiedSearchRecord[] = []
   const seen = new Set<string>()
   for (let round = 0; round < perKind; round++) {
@@ -266,7 +374,15 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
     case 'job':
       return 'BLS'
     case 'prevailing-wage':
-      return 'Prevailing wage'
+      return 'NYC prevailing'
+    case 'nj-prevailing-wage':
+      return 'NJ prevailing'
+    case 'union-scale':
+      return 'Union scale'
+    case 'sec-exec':
+      return 'SEC exec pay'
+    case 'sports-contract':
+      return 'Pro sports'
     case 'nyc':
     case 'nyc-agency':
       return 'NYC'

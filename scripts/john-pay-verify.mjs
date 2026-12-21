@@ -251,6 +251,8 @@ async function runViewport(browser, width, height, label) {
       if (!/officer.*director comp/i.test(rowText) && !/officer & director comp/i.test(rowText)) {
         throw new Error('nonprofit missing officer comp caption')
       }
+      await page.getByRole('tab', {name: 'Companies', exact: true}).click()
+      await page.waitForTimeout(300)
       await page.getByPlaceholder(/Search a company/i).fill('United Airlines')
       await page.waitForTimeout(500)
       const ua = page.locator('.jp-result-row').first()
@@ -258,6 +260,7 @@ async function runViewport(browser, width, height, label) {
       if (!uaPay || uaPay.trim() === '—') throw new Error('United Airlines still shows em dash headline')
       if (!/rev \/ employee/i.test(await ua.innerText())) throw new Error('United missing rev/employee caption')
       await page.getByPlaceholder(/Search a company/i).fill('')
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
   }
 
@@ -281,20 +284,31 @@ async function runViewport(browser, width, height, label) {
       if (nyTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
         throw new Error('stale Port Authority row still visible on NY State sub-filter')
       }
-      await page.getByRole('tab', {name: 'Jobs & Trades', exact: true}).click()
+      await page.getByRole('tab', {name: 'Unions', exact: true}).click()
       await page.waitForTimeout(400)
-      await page.getByRole('button', {name: 'NYC Prevailing Wages', exact: true}).click()
+      await page.getByRole('button', {name: 'NYC Prevailing', exact: true}).click()
       await page.waitForTimeout(600)
       const prevN = await page.locator('.jp-result-surface .jp-result-row').count()
-      if (prevN < 50) throw new Error(`NYC Prevailing Wages expected many trade rows, saw ${prevN}`)
+      if (prevN < 50) throw new Error(`NYC Prevailing expected many trade rows, saw ${prevN}`)
       const prevTexts = await page.locator('.jp-result-surface .jp-result-row').allTextContents()
       if (prevTexts.some((t) => /Chief Maintenance Supervisor/i.test(t))) {
-        throw new Error('stale Port Authority row still visible on prevailing wages sub-filter')
+        throw new Error('stale Port Authority row still visible on NYC Prevailing sub-filter')
+      }
+      await page.getByRole('button', {name: 'Union Scales', exact: true}).click()
+      await page.waitForTimeout(500)
+      const scaleN = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (scaleN < 3) throw new Error(`Union Scales expected rows, saw ${scaleN}`)
+      const scaleText = await page.locator('.jp-result-surface').innerText()
+      if (/Chief Maintenance Supervisor/i.test(scaleText)) {
+        throw new Error('stale NYC Prevailing row on Union Scales sub-filter')
       }
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
 
-    await assertStep('Elevator prevailing wage search', async () => {
+    await assertStep('Unions elevator prevailing wage search', async () => {
+      await page.getByRole('tab', {name: 'Unions', exact: true}).click()
+      await page.waitForTimeout(300)
+      await page.getByRole('button', {name: 'NYC Prevailing', exact: true}).click()
       const input = page.getByPlaceholder(/Search a company/i)
       await input.fill('Elevator')
       await page.waitForTimeout(500)
@@ -303,6 +317,40 @@ async function runViewport(browser, width, height, label) {
         throw new Error('Elevator search missing constructor/repair/operator prevailing rows')
       }
       await input.fill('')
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+    })
+
+    await assertStep('Execs and Sports sub-filters', async () => {
+      await page.getByRole('tab', {name: 'Execs', exact: true}).click()
+      await page.waitForTimeout(500)
+      const execN = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (execN < 10) throw new Error(`Execs tab expected rows, saw ${execN}`)
+      const execText = await page.locator('.jp-result-surface').innerText()
+      if (!/Apple|SEC/i.test(execText)) throw new Error('Execs missing Apple or SEC labels')
+      await page.getByRole('tab', {name: 'Sports', exact: true}).click()
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('.jp-result-row').length > 0 ||
+          !document.body.textContent?.includes('Loading pro sports'),
+        undefined,
+        {timeout: 45_000},
+      )
+      await page.getByRole('button', {name: 'NFL', exact: true}).click()
+      await page.waitForTimeout(500)
+      const nflText = await page.locator('.jp-result-surface').innerText()
+      if (!/\bNFL\b/i.test(nflText)) throw new Error('NFL sub-filter empty')
+      if (/Principal Executive Officer/i.test(nflText)) {
+        throw new Error('stale Exec row visible on NFL sports sub-filter')
+      }
+      await page.getByRole('button', {name: 'NBA', exact: true}).click()
+      await page.waitForTimeout(500)
+      const nbaN = await page.locator('.jp-result-surface .jp-result-row').count()
+      if (nbaN < 5) throw new Error(`NBA sub-filter expected rows, saw ${nbaN}`)
+      const nbaText = await page.locator('.jp-result-surface').innerText()
+      if (/Elevator Constructor/i.test(nbaText)) {
+        throw new Error('stale union row on NBA sports sub-filter')
+      }
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
 
     await assertStep('Federal sub-filters non-empty and swap cleanly', async () => {
@@ -386,7 +434,17 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
-  for (const tabName of ['Companies', 'Jobs & Trades', 'Federal', 'By ZIP', 'Nonprofits', 'NY / NJ']) {
+  for (const tabName of [
+    'Companies',
+    'Execs',
+    'Jobs',
+    'Unions',
+    'Federal',
+    'Sports',
+    'By ZIP',
+    'Nonprofits',
+    'NY / NJ',
+  ]) {
     await assertStep(`dataset tab ${tabName}`, async () => {
       const input = page.getByPlaceholder(/Search a company/i)
       await input.fill('')
@@ -399,6 +457,15 @@ async function runViewport(browser, width, height, label) {
             !document.body.textContent?.includes('Loading IRS ZIP income'),
           undefined,
           {timeout: 30_000},
+        )
+      }
+      if (tabName === 'Sports') {
+        await page.waitForFunction(
+          () =>
+            document.querySelectorAll('.jp-result-row').length > 0 ||
+            !document.body.textContent?.includes('Loading pro sports'),
+          undefined,
+          {timeout: 45_000},
         )
       }
       let count = await page.locator('.jp-result-row').count()
@@ -431,7 +498,7 @@ async function runViewport(browser, width, height, label) {
       await mapTab('Companies', async () => {
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('Jobs & Trades', async () => {
+      await mapTab('Jobs', async () => {
         await page.locator('#jp-map-bls-job').waitFor()
         await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()

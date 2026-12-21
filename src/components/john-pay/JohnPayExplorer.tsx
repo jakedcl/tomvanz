@@ -12,11 +12,16 @@ import {
   FEDERAL_SUBFILTER_OPTIONS,
   JOBS_SUBFILTER_OPTIONS,
   NY_NJ_SUBFILTER_OPTIONS,
+  SPORTS_SUBFILTER_OPTIONS,
+  UNIONS_SUBFILTER_OPTIONS,
+  sportsContractSearchRecords,
   zipIncomeSearchRecords,
   type DatasetFilter,
   type FederalSubFilter,
   type JobsSubFilter,
   type NyNjSubFilter,
+  type SportsSubFilter,
+  type UnionsSubFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import type {
@@ -37,6 +42,10 @@ import type {
   PrevailingWageRow,
   RegionalPayrollRow,
   SecCompanyMetrics,
+  SecExecPayRow,
+  SportsContractRow,
+  SportsContractsBundle,
+  UnionScaleRow,
   UnifiedSearchIndex,
   UnifiedSearchKind,
   UnifiedSearchRecord,
@@ -68,6 +77,10 @@ export type JohnPayPublicBundle = {
   federal: {sourceLabel: string; rows: FederalPayRow[]}
   nonprofit: {sourceApi: string; rows: NonprofitPayRow[]}
   secMetrics: {companies: SecCompanyMetrics[]}
+  secExec: {sourceUrl: string; rows: SecExecPayRow[]}
+  unionScales: {rows: UnionScaleRow[]}
+  njPrevailing: {sourceUrl: string; rows: PrevailingWageRow[]}
+  sports: SportsContractsBundle
   federalBatch2: {
     congress: FederalCongressRow[]
     houseStaff: FederalCongressRow[]
@@ -92,9 +105,12 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
   const [nyNjSub, setNyNjSub] = useState<NyNjSubFilter>('all')
   const [jobsSub, setJobsSub] = useState<JobsSubFilter>('all')
   const [federalSub, setFederalSub] = useState<FederalSubFilter>('all')
+  const [unionsSub, setUnionsSub] = useState<UnionsSubFilter>('all')
+  const [sportsSub, setSportsSub] = useState<SportsSubFilter>('all')
   const [detail, setDetail] = useState<DetailState>(null)
   const [detailReturn, setDetailReturn] = useState<PayDetailState | null>(null)
   const [zipSlimRows, setZipSlimRows] = useState<IrsZipIncomeRow[] | null>(null)
+  const [sportsSlimRows, setSportsSlimRows] = useState<SportsContractRow[] | null>(null)
 
   const needsZipSlim =
     dataset === 'zip' ||
@@ -126,6 +142,34 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     if (!zipSlimRows) return null
     return zipIncomeSearchRecords(zipSlimRows, publicBundle.irsZip.taxYear)
   }, [zipSlimRows, publicBundle.irsZip.taxYear])
+
+  const needsSportsSlim = dataset === 'sports' || detail?.kind === 'sports-contract'
+
+  useEffect(() => {
+    if (!needsSportsSlim || sportsSlimRows) return
+    let cancelled = false
+    fetch(publicBundle.sports.slimPublicPath)
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        return res.json() as Promise<{rows: SportsContractRow[]}>
+      })
+      .then((data) => {
+        if (!cancelled) setSportsSlimRows(data.rows)
+      })
+      .catch(() => {
+        if (!cancelled) setSportsSlimRows([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [needsSportsSlim, publicBundle.sports.slimPublicPath, sportsSlimRows])
+
+  const sportsSearchLoading = needsSportsSlim && sportsSlimRows === null
+
+  const sportsSearchRecords = useMemo((): UnifiedSearchRecord[] | null => {
+    if (!sportsSlimRows) return null
+    return sportsContractSearchRecords(sportsSlimRows)
+  }, [sportsSlimRows])
 
   const setPayDetail = (next: DetailState) => {
     if (!next) {
@@ -193,6 +237,12 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     const zipById = new Map<string, IrsZipIncomeRow>(
       (zipSlimRows ?? []).map((r) => [r.id, r]),
     )
+    const secExecById = new Map(publicBundle.secExec.rows.map((r) => [r.id, r]))
+    const unionScaleById = new Map(publicBundle.unionScales.rows.map((r) => [r.id, r]))
+    const njPrevailingById = new Map(publicBundle.njPrevailing.rows.map((r) => [r.id, r]))
+    const sportsById = new Map(
+      (sportsSlimRows ?? publicBundle.sports.rows).map((r) => [r.id, r]),
+    )
 
     return {
       nycRows,
@@ -228,8 +278,13 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
       zipById,
       irsZipSource: publicBundle.irsZip.sourceUrl,
       irsZipPublicPath: publicBundle.irsZip.publicPath,
+      secExecById,
+      unionScaleById,
+      njPrevailingById,
+      njPrevailingSource: publicBundle.njPrevailing.sourceUrl,
+      sportsById,
     }
-  }, [publicBundle, zipSlimRows])
+  }, [publicBundle, sportsSlimRows, zipSlimRows])
 
   const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
@@ -263,6 +318,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               if (d.id !== 'nyc') setNyNjSub('all')
               if (d.id !== 'job') setJobsSub('all')
               if (d.id !== 'federal') setFederalSub('all')
+              if (d.id !== 'union') setUnionsSub('all')
+              if (d.id !== 'sports') setSportsSub('all')
               setPayDetail(null)
               setDetailReturn(null)
             }}
@@ -316,8 +373,52 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
         </div>
       ) : null}
 
+      {viewMode === 'list' && dataset === 'union' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Unions filters">
+          {UNIONS_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                unionsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+              }
+              aria-pressed={unionsSub === opt.id}
+              onClick={() => {
+                setUnionsSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {viewMode === 'list' && dataset === 'sports' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Sports filters">
+          {SPORTS_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                sportsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+              }
+              aria-pressed={sportsSub === opt.id}
+              onClick={() => {
+                setSportsSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {viewMode === 'list' && dataset === 'job' ? (
-        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Jobs and trades filters">
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Jobs filters">
           {JOBS_SUBFILTER_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -360,12 +461,16 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             unified={publicBundle.unified}
             zipSearchRecords={zipSearchRecords}
             zipSearchLoading={zipSearchLoading}
+            sportsSearchRecords={sportsSearchRecords}
+            sportsSearchLoading={sportsSearchLoading}
             lookups={lookups}
             query={query}
             dataset={dataset}
             nyNjSub={nyNjSub}
             jobsSub={jobsSub}
             federalSub={federalSub}
+            unionsSub={unionsSub}
+            sportsSub={sportsSub}
             detail={detail}
             detailReturn={detailReturn}
             onDetail={setPayDetail}
