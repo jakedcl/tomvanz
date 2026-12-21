@@ -695,11 +695,22 @@ button.maplibregl-marker[data-active='true'] .tv-pin {
   }
 }
 
-/* /john/pay */
+/* /john/pay — charcoal dark palette (Money API only) */
+html:has(.john-pay-page) {
+  --jp-bg-canvas: #14161a;
+  --jp-bg-surface: #1c1f26;
+  --jp-bg-surface-hover: #242832;
+  --jp-border: #2c313c;
+  --jp-border-subtle: rgba(255, 255, 255, 0.1);
+  --jp-text: #f1f3f5;
+  --jp-text-secondary: #a3aab8;
+  --jp-text-muted: #9aa2b1;
+}
+
 html:has(.john-pay-page),
 html:has(.john-pay-page) body {
-  color: #f4f4f5;
-  background: #0a0a0b;
+  color: var(--jp-text);
+  background: var(--jp-bg-canvas);
 }
 
 .john-pay-page {
@@ -709,6 +720,7 @@ html:has(.john-pay-page) body {
   margin: 0 auto;
   overflow-x: hidden;
   box-sizing: border-box;
+  color: var(--jp-text);
 }
 
 .jp-shell {
@@ -848,8 +860,8 @@ html:has(.john-pay-page) body {
   max-width: min(calc(100vw - 1.5rem), 22rem);
   padding: 0.35rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 14, 18, 0.98);
+  border: 1px solid var(--jp-border);
+  background: var(--jp-bg-surface);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
@@ -894,8 +906,8 @@ html:has(.john-pay-page) body {
 }
 
 .jp-menu-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: var(--jp-bg-surface-hover);
+  color: var(--jp-text);
 }
 
 .jp-menu-item:focus-visible {
@@ -904,8 +916,8 @@ html:has(.john-pay-page) body {
 }
 
 .jp-menu-item-active {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--jp-bg-surface-hover);
+  color: var(--jp-text);
 }
 
 .jp-menu-item-label {
@@ -917,7 +929,7 @@ html:has(.john-pay-page) body {
   flex-shrink: 0;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--jp-text-muted);
 }
 
 .jp-menu-chevron-btn {
@@ -930,7 +942,7 @@ html:has(.john-pay-page) body {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   cursor: pointer;
 }
 
@@ -951,7 +963,7 @@ html:has(.john-pay-page) body {
 }
 
 .jp-menu-chevron-btn:hover {
-  color: #fff;
+  color: var(--jp-text);
 }
 
 .jp-menu-chevron-btn:focus-visible {
@@ -986,7 +998,7 @@ html:has(.john-pay-page) body {
   font-weight: 650;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--jp-text-muted);
 }
 
 .jp-sources-items {
@@ -1022,7 +1034,7 @@ html:has(.john-pay-page) body {
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   cursor: pointer;
 }
 
@@ -1117,7 +1129,7 @@ html:has(.john-pay-page) body {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #8b92a1;
+  color: var(--jp-text-secondary);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.25;
@@ -1255,7 +1267,7 @@ html:has(.john-pay-page) body {
 
 .jp-lead {
   margin: 0;
-  color: rgba(255, 255, 255, 0.68);
+  color: var(--jp-text-secondary);
   font-size: 0.95rem;
   line-height: 1.45;
 }
@@ -1274,9 +1286,9 @@ html:has(.john-pay-page) body {
   width: 100%;
   min-height: 48px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(20, 20, 22, 0.92);
-  color: #fff;
+  border: 1px solid var(--jp-border-subtle);
+  background: var(--jp-bg-surface);
+  color: var(--jp-text);
   font-size: 1rem;
   padding: 0 1rem;
   box-sizing: border-box;
@@ -1324,7 +1336,7 @@ html:has(.john-pay-page) body {
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.06);
-  color: #8b92a1;
+  color: var(--jp-text-secondary);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
@@ -1370,7 +1382,7 @@ html:has(.john-pay-page) body {
 }
 
 .jp-search-clear:hover {
-  color: #fff;
+  color: var(--jp-text);
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1383,7 +1395,7 @@ html:has(.john-pay-page) body {
   margin: 0;
   padding: 0.35rem;
   list-style: none;
-  background: rgba(16, 16, 18, 0.98);
+  background: rgb(28 31 38 / 0.98);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
@@ -1400,19 +1412,19 @@ html:has(.john-pay-page) body {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #fff;
+  color: var(--jp-text);
   cursor: pointer;
 }
 
 .jp-suggestion:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--jp-bg-surface-hover);
 }
 
 .jp-suggestion-kind {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--jp-text-muted);
   grid-row: span 2;
   align-self: center;
 }
@@ -1443,7 +1455,7 @@ html:has(.john-pay-page) body {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.04);
-  color: #fff;
+  color: var(--jp-text);
   font-size: 0.85rem;
   cursor: pointer;
   white-space: nowrap;
@@ -1481,13 +1493,13 @@ html:has(.john-pay-page) body {
 
 .jp-tab-active {
   background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  color: var(--jp-text);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .jp-panel {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--jp-bg-surface);
+  border: 1px solid var(--jp-border);
   border-radius: 16px;
   padding: 1rem 1.1rem 1.2rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -1527,7 +1539,7 @@ html:has(.john-pay-page) body {
   font-size: 0.95rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  color: var(--jp-text);
 }
 
 .jp-hero-value {
@@ -1536,7 +1548,7 @@ html:has(.john-pay-page) body {
 
 .jp-stat-label {
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
 }
 
 .jp-tabular {
@@ -1550,7 +1562,7 @@ html:has(.john-pay-page) body {
 .jp-field-label {
   display: block;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   margin-bottom: 0.35rem;
 }
 
@@ -1560,8 +1572,8 @@ html:has(.john-pay-page) body {
   min-height: 44px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
+  background: var(--jp-bg-surface-hover);
+  color: var(--jp-text);
   padding: 0 0.75rem;
   margin-bottom: 0.75rem;
   box-sizing: border-box;
@@ -1587,7 +1599,7 @@ html:has(.john-pay-page) body {
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  color: var(--jp-text);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1740,13 +1752,13 @@ button.jp-company-role-row .jp-role-pay {
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--jp-text-muted);
 }
 
 .jp-wage-stat-value {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--jp-text);
 }
 
 .jp-wage-stat-value-typical {
@@ -1849,7 +1861,7 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-muted {
-  color: rgba(255, 255, 255, 0.58);
+  color: var(--jp-text-secondary);
   font-size: 0.85rem;
 }
 
@@ -1865,7 +1877,7 @@ button.jp-company-role-row .jp-role-pay {
   margin: 0;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #8b92a1;
+  color: var(--jp-text-secondary);
   letter-spacing: 0.01em;
 }
 
@@ -1970,8 +1982,8 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-result-surface {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--jp-bg-surface);
+  border: 1px solid var(--jp-border);
   border-radius: 16px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
@@ -2008,7 +2020,7 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-result-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--jp-bg-surface-hover);
 }
 
 .jp-result-row:focus-visible {
@@ -2049,7 +2061,7 @@ button.jp-company-role-row .jp-role-pay {
 .jp-result-meta-line {
   font-size: 0.8125rem;
   line-height: 1.35;
-  color: #8b92a1;
+  color: var(--jp-text-secondary);
 }
 
 .jp-source-pill {
@@ -2135,7 +2147,7 @@ button.jp-company-role-row .jp-role-pay {
 .jp-result-pay-caption {
   font-size: 0.6875rem;
   font-weight: 500;
-  color: #8b92a1;
+  color: var(--jp-text-secondary);
   letter-spacing: 0.02em;
   text-transform: lowercase;
 }
@@ -2178,7 +2190,7 @@ button.jp-company-role-row .jp-role-pay {
 
 .jp-col-footnote {
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--jp-text-muted);
   margin: 0 0 1rem;
 }
 
@@ -2254,7 +2266,7 @@ button.jp-company-role-row .jp-role-pay {
 .jp-hero-label {
   margin: 0;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
 }
 
 .jp-hero-value {
@@ -2298,7 +2310,7 @@ button.jp-company-role-row .jp-role-pay {
   margin-bottom: 0.3rem;
   font-size: 0.78rem;
   font-weight: 550;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
 }
 
 .jp-picker .jp-select {
@@ -2340,7 +2352,7 @@ button.jp-company-role-row .jp-role-pay {
   justify-content: space-between;
   gap: 0.35rem;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   margin-bottom: 0.45rem;
 }
 
@@ -2351,7 +2363,7 @@ button.jp-company-role-row .jp-role-pay {
 .jp-pay-range-labels strong {
   display: block;
   font-size: 0.82rem;
-  color: #fff;
+  color: var(--jp-text);
   font-weight: 600;
 }
 
@@ -2397,7 +2409,7 @@ button.jp-company-role-row .jp-role-pay {
   margin-top: -6px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 2px rgba(10, 10, 14, 0.9);
+  box-shadow: 0 0 0 2px rgb(28 31 38 / 0.94);
 }
 
 .jp-pay-range-jobs {
@@ -2427,7 +2439,7 @@ button.jp-company-role-row .jp-role-pay {
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   background: transparent;
-  color: #fff;
+  color: var(--jp-text);
   text-align: left;
   cursor: pointer;
 }
@@ -2440,7 +2452,7 @@ button.jp-company-role-row .jp-role-pay {
   min-width: 1.75rem;
   font-size: 0.9rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--jp-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2584,7 +2596,7 @@ button.jp-company-role-row .jp-role-pay {
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(255, 255, 255, 0.02);
-  color: #f4f4f5;
+  color: #f1f3f5;
   font-size: 0.88rem;
   text-align: left;
   cursor: pointer;
@@ -2705,7 +2717,7 @@ button.jp-company-role-row .jp-role-pay {
   border: none;
   border-radius: 9px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.58);
+  color: var(--jp-text-secondary);
   font-size: 0.85rem;
   font-weight: 550;
   cursor: pointer;
@@ -2713,7 +2725,7 @@ button.jp-company-role-row .jp-role-pay {
 
 .jp-sort-active {
   background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  color: var(--jp-text);
 }
 
 .jp-popular-jobs {
@@ -2724,7 +2736,7 @@ button.jp-company-role-row .jp-role-pay {
   margin: 0 0 0.4rem;
   font-size: 0.78rem;
   font-weight: 550;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--jp-text-muted);
 }
 
 .jp-home-heading {
@@ -2751,7 +2763,7 @@ button.jp-company-role-row .jp-role-pay {
 
 .jp-suggestion-empty {
   padding: 0.75rem 1rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   font-size: 0.9rem;
 }
 
@@ -2795,7 +2807,7 @@ button.jp-company-role-row .jp-role-pay {
 
 .jp-lb-rank {
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--jp-text-muted);
   min-width: 1.75rem;
 }
 
@@ -2896,7 +2908,7 @@ button.jp-company-role-row .jp-role-pay {
 .jp-overlap-table th {
   text-align: left;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2980,7 +2992,7 @@ button.jp-company-role-row .jp-role-pay {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--jp-text-muted);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   padding: 0.2rem 0.55rem;
@@ -3155,7 +3167,7 @@ button.jp-company-role-row .jp-role-pay {
   gap: 0.35rem;
   padding: 0.3rem 0.45rem;
   border-radius: 8px;
-  background: rgba(10, 12, 16, 0.88);
+  background: rgb(28 31 38 / 0.92);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 0.65rem;
   color: rgba(255, 255, 255, 0.65);
@@ -3197,8 +3209,8 @@ button.jp-company-role-row .jp-role-pay {
   min-width: 0;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0a0a0c;
+  border: 1px solid var(--jp-border);
+  background: #181b21;
 }
 
 .jp-map-canvas {
@@ -3220,7 +3232,7 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-top-left .maplibregl-ctrl-group {
-  background: rgba(12, 12, 16, 0.92);
+  background: rgb(28 31 38 / 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
@@ -3239,7 +3251,7 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-bottom-left .maplibregl-ctrl-group {
-  background: rgba(12, 12, 16, 0.92);
+  background: rgb(28 31 38 / 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
@@ -3260,8 +3272,8 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-attrib {
-  background: rgba(10, 10, 14, 0.88) !important;
-  color: rgba(255, 255, 255, 0.45) !important;
+  background: rgb(28 31 38 / 0.92) !important;
+  color: var(--jp-text-muted) !important;
   font-size: 0.65rem;
   max-width: min(14rem, 45vw);
 }
@@ -3271,7 +3283,7 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-canvas-wrap .maplibregl-ctrl-attrib-button {
-  background-color: rgba(10, 10, 14, 0.92) !important;
+  background-color: rgb(28 31 38 / 0.96) !important;
   filter: invert(0.85);
 }
 
@@ -3289,8 +3301,8 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-inspector {
-  background: rgba(12, 14, 18, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--jp-bg-surface);
+  border: 1px solid var(--jp-border);
   border-radius: 14px;
   padding: 0.85rem 0.9rem 1rem;
   overflow: auto;
@@ -3343,7 +3355,7 @@ button.jp-company-role-row .jp-role-pay {
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 14, 18, 0.82);
+  background: rgb(28 31 38 / 0.88);
   font-size: 0.72rem;
   line-height: 1.35;
   white-space: nowrap;
@@ -3446,8 +3458,8 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-popup .maplibregl-popup-content {
-  background: rgba(10, 10, 14, 0.92);
-  color: #f4f4f5;
+  background: rgb(28 31 38 / 0.96);
+  color: #f1f3f5;
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 8px;
   padding: 0.45rem 0.6rem;
@@ -3456,5 +3468,5 @@ button.jp-company-role-row .jp-role-pay {
 }
 
 .jp-map-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
-  border-top-color: rgba(10, 10, 14, 0.92);
+  border-top-color: rgb(28 31 38 / 0.96);
 }
