@@ -144,6 +144,7 @@ const NYC_TRADE_NEEDLES = [
   'SANITATION',
   'ELEVATOR',
   'WELDER',
+  'OILER',
 ]
 
 function parseCsvLineSimple(line) {
@@ -411,7 +412,19 @@ async function buildFederalPay() {
   for (const r of scored) {
     if (r.agysub.startsWith('NN') || mustAgency.test(r.agency)) byKey.set(r.key, r)
   }
-  const rows = [...byKey.values()].sort((a, b) => b.headcount - a.headcount).slice(0, 220)
+  for (const r of scored) {
+    if (r.agysub.startsWith('NN')) byKey.set(r.key, {...r, agency: r.agency.replace(/\r/g, '').trim()})
+  }
+  const allRows = [...byKey.values()].map((r) => ({
+    ...r,
+    agency: String(r.agency).replace(/\r/g, '').trim(),
+  }))
+  const nnRows = allRows.filter((r) => r.agysub.startsWith('NN'))
+  const otherRows = allRows
+    .filter((r) => !r.agysub.startsWith('NN'))
+    .sort((a, b) => b.headcount - a.headcount)
+    .slice(0, 220)
+  const rows = [...otherRows, ...nnRows].sort((a, b) => b.headcount - a.headcount)
 
   return {
     generatedAt: new Date().toISOString(),

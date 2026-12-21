@@ -5,6 +5,7 @@ import {
   formatNycJobTitle,
   humanizeLabel,
 } from '@/components/john-pay/display'
+import {formatNonprofitName} from '@/lib/john-pay/company-display'
 import type {UnifiedSearchRecord} from '@/lib/john-pay/types'
 
 export function formatUnifiedRecordDisplay(
@@ -37,6 +38,12 @@ export function formatUnifiedRecordDisplay(
   if (record.kind === 'company' || record.kind === 'sec-company') {
     return {
       title: humanizeLabel(record.title),
+      subtitle: record.subtitle,
+    }
+  }
+  if (record.kind === 'nonprofit') {
+    return {
+      title: formatNonprofitName(record.title),
       subtitle: record.subtitle,
     }
   }

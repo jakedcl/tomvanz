@@ -4,8 +4,8 @@ import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
 import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
-import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
-import {federalAgencyStorageKey} from '@/lib/john-pay/agency-keys'
+import {federalAgencyGroupKey} from '@/lib/john-pay/agency-keys'
+import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {
   DATASET_TAB_OPTIONS,
   type DatasetFilter,
@@ -60,7 +60,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     const federalByKey = new Map(publicBundle.federal.rows.map((r) => [r.key, r]))
     const federalByAgency = new Map<string, FederalPayRow[]>()
     for (const row of publicBundle.federal.rows) {
-      const key = federalAgencyStorageKey(row.agency)
+      const key = federalAgencyGroupKey(row)
       const list = federalByAgency.get(key) ?? []
       list.push(row)
       federalByAgency.set(key, list)
@@ -127,7 +127,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
               setQuery(q)
               setDetail(null)
             }}
-            starterChips={PAY_STARTER_CHIPS}
+            starterChips={starterChipsForDataset(dataset)}
             onStarterChip={(q) => {
               setQuery(q)
               setDetail(null)
@@ -142,6 +142,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             dataset={dataset}
             detail={detail}
             onDetail={setDetail}
+            onDataset={setDataset}
           />
         </>
       ) : null}

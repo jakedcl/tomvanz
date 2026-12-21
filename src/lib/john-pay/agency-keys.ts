@@ -1,8 +1,15 @@
+export const NASA_AGENCY_KEY = 'NASA'
+
 /** Stable federal agency key used in search index `detailKey` and grouping. */
 export function federalAgencyStorageKey(agencyField: string): string {
-  let s = agencyField.trim()
+  let s = agencyField.replace(/\r/g, '').trim()
   if (/^[A-Z0-9]{2,5}-/.test(s)) s = s.replace(/^[A-Z0-9]{2,5}-/, '')
   return s.trim().toUpperCase()
+}
+
+export function federalAgencyGroupKey(row: {agysub?: string; agency: string}): string {
+  if (row.agysub?.startsWith('NN')) return NASA_AGENCY_KEY
+  return federalAgencyStorageKey(row.agency)
 }
 
 const AGENCY_KINDS = new Set(['nyc-agency', 'federal-agency'])

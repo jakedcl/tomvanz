@@ -10,8 +10,12 @@ import {
   FEDERAL_AGENCY_ALIASES,
   NYC_AGENCY_ALIASES,
   buildAgencySearchText,
-  federalAgencyStorageKey,
+  federalAgencyGroupKey,
 } from './john-pay-agency-aliases.mjs'
+import {
+  buildH1bEmployerMatchIndex,
+  resolveH1bEmployerIdForSecLabel,
+} from './john-pay-company-match.mjs'
 import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
 
 async function readJson(name) {
@@ -54,18 +58,30 @@ async function main() {
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
 
   const h1bEmployerIds = new Set(index.employers.map((e) => e.id))
+  const h1bByNormalized = buildH1bEmployerMatchIndex(index.employers)
+  const secMetricsByEmployer = new Map()
+  for (const m of secMetrics.companies ?? []) {
+    secMetricsByEmployer.set(m.employerId, m)
+    const matched = resolveH1bEmployerIdForSecLabel(m.label, h1bByNormalized, h1bEmployerIds)
+    if (matched && !secMetricsByEmployer.has(matched)) secMetricsByEmployer.set(matched, m)
+  }
   const records = []
 
   for (const c of index.search.companies) {
     const emp = index.employers.find((e) => e.id === c.id)
     const sec = secRatios.ratios?.[c.id]
-    const metrics = secMetrics.companies?.find((m) => m.employerId === c.id)
+    const metrics = secMetricsByEmployer.get(c.id)
+    const roleCount = emp?.roles?.length ?? 0
+    const rolePart =
+      roleCount === 1 ? '1 role' : `${roleCount.toLocaleString('en-US')} roles`
+    const filingPart =
+      c.filings === 1 ? '1 H-1B filing' : `${c.filings.toLocaleString('en-US')} H-1B filings`
     records.push(
       compactRecord({
         id: `company:${c.id}`,
         kind: 'company',
         title: c.name,
-        subtitle: `${c.filings.toLocaleString()} certified H-1B filings`,
+        subtitle: `${rolePart} · ${filingPart}`,
         badge: sec?.ceoPayRatio || metrics ? 'H-1B / SEC' : 'H-1B',
         pay: emp?.median ?? null,
         records: c.filings,
@@ -188,7 +204,7 @@ async function main() {
 
   const federalByAgency = new Map()
   for (const row of federal.rows ?? []) {
-    const key = federalAgencyStorageKey(row.agency)
+    const key = federalAgencyGroupKey(row.agysub, row.agency)
     if (!federalByAgency.has(key)) federalByAgency.set(key, [])
     federalByAgency.get(key).push(row)
   }
@@ -307,8 +323,8 @@ async function main() {
   }
 
   for (const m of secMetrics.companies ?? []) {
-    const inH1b = h1bEmployerIds.has(m.employerId)
-    if (inH1b) continue
+    if (h1bEmployerIds.has(m.employerId)) continue
+    if (resolveH1bEmployerIdForSecLabel(m.label, h1bByNormalized, h1bEmployerIds)) continue
     records.push(
       compactRecord({
         id: `sec:${m.cik}`,
@@ -318,7 +334,7 @@ async function main() {
           ? `${m.employees.toLocaleString()} employees (SEC 10-K)`
           : 'SEC public company',
         badge: 'SEC',
-        pay: null,
+        pay: m.revPerEmp ?? null,
         records: m.employees,
         secondaryStat: m.revPerEmp,
         secondaryLabel: m.revPerEmp

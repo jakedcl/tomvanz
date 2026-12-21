@@ -1,8 +1,16 @@
 /** Shared NYC / federal agency alias tokens for search-unified index build. */
 
+export const NASA_AGENCY_KEY = 'NASA'
+
+/** @param {string} agysub @param {string} [agencyField] */
+export function federalAgencyGroupKey(agysub, agencyField) {
+  if (agysub?.startsWith('NN')) return NASA_AGENCY_KEY
+  return federalAgencyStorageKey(agencyField ?? '')
+}
+
 /** @param {string} agencyField */
 export function federalAgencyStorageKey(agencyField) {
-  let s = String(agencyField ?? '').trim()
+  let s = String(agencyField ?? '').replace(/\r/g, '').trim()
   if (/^[A-Z0-9]{2,5}-/.test(s)) s = s.replace(/^[A-Z0-9]{2,5}-/, '')
   return s.trim().toUpperCase()
 }
@@ -33,8 +41,20 @@ export const NYC_AGENCY_ALIASES = {
 
 /** Federal agency storage key → extra search tokens */
 export const FEDERAL_AGENCY_ALIASES = {
+  [NASA_AGENCY_KEY]: [
+    'nasa',
+    'national aeronautics and space administration',
+    'space center',
+    'johnson space center',
+    'goddard',
+    'kennedy space',
+    'ames research',
+    'langley research',
+    'marshall space',
+    'armstrong flight research',
+    'stennis space center',
+  ],
   'VETERANS HEALTH ADMINISTRATION': ['va', 'veterans affairs', 'veterans health'],
-  'LYNDON B. JOHNSON SPACE CENTER': ['nasa', 'space center', 'johnson space center'],
   'FEDERAL AVIATION ADMINISTRATION': ['faa', 'aviation administration'],
   'INTERNAL REVENUE SERVICE': ['irs', 'internal revenue'],
   'FOREST SERVICE': ['forest service', 'usfs'],

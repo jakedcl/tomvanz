@@ -5,7 +5,7 @@
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {OUT_DIR, socToOcc} from './john-pay-ingest-common.mjs'
-import {federalAgencyStorageKey} from './john-pay-agency-aliases.mjs'
+import {federalAgencyGroupKey} from './john-pay-agency-aliases.mjs'
 
 function socSix(soc) {
   const d = String(soc).replace(/\D/g, '')
@@ -74,7 +74,7 @@ async function main() {
       }
       case 'federal-agency': {
         const rows = federal.rows.filter(
-          (row) => federalAgencyStorageKey(row.agency) === r.detailKey,
+          (row) => federalAgencyGroupKey(row.agysub, row.agency) === r.detailKey,
         )
         if (!rows.length) errors.push(`federal-agency ${id}: no rows for agency ${r.detailKey}`)
         break

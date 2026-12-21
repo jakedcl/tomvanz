@@ -1393,6 +1393,64 @@ button.jp-agency-role-row:hover {
   letter-spacing: 0.01em;
 }
 
+.jp-results-more {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 1.25rem;
+}
+
+.jp-results-more-btn {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jp-results-more-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.jp-result-item--empty {
+  border-bottom: none;
+}
+
+.jp-empty-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.25rem 1rem;
+  width: 100%;
+}
+
+.jp-empty-fallback-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.jp-empty-fallback-btn {
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  background: rgba(96, 165, 250, 0.18);
+  color: #e8f0ff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jp-empty-fallback-btn:hover {
+  background: rgba(96, 165, 250, 0.28);
+}
+
 .jp-results-sort {
   flex-shrink: 0;
 }

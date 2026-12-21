@@ -31,7 +31,8 @@ const AGENCY_ACRONYMS = new Set([
 
 /** Strip OPM FedScope-style agency prefixes (e.g. `AG11-FOREST SERVICE`). */
 export function formatFederalAgencyLabel(agency: string): string {
-  let s = agency.trim()
+  if (agency.trim().toUpperCase() === 'NASA') return 'NASA'
+  let s = agency.replace(/\r/g, '').trim()
   if (/^[A-Z0-9]{2,5}-/.test(s)) s = s.replace(/^[A-Z0-9]{2,5}-/, '')
   return humanizeAgencyLabel(s)
 }
@@ -46,8 +47,24 @@ export function formatFederalOccupationLabel(occupation: string): string {
   return humanizeAgencyLabel(s)
 }
 
+/** Strip leaked civil-service codes (D/A, trailing hyphens, double spaces). */
+export function cleanNycPayrollTitle(raw: string): string {
+  let s = raw.trim().replace(/\s+/g, ' ')
+  s = s.replace(/-\s*$/g, '')
+  s = s.replace(/\s+-\s+NON\s+SUPVR/gi, ', Non-Supervisory')
+  s = s.replace(/\s{2,}/g, ' ')
+  s = s.replace(/\sD\/A\s/gi, ', D/A ')
+  s = s.replace(/-\s*D\/A/gi, ', D/A')
+  return s.trim()
+}
+
 export function formatNycJobTitle(title: string): string {
-  return humanizeAgencyLabel(title.trim())
+  return humanizeAgencyLabel(cleanNycPayrollTitle(title))
+}
+
+export function formatFederalAgencyDisplayKey(key: string): string {
+  if (key === 'NASA') return 'NASA'
+  return humanizeAgencyLabel(key)
 }
 
 function humanizeAgencyLabel(raw: string): string {

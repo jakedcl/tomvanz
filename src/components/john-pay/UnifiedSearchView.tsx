@@ -20,6 +20,7 @@ import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
 import {rankAgencyAliasFirst} from '@/lib/john-pay/agency-keys'
 import {
   balancedHomeMix,
+  DATASET_TAB_OPTIONS,
   filterRecords,
   sortRecords,
   type DatasetFilter,
@@ -39,6 +40,8 @@ import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import {defaultMetroIdForSoc, listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import {useCallback, useMemo, useState} from 'react'
+
+const RESULTS_PAGE_SIZE = 60
 
 type DetailState = {kind: UnifiedSearchKind; detailKey: string} | null
 
@@ -62,6 +65,7 @@ type Props = {
   dataset: DatasetFilter
   detail: DetailState
   onDetail: (d: DetailState) => void
+  onDataset: (dataset: DatasetFilter) => void
 }
 
 export function UnifiedSearchView({
@@ -72,8 +76,19 @@ export function UnifiedSearchView({
   dataset,
   detail,
   onDetail,
+  onDataset,
 }: Props) {
   const [sort, setSort] = useState<SortMode>('pay')
+  const [paginationByListKey, setPaginationByListKey] = useState<
+    Record<string, {visibleCount: number; homeExpanded: boolean}>
+  >({})
+
+  const listResetKey = `${dataset}\0${query}\0${sort}`
+  const pagination = paginationByListKey[listResetKey] ?? {
+    visibleCount: RESULTS_PAGE_SIZE,
+    homeExpanded: false,
+  }
+  const {visibleCount, homeExpanded} = pagination
   const [roleFilter, setRoleFilter] = useState('')
   const [jobMetroId, setJobMetroId] = useState('nyc')
   const [compare, setCompare] = useState(false)
@@ -109,13 +124,51 @@ export function UnifiedSearchView({
     return base
   }, [dataset])
 
-  const list = useMemo(() => {
+  const patchPagination = useCallback(
+    (patch: Partial<{visibleCount: number; homeExpanded: boolean}>) => {
+      setPaginationByListKey((prev) => {
+        const current = prev[listResetKey] ?? {
+          visibleCount: RESULTS_PAGE_SIZE,
+          homeExpanded: false,
+        }
+        return {...prev, [listResetKey]: {...current, ...patch}}
+      })
+    },
+    [listResetKey],
+  )
+
+  const tabLabel =
+    DATASET_TAB_OPTIONS.find((t) => t.id === dataset)?.label ?? 'this tab'
+
+  const {totalCount, visibleList, isCuratedHome} = useMemo(() => {
     const filtered = filterRecords(unified.records, dataset, query)
     const sorted = sortRecords(filtered, sort)
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
-    if (!query.trim() && dataset === 'all') return balancedHomeMix(ranked, 7)
-    return ranked.slice(0, 120)
-  }, [unified.records, dataset, query, sort])
+    const total = ranked.length
+    const curated =
+      !query.trim() && dataset === 'all' && !homeExpanded
+    if (curated) {
+      const mix = balancedHomeMix(ranked, 7)
+      return {totalCount: total, visibleList: mix, isCuratedHome: true}
+    }
+    return {
+      totalCount: total,
+      visibleList: ranked.slice(0, visibleCount),
+      isCuratedHome: false,
+    }
+  }, [unified.records, dataset, query, sort, visibleCount, homeExpanded])
+
+  const allTabMatchCount = useMemo(() => {
+    if (!query.trim() || dataset === 'all' || totalCount > 0) return 0
+    return filterRecords(unified.records, 'all', query).length
+  }, [unified.records, dataset, query, totalCount])
+
+  const showMoreResults = useCallback(() => {
+    if (isCuratedHome) patchPagination({homeExpanded: true})
+    else patchPagination({visibleCount: visibleCount + RESULTS_PAGE_SIZE})
+  }, [isCuratedHome, patchPagination, visibleCount])
+
+  const hasMoreToShow = visibleList.length < totalCount
 
   const openRecord = useCallback(
     (r: UnifiedSearchRecord) => {
@@ -168,8 +221,12 @@ export function UnifiedSearchView({
     )
   }
 
+  const countCore =
+    totalCount === 1 ? '1 result' : `${totalCount.toLocaleString('en-US')} results`
   const resultLabel =
-    list.length === 1 ? '1 result' : `${list.length.toLocaleString('en-US')} results`
+    visibleList.length < totalCount
+      ? `Showing ${visibleList.length.toLocaleString('en-US')} of ${countCore}`
+      : countCore
 
   return (
     <>
@@ -196,7 +253,29 @@ export function UnifiedSearchView({
       </div>
 
       <ul className="jp-result-list jp-result-surface" aria-label="Search results">
-        {list.map((r) => {
+        {visibleList.length === 0 ? (
+          <li className="jp-result-item jp-result-item--empty">
+            {allTabMatchCount > 0 ? (
+              <div className="jp-empty-fallback">
+                <p className="jp-empty-fallback-text">
+                  No matches in {tabLabel} — found{' '}
+                  {allTabMatchCount.toLocaleString('en-US')}{' '}
+                  {allTabMatchCount === 1 ? 'result' : 'results'} in All
+                </p>
+                <button
+                  type="button"
+                  className="jp-empty-fallback-btn"
+                  onClick={() => onDataset('all')}
+                >
+                  Show all {allTabMatchCount.toLocaleString('en-US')} results
+                </button>
+              </div>
+            ) : (
+              <p className="jp-empty-fallback-text">No results for this search.</p>
+            )}
+          </li>
+        ) : null}
+        {visibleList.map((r) => {
           const rowDisplay = formatUnifiedRecordDisplay(r)
           const badge = sourceBadgeLabel(r)
           const headline = unifiedResultHeadline(r)
@@ -228,6 +307,14 @@ export function UnifiedSearchView({
           )
         })}
       </ul>
+
+      {hasMoreToShow ? (
+        <div className="jp-results-more">
+          <button type="button" className="jp-results-more-btn" onClick={showMoreResults}>
+            Show more
+          </button>
+        </div>
+      ) : null}
     </>
   )
 }

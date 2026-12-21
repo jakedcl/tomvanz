@@ -58,8 +58,11 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
   caption: string
 } {
   const revPerEmp = record.sortKeys.revPerEmp
+  if (record.kind === 'sec-company' && revPerEmp != null && revPerEmp > 0) {
+    return {value: formatUsdShort(revPerEmp), caption: 'rev / employee'}
+  }
   if (
-    (record.kind === 'company' || record.kind === 'sec-company') &&
+    record.kind === 'company' &&
     record.pay == null &&
     revPerEmp != null &&
     revPerEmp > 0

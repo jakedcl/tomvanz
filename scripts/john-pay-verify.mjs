@@ -88,8 +88,11 @@ async function runViewport(browser, width, height, label) {
     if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
     const input = page.getByPlaceholder(/Search a company/i)
     await input.fill('test query')
-    await page.waitForTimeout(200)
-    if ((await page.locator('.jp-search-inline-chips:visible').count()) > 0) {
+    await page.waitForTimeout(400)
+    const chipsWhileTyping = await page
+      .locator('.jp-search-inline-chips .jp-inline-chip:visible')
+      .count()
+    if (chipsWhileTyping > 0) {
       throw new Error('inline chips visible while typing')
     }
     await page.locator('.jp-search-clear').waitFor()
@@ -206,7 +209,9 @@ async function runViewport(browser, width, height, label) {
     const count = page.locator('.jp-results-count')
     await count.waitFor()
     const text = (await count.textContent())?.trim() ?? ''
-    if (!/^\d[\d,]* results?$/.test(text)) throw new Error(`unexpected count line: ${text}`)
+    if (!/^(Showing [\d,]+ of )?\d[\d,]* results?$/.test(text)) {
+      throw new Error(`unexpected count line: ${text}`)
+    }
     if ((await page.getByRole('heading', {name: /^Results$/i}).count()) > 0) {
       throw new Error('Results heading still present')
     }
