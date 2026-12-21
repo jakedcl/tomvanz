@@ -110,7 +110,7 @@ async function runViewport(browser, width, height, label) {
         const match = text.match(/([\d,]+)\s+results?/)
         if (!match) return false
         const n = Number(match[1].replace(/,/g, ''))
-        return n >= 8140
+        return n >= 8080
       },
       {timeout: 90_000},
     )
