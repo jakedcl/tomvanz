@@ -1,0 +1,166 @@
+/**
+ * Parse NYC Comptroller §220 / §230 prevailing wage PDF text into trade rows.
+ */
+
+import {slugify} from './john-pay-ingest-common.mjs'
+
+const CONSTRUCTION_SOURCE =
+  'https://comptroller.nyc.gov/wp-content/uploads/2026/07/Construction_Worker_Schedule-2026-2027.pdf'
+const BUILDING_SERVICE_SOURCE =
+  'https://comptroller.nyc.gov/wp-content/uploads/2026/06/BuildingServiceEmployeeSchedule-2026-2027.pdf'
+
+export {CONSTRUCTION_SOURCE, BUILDING_SERVICE_SOURCE}
+
+function parseMoney(s) {
+  const n = Number(String(s).replace(/[$,\s]/g, ''))
+  return Number.isFinite(n) ? n : 0
+}
+
+function humanizeTradeTitle(raw) {
+  let t = raw
+    .replace(/\s+/g, ' ')
+    .replace(/\.{3,}.*/g, '')
+    .trim()
+  if (!t) return ''
+  if (t === t.toUpperCase() && t.length > 4) {
+    t = t
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/\bAnd\b/g, 'and')
+      .replace(/\bOf\b/g, 'of')
+      .replace(/\bThe\b/g, 'the')
+      .replace(/\bHvac\b/g, 'HVAC')
+      .replace(/\bIi\b/g, 'II')
+      .replace(/\bIii\b/g, 'III')
+      .replace(/\bIv\b/g, 'IV')
+  }
+  return t.replace(/\s+/g, ' ').trim()
+}
+
+function isWageNoiseLine(line) {
+  if (/\$[0-9]/.test(line)) return true
+  if (/wage rate|supplemental benefit|new hire|per hour|months of employment/i.test(line)) return true
+  if (/^Page \d+ of \d+/i.test(line)) return true
+  if (/^PERIOD:/i.test(line)) return true
+  return false
+}
+
+function looksLikeEquipmentDescription(line) {
+  if (line.length > 120) return true
+  return /tons|capacity|manufacturer|rubber tired|operation of|machines of|similar nature|assist the/i.test(
+    line,
+  )
+}
+
+function extractTitleBefore(before) {
+  const lines = before.split('\n').map((l) => l.trim())
+  let i = lines.length - 1
+  while (i >= 0 && !lines[i]) i--
+  while (i >= 0 && lines[i] && looksLikeEquipmentDescription(lines[i])) i--
+  while (i >= 0 && !lines[i]) i--
+
+  const titleParts = []
+  for (; i >= 0; i--) {
+    const line = lines[i]
+    if (!line) {
+      if (titleParts.length) break
+      continue
+    }
+    if (/^Effective Period:/i.test(line)) continue
+    if (isWageNoiseLine(line)) continue
+    if (/\.{4,}/.test(line)) break
+    if (/^OFFICE OF THE COMPTROLLER/i.test(line)) break
+    if (/^PUBLISHED/i.test(line)) break
+    if (/^--+/.test(line)) break
+    if (looksLikeEquipmentDescription(line)) break
+    titleParts.unshift(line)
+    if (titleParts.length >= 4) break
+  }
+  const joined = titleParts.join(' · ').replace(/\s+/g, ' ').trim()
+  if (joined.length < 3) return null
+  if (/PREVAILING WAGE SCHEDULE/i.test(joined)) return null
+  if (/^Page \d+ of \d+/i.test(joined)) return null
+  return humanizeTradeTitle(joined)
+}
+
+function parseWagesFromSlice(slice) {
+  const wageMatch = /Wage Rate per Hour:\s*(?:\n\s*)?\$([0-9]+(?:\.[0-9]{2})?)/i.exec(slice)
+  const suppMatch =
+    /Supplemental Benefit Rate per Hour:\s*(?:\n\s*)?\$?([0-9]+(?:\.[0-9]{2})?)/i.exec(slice)
+  if (!wageMatch) return null
+  const hourlyBase = parseMoney(wageMatch[1])
+  const hourlySupplement = suppMatch ? parseMoney(suppMatch[1]) : 0
+  const hourlyTotal = Math.round((hourlyBase + hourlySupplement) * 100) / 100
+  const annualFte2080 = Math.round(hourlyTotal * 2080)
+  return {hourlyBase, hourlySupplement, hourlyTotal, annualFte2080}
+}
+
+/**
+ * @param {string} text pdf-parse text
+ * @param {{ scheduleLabel: string, scheduleTag: string, sourceUrl: string }} meta
+ */
+export function parsePrevailingWagePdfText(text, meta) {
+  const periodRe =
+    /Effective Period:\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})/gi
+  const byTitleKey = new Map()
+
+  let m
+  while ((m = periodRe.exec(text)) !== null) {
+    const periodStart = m[1]
+    const periodEnd = m[2]
+    const before = text.slice(Math.max(0, m.index - 1400), m.index)
+    const titleRaw = extractTitleBefore(before)
+    if (!titleRaw) continue
+    const slice = text.slice(m.index, m.index + 900)
+    const wages = parseWagesFromSlice(slice)
+    if (!wages) continue
+
+    const titleKey = `${meta.scheduleTag}::${titleRaw.toLowerCase()}`
+    const existing = byTitleKey.get(titleKey)
+    if (existing && existing.periodStart <= periodStart) continue
+
+    const id = slugify(`${meta.scheduleTag}-${titleRaw}`)
+    byTitleKey.set(titleKey, {
+      id,
+      trade: titleRaw,
+      ...wages,
+      effectiveLabel: `${periodStart} – ${periodEnd}`,
+      periodStart,
+      scheduleLabel: meta.scheduleLabel,
+      scheduleTag: meta.scheduleTag,
+      sourceUrl: meta.sourceUrl,
+    })
+  }
+
+  const rows = [...byTitleKey.values()].sort((a, b) => a.trade.localeCompare(b.trade))
+  const ids = new Set()
+  for (const row of rows) {
+    let id = row.id
+    let n = 2
+    while (ids.has(id)) {
+      id = `${row.id}-${n}`
+      n++
+    }
+    row.id = id
+    ids.add(id)
+  }
+  return rows
+}
+
+export function mergePrevailingSchedules(constructionRows, buildingServiceRows) {
+  const rows = [...constructionRows, ...buildingServiceRows]
+  const ids = new Set()
+  for (const row of rows) {
+    if (ids.has(row.id)) throw new Error(`duplicate prevailing id ${row.id}`)
+    ids.add(row.id)
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    sources: {
+      construction: CONSTRUCTION_SOURCE,
+      buildingService: BUILDING_SERVICE_SOURCE,
+    },
+    effectivePeriod: '2026-07-01 — 2027-06-30',
+    rows,
+  }
+}

@@ -101,6 +101,7 @@ async function main() {
   const lookup = await loadGeonamesUsLookup()
   const bls = await readJson('bls-oews-snapshot.json')
   const nonprofitPay = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
+  const batch2 = await readJson('federal-batch2.json').catch(() => null)
 
   const metros = []
   for (const m of METROS) {
@@ -178,6 +179,14 @@ async function main() {
     nonprofitCities,
     nyc: {lat: nycGeo.lat, lng: nycGeo.lng, label: 'New York City payroll'},
     metrosById,
+  }
+  const irsMeta = batch2?.irsZipMeta
+  if (irsMeta?.mapSample?.length) {
+    out.irsZip = {
+      taxYear: irsMeta.taxYear ?? 2023,
+      sourceUrl: irsMeta.sourceUrl,
+      points: irsMeta.mapSample,
+    }
   }
 
   const dest = path.join(OUT_DIR, 'map-layers.json')

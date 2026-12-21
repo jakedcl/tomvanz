@@ -40,6 +40,13 @@ const BY_DATASET: Record<DatasetFilter, PayStarterChip[]> = {
     {label: 'IRS', query: 'IRS'},
     {label: 'Forest Service', query: 'Forest Service'},
   ],
+  zip: [
+    {label: '10001', query: '10001'},
+    {label: '10301', query: '10301'},
+    {label: '11201', query: '11201'},
+    {label: '07030', query: '07030'},
+    {label: '19103', query: '19103'},
+  ],
   nonprofit: [
     {label: 'Charity', query: 'charity'},
     {label: 'Red Cross', query: 'Red Cross'},

@@ -1,5 +1,7 @@
 'use client'
 
+import {loadIrsZipFull} from '@/lib/john-pay/irs-zip-full-cache'
+import {useEffect, useState} from 'react'
 import {
   formatFederalAgencyLabel,
   formatFederalOccupationLabel,
@@ -10,7 +12,13 @@ import {
 import {SourceLine} from '@/components/john-pay/SourceLine'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import type {
+  FederalBahGradeRow,
+  FederalBahMhaTable,
+  FederalCongressRow,
+  FederalJudgeRow,
   FederalPayRow,
+  FederalUspsRow,
+  IrsZipIncomeRow,
   NonprofitPayRow,
   NycPayrollRow,
   NyStateSalaryScheduleRow,
@@ -190,7 +198,7 @@ export function PrevailingWageDetail({
       <p className="jp-muted">{row.scheduleLabel}</p>
       <SourceLine>
         NYC Comptroller prevailing wage schedule · {row.effectiveLabel} (
-        <a href={sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+        <a href={row.sourceUrl ?? sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
           official PDF
         </a>
         )
@@ -242,6 +250,259 @@ export function NyStateScheduleDetail({row}: {row: NyStateSalaryScheduleRow}) {
             <div className="jp-stat-value">{formatUsd(row.jobRatePay)}</div>
           </div>
         ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function FederalCongressDetail({row}: {row: FederalCongressRow}) {
+  const annual = row.payAnnual ?? row.payAnnualizedQtr
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.role}</h2>
+      {row.subtitle ? <p className="jp-muted">{row.subtitle}</p> : null}
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official source
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        {annual != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">
+              {row.payAnnualizedQtr != null && !row.payAnnual ? 'Annualized (Q3 2026 × 4)' : 'Annual pay'}
+            </div>
+            <div className="jp-stat-value">{formatUsd(annual)}</div>
+          </div>
+        ) : null}
+        {row.payQuarterly != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Typical Q3 2026 disbursement</div>
+            <div className="jp-stat-value">{formatUsd(row.payQuarterly)}</div>
+          </div>
+        ) : null}
+        {row.headcount != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Headcount</div>
+            <div className="jp-stat-value">{row.headcount.toLocaleString()}</div>
+          </div>
+        ) : null}
+        {row.disbursementCount != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Q3 disbursements in sample</div>
+            <div className="jp-stat-value">{row.disbursementCount.toLocaleString()}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function FederalJudgeDetail({row}: {row: FederalJudgeRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.role}</h2>
+      {row.subtitle ? <p className="jp-muted">{row.subtitle}</p> : null}
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          AOUSC judicial compensation
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Annual salary</div>
+          <div className="jp-stat-value">{formatUsd(row.payAnnual)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function FederalUspsDetail({row}: {row: FederalUspsRow}) {
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{row.role}</h2>
+      <p className="jp-muted">{row.subtitle}</p>
+      <SourceLine>
+        {row.sourceLabel} (
+        <a href={row.sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official pay scale
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Starting step pay</div>
+          <div className="jp-stat-value">{formatUsd(row.payStart)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Mid-scale pay</div>
+          <div className="jp-stat-value">{formatUsd(row.payMid)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Top step pay</div>
+          <div className="jp-stat-value">{formatUsd(row.payTop)}</div>
+        </div>
+      </div>
+      {row.hourlyNotes ? <p className="jp-muted">{row.hourlyNotes}</p> : null}
+    </div>
+  )
+}
+
+export function FederalBahDetail({
+  mhaTable,
+  gradeRow,
+}: {
+  mhaTable?: FederalBahMhaTable | null
+  gradeRow?: FederalBahGradeRow | null
+}) {
+  const title = mhaTable
+    ? `2026 Military BAH · ${mhaTable.label}`
+    : gradeRow
+      ? `BAH ${gradeRow.grade} · ${gradeRow.label}`
+      : 'Military BAH'
+  const sourceUrl = mhaTable?.sourceUrl ?? gradeRow?.sourceUrl ?? ''
+
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">{title}</h2>
+      <p className="jp-muted">
+        Tax-free monthly housing allowance (BAH). DTMO-derived rates — not taxable income.
+      </p>
+      <SourceLine>
+        {mhaTable?.sourceLabel ?? gradeRow?.sourceLabel ?? '2026 Military BAH (DTMO-derived)'} (
+        <a href={sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          official CSV
+        </a>
+        )
+      </SourceLine>
+      {gradeRow ? (
+        <div className="jp-stat-grid">
+          <div className="jp-stat">
+            <div className="jp-stat-label">Monthly (with dependents)</div>
+            <div className="jp-stat-value">{formatUsd(gradeRow.payMonthlyWith)}</div>
+          </div>
+          {gradeRow.payMonthlyWithout != null ? (
+            <div className="jp-stat">
+              <div className="jp-stat-label">Monthly (without dependents)</div>
+              <div className="jp-stat-value">{formatUsd(gradeRow.payMonthlyWithout)}</div>
+            </div>
+          ) : null}
+          <div className="jp-stat">
+            <div className="jp-stat-label">Annualized (with deps, ×12)</div>
+            <div className="jp-stat-value">{formatUsd(gradeRow.payAnnualWith)}</div>
+          </div>
+        </div>
+      ) : null}
+      {mhaTable ? (
+        <div className="jp-agency-role-list" style={{marginTop: '1rem'}}>
+          <p className="jp-muted">Selected grades (monthly, with dependents):</p>
+          <ul className="jp-result-list">
+            {['E-4', 'E-5', 'E-6', 'O-2', 'O-3', 'O-4'].map((g) => {
+              const monthly = mhaTable.withDependents[g]
+              if (!monthly) return null
+              return (
+                <li key={g} className="jp-agency-role-row">
+                  <span>{g}</span>
+                  <span>
+                    {formatUsd(monthly)}/mo · {formatUsd(monthly * 12)}/yr
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function ZipIncomeDetail({
+  row,
+  sourceUrl,
+  publicPath,
+}: {
+  row: IrsZipIncomeRow
+  sourceUrl: string
+  publicPath: string
+}) {
+  const hasBrackets = Boolean(row.brackets?.length)
+  const [full, setFull] = useState<IrsZipIncomeRow | null>(hasBrackets ? row : null)
+
+  useEffect(() => {
+    if (hasBrackets) return
+    let cancelled = false
+    loadIrsZipFull(publicPath)
+      .then((map) => {
+        if (!cancelled) setFull(map.get(row.id) ?? row)
+      })
+      .catch(() => {
+        if (!cancelled) setFull(row)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hasBrackets, publicPath, row])
+
+  const display = hasBrackets ? row : (full ?? row)
+
+  return (
+    <div className="jp-panel">
+      <h2 className="jp-panel-title">
+        {display.zip} · {display.areaLabel}
+      </h2>
+      <p className="jp-muted">
+        {display.state} · IRS Statistics of Income · Tax Year 2023
+      </p>
+      <SourceLine>
+        IRS SOI ZIP code AGI data (
+        <a href={sourceUrl} className="jp-link" target="_blank" rel="noreferrer">
+          23zpallagi.csv
+        </a>
+        )
+      </SourceLine>
+      <div className="jp-stat-grid">
+        <div className="jp-stat">
+          <div className="jp-stat-label">Total returns</div>
+          <div className="jp-stat-value">{display.totalReturns.toLocaleString()}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Average AGI</div>
+          <div className="jp-stat-value">{formatUsd(display.avgAgi)}</div>
+        </div>
+        <div className="jp-stat">
+          <div className="jp-stat-label">Average wages & salaries</div>
+          <div className="jp-stat-value">{formatUsd(display.avgWages)}</div>
+        </div>
+        {display.share200kPlus != null ? (
+          <div className="jp-stat">
+            <div className="jp-stat-label">Share at $200k+ wages (top bracket proxy)</div>
+            <div className="jp-stat-value">{(display.share200kPlus * 100).toFixed(1)}%</div>
+          </div>
+        ) : null}
+        <div className="jp-stat">
+          <div className="jp-stat-label">Share in top AGI bracket ($100k+)</div>
+          <div className="jp-stat-value">{(display.share100kPlus * 100).toFixed(1)}%</div>
+        </div>
+      </div>
+      <div className="jp-agency-role-list" style={{marginTop: '1.25rem'}}>
+        <p className="jp-muted">AGI bracket distribution (IRS SOI stubs)</p>
+        <ul className="jp-result-list">
+          {(display.brackets ?? [])
+            .filter((b) => b.stub > 1)
+            .map((b) => (
+              <li key={b.stub} className="jp-agency-role-row">
+                <span>{b.label}</span>
+                <span>
+                  {b.returns.toLocaleString()} returns · avg {formatUsd(b.avgAgi)}
+                </span>
+              </li>
+            ))}
+        </ul>
       </div>
     </div>
   )

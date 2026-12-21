@@ -2,6 +2,7 @@ import {JohnPayExplorer} from '@/components/john-pay/JohnPayExplorer'
 import type {JohnPayPublicBundle} from '@/components/john-pay/JohnPayExplorer'
 import type {
   FederalPayRow,
+  IrsZipIncomeIndex,
   JohnPayIndex,
   JohnPayMapLayers,
   NonprofitPayRow,
@@ -23,6 +24,8 @@ import njPayroll from '@/data/john-pay/nj-payroll.json'
 import prevailingWage from '@/data/john-pay/nyc-prevailing-wage.json'
 import nyStateSchedules from '@/data/john-pay/ny-state-salary-schedules.json'
 import federalPay from '@/data/john-pay/federal-pay.json'
+import federalBatch2 from '@/data/john-pay/federal-batch2.json'
+import irsZipIndex from '@/data/john-pay/irs-zip-income-index.json'
 import nonprofitPay from '@/data/john-pay/nonprofit-pay.json'
 import secCompanyMetrics from '@/data/john-pay/sec-company-metrics.json'
 import searchUnified from '@/data/john-pay/search-unified.json'
@@ -74,6 +77,8 @@ export default function JohnPayPage() {
     },
     nonprofit: {sourceApi: nonprofit.sourceApi, rows: nonprofit.rows},
     secMetrics: {companies: secMetrics.companies},
+    federalBatch2: federalBatch2 as JohnPayPublicBundle['federalBatch2'],
+    irsZip: irsZipIndex as unknown as IrsZipIncomeIndex,
   }
 
   return (

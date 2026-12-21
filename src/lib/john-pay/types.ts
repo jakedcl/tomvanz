@@ -121,6 +121,11 @@ export type UnifiedSearchKind =
   | 'ny-state-schedule'
   | 'federal'
   | 'federal-agency'
+  | 'federal-congress'
+  | 'federal-judge'
+  | 'federal-usps'
+  | 'federal-bah'
+  | 'zip-income'
   | 'nonprofit'
   | 'sec-company'
 
@@ -175,6 +180,8 @@ export type PrevailingWageRow = {
   annualFte2080: number
   effectiveLabel: string
   scheduleLabel: string
+  scheduleTag?: string
+  sourceUrl?: string
 }
 
 export type NyStateSalaryScheduleRow = {
@@ -227,9 +234,109 @@ export type SecCompanyMetrics = {
   source: string
 }
 
+export type IrsZipIncomeBracket = {
+  stub: number
+  label: string
+  returns: number
+  totalAgi: number
+  avgAgi: number
+}
+
+export type IrsZipIncomeRow = {
+  id: string
+  zip: string
+  state: string
+  areaLabel: string
+  lat: number
+  lng: number
+  totalReturns: number
+  avgAgi: number
+  avgWages: number
+  share200kPlus: number | null
+  share100kPlus: number
+  brackets?: IrsZipIncomeBracket[]
+}
+
+export type IrsZipIncomeIndex = {
+  generatedAt: string
+  taxYear: number
+  sourceUrl: string
+  /** Full rows including AGI bracket breakdown (on-demand fetch). */
+  publicPath: string
+  /** Slim rows without brackets (lazy-loaded for By ZIP search). */
+  slimPublicPath: string
+  stats: {zips: number; mapSample: number}
+}
+
+export type FederalCongressRow = {
+  id: string
+  role: string
+  subtitle?: string
+  payAnnual?: number
+  payQuarterly?: number
+  payAnnualizedQtr?: number
+  headcount?: number
+  disbursementCount?: number
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type FederalJudgeRow = {
+  id: string
+  role: string
+  subtitle?: string
+  payAnnual: number
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type FederalUspsRow = {
+  id: string
+  role: string
+  subtitle: string
+  payStart: number
+  payMid: number
+  payTop: number
+  hourlyNotes?: string
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type FederalBahMhaTable = {
+  id: string
+  mha: string
+  label: string
+  state: string
+  year: number
+  note: string
+  withDependents: Record<string, number>
+  withoutDependents: Record<string, number>
+  sourceUrl: string
+  sourceLabel: string
+}
+
+export type FederalBahGradeRow = {
+  id: string
+  mha: string
+  grade: string
+  label: string
+  state: string
+  payMonthlyWith: number
+  payMonthlyWithout: number | null
+  payAnnualWith: number
+  payAnnualWithout: number | null
+  sourceUrl: string
+  sourceLabel: string
+}
+
 export type JohnPayMapLayers = {
   generatedAt: string
   geocodeSource: string
+  irsZip?: {
+    taxYear: number
+    sourceUrl: string
+    points: {zip: string; lat: number; lng: number; avgAgi: number; returns: number; state: string}[]
+  }
   metros: {id: string; label: string; lat: number; lng: number}[]
   bls: {
     occupations: {key: string; soc: string; title: string}[]

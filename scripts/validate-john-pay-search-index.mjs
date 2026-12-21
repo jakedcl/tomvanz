@@ -33,6 +33,16 @@ async function main() {
   const prevailing = await readJson('nyc-prevailing-wage.json')
   const nyState = await readJson('ny-state-salary-schedules.json')
   const federal = await readJson('federal-pay.json')
+  const batch2 = await readJson('federal-batch2.json').catch(() => null)
+  const irsZipIndex = await readJson('irs-zip-income-index.json').catch(() => ({}))
+  let zipIds = new Set()
+  try {
+    const slimPath = path.join(OUT_DIR, '../../../public/john-pay/irs-zip-slim.json')
+    const slim = JSON.parse(await readFile(slimPath, 'utf8'))
+    zipIds = new Set((slim.rows ?? []).map((r) => r.id))
+  } catch {
+    zipIds = new Set()
+  }
   const nonprofit = await readJson('nonprofit-pay.json')
   const sec = await readJson('sec-company-metrics.json')
 
@@ -46,6 +56,17 @@ async function main() {
   const prevailingIds = new Set((prevailing.rows ?? []).map((r) => r.id))
   const nyStateIds = new Set((nyState.rows ?? []).map((r) => r.id))
   const federalKeys = new Set(federal.rows.map((r) => r.key))
+  const congressIds = new Set(
+    [...(batch2?.congress ?? []), ...(batch2?.houseStaff ?? [])].map((r) => r.id),
+  )
+  const judgeIds = new Set((batch2?.judges ?? []).map((r) => r.id))
+  const uspsIds = new Set((batch2?.usps ?? []).map((r) => r.id))
+  const bahIds = new Set(
+    [...(batch2?.bah?.mhaTables ?? []), ...(batch2?.bah?.gradeRows ?? [])].map((r) => r.id),
+  )
+  if (irsZipIndex.stats?.zips && zipIds.size < 1000) {
+    console.warn('irs-zip-slim.json missing or sparse; skipping zip cross-check count')
+  }
   const nonprofitEins = new Set(nonprofit.rows.map((r) => String(r.ein)))
   const secEmployers = new Set(sec.companies.map((c) => c.employerId))
 
@@ -141,6 +162,26 @@ async function main() {
       }
       case 'sec-company': {
         if (!secEmployers.has(r.detailKey)) errors.push(`sec ${id}: missing employerId ${r.detailKey}`)
+        break
+      }
+      case 'federal-congress': {
+        if (!congressIds.has(r.detailKey)) errors.push(`federal-congress ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'federal-judge': {
+        if (!judgeIds.has(r.detailKey)) errors.push(`federal-judge ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'federal-usps': {
+        if (!uspsIds.has(r.detailKey)) errors.push(`federal-usps ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'federal-bah': {
+        if (!bahIds.has(r.detailKey)) errors.push(`federal-bah ${id}: missing ${r.detailKey}`)
+        break
+      }
+      case 'zip-income': {
+        if (!zipIds.has(r.detailKey)) errors.push(`zip-income ${id}: missing zip ${r.detailKey}`)
         break
       }
       default:

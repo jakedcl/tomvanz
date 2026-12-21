@@ -92,7 +92,24 @@ async function main() {
   const prevailing = await readJson('nyc-prevailing-wage.json').catch(() => ({rows: []}))
   const nyState = await readJson('ny-state-salary-schedules.json').catch(() => ({rows: []}))
   const federal = await readJson('federal-pay.json').catch(() => ({rows: []}))
+  const batch2 = await readJson('federal-batch2.json').catch(() => null)
+  const irsZipIndex = await readJson('irs-zip-income-index.json').catch(() => ({rows: []}))
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
+
+  function prevailingSearchExtras(trade) {
+    const t = String(trade).toLowerCase()
+    const extras = ['prevailing wage', 'nyc comptroller']
+    if (t.includes('elevator')) extras.push('elevator constructor', 'elevator repair', 'elevator operator')
+    if (t.includes('modernization') || t.includes('repair')) extras.push('elevator repair maintenance')
+    if (t.includes('operator')) extras.push('elevator operator')
+    if (t.includes('operating engineer') || t.includes('heavy construction operating')) {
+      extras.push('operating engineer')
+    }
+    if (t.includes('refrigeration') || t.includes('hvac') || t.includes('fireperson')) {
+      extras.push('stationary engineer', 'building hvac services operator')
+    }
+    return extras.join(' ')
+  }
 
   const h1bEmployerIds = new Set(index.employers.map((e) => e.id))
   const h1bByNormalized = buildH1bEmployerMatchIndex(index.employers)
@@ -412,7 +429,7 @@ async function main() {
         },
         detailKey: row.id,
         metroId: 'nyc',
-        searchText: `${row.trade} prevailing wage nyc comptroller electrician plumber oiler`,
+        searchText: `${row.trade} ${prevailingSearchExtras(row.trade)}`,
       }),
     )
   }
@@ -465,6 +482,127 @@ async function main() {
       }),
     )
   }
+
+  if (batch2) {
+    for (const row of batch2.congress ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-congress:${row.id}`,
+          kind: 'federal-congress',
+          title: row.role,
+          subtitle: row.subtitle ?? 'Statutory congressional pay',
+          badge: 'Congress',
+          pay: row.payAnnual ?? null,
+          records: row.headcount ?? null,
+          secondaryLabel: 'Annual statutory salary',
+          sortKeys: {
+            pay: row.payAnnual ?? 0,
+            volume: row.headcount ?? 0,
+            title: row.role.toLowerCase(),
+          },
+          detailKey: row.id,
+          searchText: `${row.role} congress senate house statutory salary speaker senator representative`,
+        }),
+      )
+    }
+    for (const row of batch2.houseStaff ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-congress:${row.id}`,
+          kind: 'federal-congress',
+          title: row.role,
+          subtitle: row.subtitle,
+          badge: 'House staff',
+          pay: row.payAnnualizedQtr ?? null,
+          records: row.disbursementCount,
+          secondaryStat: row.payQuarterly,
+          secondaryLabel: row.payQuarterly
+            ? `Q3 2026 median disbursement ${row.payQuarterly.toLocaleString()} (×4 annualized)`
+            : 'Q3 2026 SOD annualized (×4)',
+          sortKeys: {
+            pay: row.payAnnualizedQtr ?? 0,
+            volume: row.disbursementCount ?? 0,
+            title: row.role.toLowerCase(),
+          },
+          detailKey: row.id,
+          searchText: `${row.role} house staff congress disbursements chief of staff legislative assistant`,
+        }),
+      )
+    }
+    for (const row of batch2.judges ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-judge:${row.id}`,
+          kind: 'federal-judge',
+          title: row.role,
+          subtitle: row.subtitle ?? 'Federal judicial compensation · 2026',
+          badge: 'Judges',
+          pay: row.payAnnual,
+          sortKeys: {pay: row.payAnnual, volume: 1, title: row.role.toLowerCase()},
+          detailKey: row.id,
+          searchText: `${row.role} federal judge supreme court compensation aousc`,
+        }),
+      )
+    }
+    for (const row of batch2.usps ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-usps:${row.id}`,
+          kind: 'federal-usps',
+          title: row.role,
+          subtitle: row.subtitle,
+          badge: 'USPS',
+          pay: row.payTop,
+          records: row.payStart,
+          secondaryStat: row.payMid,
+          secondaryLabel: `Start ${row.payStart.toLocaleString()} · mid ${row.payMid.toLocaleString()}`,
+          sortKeys: {pay: row.payTop, volume: row.payStart, title: row.role.toLowerCase()},
+          detailKey: row.id,
+          searchText: `${row.role} usps postal apwu nalc city carrier`,
+        }),
+      )
+    }
+    for (const row of batch2.bah?.mhaTables ?? []) {
+      const e5 = row.withDependents?.['E-5'] ?? 0
+      records.push(
+        compactRecord({
+          id: `federal-bah:${row.id}`,
+          kind: 'federal-bah',
+          title: `2026 Military BAH · ${row.label}`,
+          subtitle: row.note,
+          badge: 'Military BAH',
+          pay: e5 * 12,
+          records: e5,
+          secondaryLabel: `E-5 with dependents ${e5.toLocaleString()}/mo (tax-free)`,
+          sortKeys: {pay: e5 * 12, volume: e5, title: row.label.toLowerCase()},
+          detailKey: row.id,
+          searchText: `${row.label} ${row.mha} bah housing allowance military e-5 o-3 dtmo`,
+        }),
+      )
+    }
+    for (const row of batch2.bah?.gradeRows ?? []) {
+      records.push(
+        compactRecord({
+          id: `federal-bah:${row.id}`,
+          kind: 'federal-bah',
+          title: `BAH ${row.grade} · ${row.label}`,
+          subtitle: '2026 Military BAH (DTMO-derived) · tax-free monthly housing',
+          badge: 'Military BAH',
+          pay: row.payAnnualWith,
+          records: row.payMonthlyWith,
+          secondaryStat: row.payMonthlyWithout,
+          secondaryLabel: row.payMonthlyWithout
+            ? `Without deps ${row.payMonthlyWithout.toLocaleString()}/mo`
+            : null,
+          sortKeys: {pay: row.payAnnualWith, volume: row.payMonthlyWith, title: row.grade.toLowerCase()},
+          detailKey: row.id,
+          searchText: `${row.grade} ${row.label} bah military housing ${row.mha}`,
+        }),
+      )
+    }
+  }
+
+  // ZIP income search records ship in /john-pay/irs-zip-slim.json (lazy-loaded in the UI).
 
   for (const row of nonprofits.rows ?? []) {
     const comp = Number(row.compnsatncurrofcr) || 0
@@ -541,6 +679,8 @@ async function main() {
       prevailing: prevailing.sourceUrl ?? null,
       nyState: nyState.sources ?? null,
       federal: federal.sourceZipUrl ?? null,
+      federalBatch2: batch2?.sources ?? null,
+      irsZip: irsZipIndex.sourceUrl ?? batch2?.irsZipMeta?.sourceUrl ?? null,
       nonprofit: nonprofits.sourceApi ?? null,
       sec: secMetrics.source ?? null,
     },
