@@ -111,6 +111,7 @@ type Props = {
   onRequestAllRecords?: () => void
   tabDataLoading?: boolean
   allSearchRecords?: UnifiedSearchRecord[]
+  allRecordsReady?: boolean
 }
 
 export function UnifiedSearchView({
@@ -139,6 +140,7 @@ export function UnifiedSearchView({
   onRequestAllRecords,
   tabDataLoading,
   allSearchRecords,
+  allRecordsReady = false,
 }: Props) {
   const [sort, setSort] = useState<SortMode>('pay')
   const [paginationByListKey, setPaginationByListKey] = useState<
@@ -223,7 +225,7 @@ export function UnifiedSearchView({
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
     const total = ranked.length
     const curated =
-      !query.trim() && dataset === 'all' && !homeExpanded
+      !query.trim() && dataset === 'all' && !homeExpanded && !allRecordsReady
     if (curated) {
       const mix = balancedHomeMix(ranked, 7)
       return {totalCount: total, visibleList: mix, isCuratedHome: true}
@@ -250,6 +252,7 @@ export function UnifiedSearchView({
     sort,
     visibleCount,
     homeExpanded,
+    allRecordsReady,
   ])
 
   const allTabMatchCount = useMemo(() => {

@@ -102,6 +102,24 @@ async function runViewport(browser, width, height, label) {
     await page.locator('.jp-result-row').first().waitFor({state: 'attached', timeout: 30_000})
   })
 
+  await assertStep('All tab loads full ~7,886 count after hydration', async () => {
+    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await page.waitForFunction(
+      () => {
+        const text = document.querySelector('.jp-results-count')?.textContent ?? ''
+        const match = text.match(/([\d,]+)\s+results?/)
+        if (!match) return false
+        const n = Number(match[1].replace(/,/g, ''))
+        return n >= 7800
+      },
+      {timeout: 90_000},
+    )
+    const text = (await page.locator('.jp-results-count').textContent())?.trim() ?? ''
+    if (/280\s+results/.test(text) || /of 280/.test(text)) {
+      throw new Error(`All tab still limited to starter slice: ${text}`)
+    }
+  })
+
   await assertStep('underline dataset tabs + inline chips', async () => {
     const activeTab = page.locator('.jp-dataset-tab-active').first()
     await activeTab.waitFor()
@@ -113,6 +131,106 @@ async function runViewport(browser, width, height, label) {
     await chip.waitFor()
     const chipRadius = await chip.evaluate((el) => getComputedStyle(el).borderRadius)
     if (parseFloat(chipRadius) > 8) throw new Error(`inline chip too round: ${chipRadius}`)
+  })
+
+  await assertStep('sources + category dropdowns (unclipped, no page overflow)', async () => {
+    const overflowX = await page.evaluate(() => {
+      const doc = document.documentElement
+      return doc.scrollWidth - doc.clientWidth
+    })
+    if (overflowX > 1) {
+      throw new Error(`horizontal overflow ${overflowX}px`)
+    }
+
+    const sourcesBtn = page.getByRole('button', {name: 'Sources'})
+    await sourcesBtn.click()
+    const sourcesMenu = page.getByRole('menu', {name: 'Official data sources'})
+    await sourcesMenu.waitFor({state: 'visible'})
+    if (width >= 520) {
+      const sourcesBox = await sourcesMenu.boundingBox()
+      const viewport = page.viewportSize()
+      if (!sourcesBox || !viewport) throw new Error('missing sources menu box')
+      if (sourcesBox.x < -4 || sourcesBox.y < -4) throw new Error('sources menu clipped above/left')
+      if (sourcesBox.x + sourcesBox.width > viewport.width + 1) {
+        throw new Error('sources menu clipped past right edge')
+      }
+    }
+  })
+
+  await assertStep('category dropdown selects tab and scrolls', async () => {
+    const overflowX = await page.evaluate(() => {
+      const doc = document.documentElement
+      return doc.scrollWidth - doc.clientWidth
+    })
+    if (overflowX > 1) {
+      throw new Error(`horizontal overflow ${overflowX}px`)
+    }
+
+    await page.keyboard.press('Escape')
+    await page.getByRole('menu', {name: 'Official data sources'}).waitFor({state: 'hidden'})
+
+    const categoryBtn = page.getByRole('button', {name: 'Choose category'})
+    await categoryBtn.click()
+    const categoryMenu = page.getByRole('menu', {name: 'Pay categories'})
+    await categoryMenu.waitFor({state: 'visible'})
+    const menuBox = await categoryMenu.boundingBox()
+    const viewport = page.viewportSize()
+    if (!menuBox || !viewport) throw new Error('missing category menu box')
+    if (menuBox.x < -1 || menuBox.y < -1) throw new Error('category menu clipped above/left')
+    if (menuBox.x + menuBox.width > viewport.width + 1) {
+      throw new Error('category menu clipped past right edge')
+    }
+
+    await page.getByRole('menuitem', {name: /Companies/}).click()
+    await categoryMenu.waitFor({state: 'hidden'})
+    const companiesTab = page.getByRole('tab', {name: 'Companies'})
+    await companiesTab.waitFor()
+    if ((await companiesTab.getAttribute('aria-selected')) !== 'true') {
+      throw new Error('Companies tab not selected after menu pick')
+    }
+    await categoryBtn.click()
+    await page.getByRole('menuitem', {name: 'All'}).click()
+    const allTab = page.getByRole('tab', {name: 'All', exact: true})
+    if ((await allTab.getAttribute('aria-selected')) !== 'true') {
+      throw new Error('All tab not selected after menu pick')
+    }
+  })
+
+  await assertStep('map full width, worker, and floating island', async () => {
+    await switchToMap(page)
+    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor({timeout: 45_000})
+    await page.locator('.maplibregl-canvas').first().waitFor({state: 'visible', timeout: 45_000})
+    await page.waitForTimeout(1200)
+
+    const layout = await page.locator('.jp-map-canvas-wrap').evaluate((el) => {
+      const parent = el.parentElement
+      return {
+        wrap: el.clientWidth,
+        parent: parent?.clientWidth ?? 0,
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    if (layout.docOverflow > 1) {
+      throw new Error(`horizontal overflow ${layout.docOverflow}px on map view`)
+    }
+    if (layout.parent > 0 && layout.parent - layout.wrap > 6) {
+      throw new Error(`map wrap not full width (${layout.wrap}/${layout.parent}px)`)
+    }
+
+    const mapCanvas = page.locator('.maplibregl-canvas').first()
+    const box = await mapCanvas.boundingBox()
+    if (!box) throw new Error('missing map canvas box')
+    await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.42)
+    await page.waitForTimeout(700)
+    await page.locator('.jp-map-island').waitFor({state: 'visible', timeout: 12_000})
+
+    const islandBox = await page.locator('.jp-map-island').boundingBox()
+    if (!islandBox || !box) throw new Error('missing island bounds')
+    if (width >= 640 && islandBox.x + islandBox.width > box.x + box.width + 2) {
+      throw new Error('floating island extends past map canvas on desktop')
+    }
+    await switchToList(page)
   })
 
   await assertStep('inline search pills in bar', async () => {
@@ -723,6 +841,17 @@ async function assertMoneyApiHostRouting() {
   const manifest = curlWithHost('/data/john-pay/manifest.json', moneyHost)
   if (manifest.code !== 200) {
     throw new Error(`Host ${moneyHost} /data/john-pay/manifest.json → ${manifest.code}`)
+  }
+
+  const workerHead = curlWithHost('/maplibre/maplibre-gl-worker.mjs', moneyHost, {followRedirect: false})
+  if (workerHead.code !== 200) {
+    throw new Error(
+      `Host ${moneyHost} /maplibre/maplibre-gl-worker.mjs → HTTP ${workerHead.code} (expected 200, not redirect)`,
+    )
+  }
+  const workerType = (workerHead.headers.match(/^content-type:\s*(.+)$/im) ?? [])[1]?.trim().toLowerCase() ?? ''
+  if (!workerType.includes('javascript') && !workerType.includes('ecmascript')) {
+    throw new Error(`maplibre worker content-type expected JavaScript, got ${workerType || '(missing)'}`)
   }
 
   const slim = curlWithHost('/john-pay/irs-zip-slim.json', moneyHost)
