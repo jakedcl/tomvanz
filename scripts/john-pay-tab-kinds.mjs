@@ -28,6 +28,7 @@ export const KIND_FOR_TAB = {
     'federal-usps',
     'federal-bah',
     'federal-military-base-pay',
+    'federal-gs-schedule',
   ],
   healthcare: ['cms-open-payment', 'healthcare-bls'],
   schools: ['school-educator', 'college-scorecard'],

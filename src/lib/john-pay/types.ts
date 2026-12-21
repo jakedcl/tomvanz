@@ -128,6 +128,7 @@ export type UnifiedSearchKind =
   | 'federal-usps'
   | 'federal-bah'
   | 'federal-military-base-pay'
+  | 'federal-gs-schedule'
   | 'ny-authorities'
   | 'ny-authorities-agency'
   | 'zip-income'
@@ -227,6 +228,69 @@ export type UnionScaleRow = {
   notes?: string
   sourceUrl: string
   sourceLabel: string
+}
+
+export type PayScheduleStep = {
+  label: string
+  annual?: number | null
+  hourly?: number | null
+  monthly?: number | null
+  highlight?: 'start' | 'top'
+}
+
+export type PayScheduleTrack = {
+  id: string
+  label: string
+  steps: PayScheduleStep[]
+  /** Military YOS column labels when steps align to columns */
+  yosLabels?: string[]
+}
+
+export type PayScheduleVariant = {
+  id: string
+  label: string
+  tracks: PayScheduleTrack[]
+}
+
+export type PaySchedulePromotion = {
+  label: string
+  annual: number
+  highlight?: 'top'
+}
+
+export type PaySchedule = {
+  id: string
+  listKind: Extract<
+    UnifiedSearchKind,
+    | 'union-scale'
+    | 'ny-state-schedule'
+    | 'federal-usps'
+    | 'federal-military-base-pay'
+    | 'federal-gs-schedule'
+  >
+  title: string
+  subtitle: string
+  badge: string
+  summaryLine: string
+  payMin: number
+  payMax: number
+  sourceUrl: string
+  sourceLabel: string
+  notes?: string
+  tracks: PayScheduleTrack[]
+  /** Multiple progression tables (UPS tracks, GS locality, NALC tables) */
+  variants?: PayScheduleVariant[]
+  promotions?: PaySchedulePromotion[]
+  searchText?: string
+  metroId?: string | null
+  /** Lazy-loaded detail JSON path under /data/john-pay/ when tracks are omitted from tab chunks */
+  detailChunk?: string
+}
+
+export type PaySchedulesBundle = {
+  generatedAt: string
+  sources: Record<string, string>
+  schedules: PaySchedule[]
 }
 
 export type SportsContractRow = {

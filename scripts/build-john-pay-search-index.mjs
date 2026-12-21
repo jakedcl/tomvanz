@@ -96,6 +96,7 @@ async function main() {
   const batch2 = await readJson('federal-batch2.json').catch(() => null)
   const batch3Exec = await readJson('sec-exec-pay.json').catch(() => ({rows: []}))
   const batch3Unions = await readJson('union-scales.json').catch(() => ({rows: []}))
+  const paySchedules = await readJson('pay-schedules.json').catch(() => ({schedules: []}))
   const batch3NjPrev = await readJson('nj-prevailing-wage.json').catch(() => ({rows: []}))
   const irsZipIndex = await readJson('irs-zip-income-index.json').catch(() => ({rows: []}))
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
@@ -457,27 +458,33 @@ async function main() {
     )
   }
 
-  for (const row of nyState.rows ?? []) {
-    const pay = row.step1Pay ?? row.jobRatePay ?? null
+  for (const schedule of paySchedules.schedules ?? []) {
+    const trackCount =
+      schedule.variants?.reduce((n, v) => n + (v.tracks?.length ?? 0), 0) ??
+      schedule.tracks?.length ??
+      0
     records.push(
       compactRecord({
-        id: `ny-state:${row.id}`,
-        kind: 'ny-state-schedule',
-        title: row.title,
-        subtitle: row.bargainingUnit,
-        badge: 'NY State',
-        pay,
-        records: row.jobRatePay,
-        secondaryStat: row.jobRatePay,
-        secondaryLabel: row.jobRatePay ? `Job rate ${row.jobRatePay.toLocaleString()}` : null,
+        id: `${schedule.listKind}:${schedule.id}`,
+        kind: schedule.listKind,
+        title: schedule.title,
+        subtitle: schedule.summaryLine ?? schedule.subtitle,
+        badge: schedule.badge,
+        pay: schedule.payMax,
+        records: trackCount,
+        secondaryStat: schedule.payMin,
+        secondaryLabel:
+          schedule.payMin != null
+            ? `From ${schedule.payMin.toLocaleString()} · ${schedule.summaryLine ?? ''}`.trim()
+            : schedule.summaryLine,
         sortKeys: {
-          pay: pay ?? 0,
-          volume: row.jobRatePay ?? 0,
-          title: row.title.toLowerCase(),
+          pay: schedule.payMax ?? 0,
+          volume: trackCount,
+          title: schedule.title.toLowerCase(),
         },
-        detailKey: row.id,
-        metroId: 'nyc',
-        searchText: `${row.title} ${row.bargainingUnit} ny state salary schedule pef csea trooper`,
+        detailKey: schedule.id,
+        metroId: schedule.metroId ?? null,
+        searchText: `${schedule.title} ${schedule.subtitle} ${schedule.searchText ?? ''} ${schedule.summaryLine ?? ''}`,
       }),
     )
   }
@@ -567,24 +574,6 @@ async function main() {
         }),
       )
     }
-    for (const row of batch2.usps ?? []) {
-      records.push(
-        compactRecord({
-          id: `federal-usps:${row.id}`,
-          kind: 'federal-usps',
-          title: row.role,
-          subtitle: row.subtitle,
-          badge: 'USPS',
-          pay: row.payTop,
-          records: row.payStart,
-          secondaryStat: row.payMid,
-          secondaryLabel: `Start ${row.payStart.toLocaleString()} · mid ${row.payMid.toLocaleString()}`,
-          sortKeys: {pay: row.payTop, volume: row.payStart, title: row.role.toLowerCase()},
-          detailKey: row.id,
-          searchText: `${row.role} usps postal apwu nalc city carrier`,
-        }),
-      )
-    }
     for (const row of batch2.bah?.mhaTables ?? []) {
       const e5 = row.withDependents?.['E-5'] ?? 0
       records.push(
@@ -620,28 +609,6 @@ async function main() {
           sortKeys: {pay: row.payAnnualWith, volume: row.payMonthlyWith, title: row.grade.toLowerCase()},
           detailKey: row.id,
           searchText: `${row.grade} ${row.label} bah military housing ${row.mha}`,
-        }),
-      )
-    }
-    for (const row of batch2.militaryBasePay?.rows ?? []) {
-      records.push(
-        compactRecord({
-          id: `federal-mil:${row.id}`,
-          kind: 'federal-military-base-pay',
-          title: row.role,
-          subtitle: row.subtitle,
-          badge: 'Military base pay',
-          pay: row.payTopAnnual,
-          records: row.payStartAnnual,
-          secondaryStat: row.payMidAnnual,
-          secondaryLabel: `Mid-career ${row.payMidAnnual.toLocaleString()}/yr base`,
-          sortKeys: {
-            pay: row.payTopAnnual,
-            volume: row.payStartAnnual,
-            title: row.grade.toLowerCase(),
-          },
-          detailKey: row.id,
-          searchText: `${row.role} ${row.grade} dfas military basic pay base bah`,
         }),
       )
     }
@@ -704,30 +671,6 @@ async function main() {
     )
   }
 
-  for (const row of batch3Unions.rows ?? []) {
-    const pay = row.hourlyTotal ?? row.annualPay ?? null
-    records.push(
-      compactRecord({
-        id: row.id,
-        kind: 'union-scale',
-        title: row.title,
-        subtitle: row.union,
-        badge: 'Union scale',
-        pay,
-        records: row.totalPackageAnnual ?? row.annualPay,
-        secondaryStat: row.hourlyBase,
-        secondaryLabel: row.hourlyBase ? `$${row.hourlyBase}/hr base` : null,
-        sortKeys: {
-          pay: pay ?? 0,
-          volume: row.annualPay ?? 0,
-          title: row.title.toLowerCase(),
-        },
-        detailKey: row.id,
-        metroId: row.union.includes('FDNY') || row.union.includes('NYPD') ? 'nyc' : null,
-        searchText: `${row.title} ${row.union} union scale contract wage ${row.stepLabel ?? ''}`,
-      }),
-    )
-  }
 
   for (const row of batch3NjPrev.rows ?? []) {
     const slug = row.id.replace(/^nj-prevailing:/, '')

@@ -447,37 +447,6 @@ function parseCseaStepGradeRow(html, scheduleMeta, grade = '9') {
 }
 
 async function buildNyStateSchedules() {
-  const rows = []
-
-  const trooperHtml = await fetchText(TROOPER_URL, FETCH_UA)
-  rows.push(
-    ...parseNyOerSalaryTable(trooperHtml, {
-      title: 'State Police Trooper',
-      bargainingUnit: 'PBA — Troopers (Division of State Police)',
-      sourceUrl: TROOPER_URL,
-      effectiveDate: '4/1/2025',
-    }),
-  )
-
-  const pefHtml = await fetchText(PEF_URL, FETCH_UA)
-  rows.push(
-    ...parseHiringJobGradeRow(pefHtml, {
-      titlePrefix: 'PEF PS&T',
-      bargainingUnit: 'Public Employees Federation (PEF)',
-      sourceUrl: PEF_URL,
-      effectiveDate: '',
-    }),
-  )
-
-  const cseaHtml = await fetchText(CSEA_URL, FETCH_UA)
-  rows.push(
-    ...parseCseaStepGradeRow(cseaHtml, {
-      titlePrefix: 'CSEA',
-      bargainingUnit: 'CSEA / AFSCME Local 1000',
-      sourceUrl: CSEA_URL,
-    }, '9'),
-  )
-
   return {
     generatedAt: new Date().toISOString(),
     fiscalYears: '2025–2026',
@@ -487,8 +456,9 @@ async function buildNyStateSchedules() {
       csea: CSEA_URL,
       civilServiceIndex:
         'https://www.cs.ny.gov/businesssuite/Compensation/Salary-Schedules/index.cfm?nu=CSA&effdt=04/01/2026&fullScreen',
+      integratedSchedules: 'pay-schedules.json',
     },
-    rows,
+    rows: [],
   }
 }
 
