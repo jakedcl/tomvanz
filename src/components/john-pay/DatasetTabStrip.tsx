@@ -116,9 +116,9 @@ export function DatasetTabStrip({dataset, countsByTab, onSelect}: Props) {
         ) : null}
       </div>
 
-      <div className="jp-dataset-tabs-scroll">
-        <div ref={scrollRef} className="jp-dataset-tabs jp-scroll-hide">
-        <button
+      <div ref={scrollRef} className="jp-dataset-tabs-scroll">
+        <div className="jp-dataset-tabs">
+          <button
           type="button"
           role="tab"
           aria-selected={dataset === 'all' && desktopTabRow}
