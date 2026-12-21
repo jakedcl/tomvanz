@@ -20,6 +20,7 @@ import {
   buildTrooperSchedule,
   buildUawGmSchedule,
   buildUpsSchedule,
+  buildUftSchedule,
 } from './john-pay-pay-schedule-lib.mjs'
 
 async function main() {
@@ -37,6 +38,7 @@ async function main() {
     buildNalcSchedule,
     buildNypdSchedule,
     buildDsnySchedule,
+    buildUftSchedule,
   ]
 
   const schedules = []

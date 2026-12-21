@@ -13,7 +13,8 @@ Requests to `moneyapi.dcldev.com` rewrite `/` and `/pay` to `/john/moneyapi`. Pa
 
 - **List / Map** toggle with dataset tabs: All, Companies, Execs, Jobs, Unions, Federal, Healthcare, Schools, Politics, Sports, By ZIP, Nonprofits, Contracts, NY / NJ, and **Compare**.
 - **Sources** dropdown: human-readable list in `src/components/john-pay/MoneyApiSourcesDisclosure.tsx` (kept in sync with ingested datasets).
-- **Integrated pay schedules:** union scales, NY State/Civil Service, USPS, GS, and military base pay appear as **one search row per schedule**; grade/track pickers and step or years-of-service ladders live in the detail panel, loaded from per-schedule JSON under `public/data/john-pay/schedules/`.
+- **Integrated pay schedules:** union scales, NY State/Civil Service, USPS, GS, military base pay, and **UFT NYC teacher** salaries appear as **one search row per schedule**; grade/track (or degree/differential lane) pickers and step or longevity ladders live in the detail panel, loaded from per-schedule JSON under `public/data/john-pay/schedules/`.
+- **Cross-tab tags:** a canonical row may include `extraTabs` (and optional `tags: ["union"]`) so it appears in multiple category tab chunks while existing **once** in `all-records.json`, global search, and Compare. Rules live in `scripts/john-pay-multitab.mjs` (mirrored in `src/lib/john-pay/multitab.ts` for the client).
 
 ## Data pipeline
 
@@ -33,6 +34,7 @@ Notable steps:
 - **Contracts:** USASpending FY2025 + Checkbook NYC FY2024
 - **Sports:** NFL/NBA contracts (slim JSON for search)
 - **Dedupe:** `scripts/john-pay-dedupe.mjs` applied when building `search-unified.json`
+- **Cross-tab membership:** after dedupe, `enrichRecordMultitab` adds `extraTabs` / `tags` (union pay schedules → `Unions` + primary tab; UFT → `Schools` + `Unions` + `NY / NJ`; hospital nonprofits → `Healthcare`; CUNY colleges → `NY / NJ`). Tab chunk counts in `manifest.json` include cross-tagged rows.
 - **Client:** `public/data/john-pay/manifest.json` points at tab chunks, `all-records.json`, map bundle, and ZIP/sports slim paths
 
 ## Verification

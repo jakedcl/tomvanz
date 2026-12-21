@@ -64,8 +64,11 @@ export const TAB_IDS = [
  */
 export function recordsForTab(records, tab) {
   if (tab === 'compare') return []
+  if (tab === 'all') return records
   const kinds = KIND_FOR_TAB[tab]
-  if (!kinds) return records
-  const set = new Set(kinds)
-  return records.filter((r) => set.has(r.kind))
+  const set = kinds ? new Set(kinds) : null
+  return records.filter((r) => {
+    if (set?.has(r.kind)) return true
+    return (r.extraTabs ?? []).includes(tab)
+  })
 }

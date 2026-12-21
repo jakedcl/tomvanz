@@ -571,6 +571,58 @@ async function runViewport(browser, width, height, label) {
       await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
 
+    await assertStep('UFT schedule + cross-tab (Schools & Unions, single All row)', async () => {
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await page.getByPlaceholder(/Search a company/i).fill('')
+      await page.waitForTimeout(400)
+      await page.getByRole('tab', {name: 'Schools', exact: true}).click()
+      await page.waitForFunction(
+        () => document.querySelectorAll('.jp-result-row').length > 0,
+        undefined,
+        {timeout: 45_000},
+      )
+      await page.getByPlaceholder(/Search a company/i).fill('NYC Public School Teacher')
+      await page.waitForTimeout(800)
+      const schoolsRow = page.locator('.jp-result-row').filter({hasText: /NYC Public School Teacher \(UFT\)/i})
+      if ((await schoolsRow.count()) !== 1) {
+        throw new Error('expected exactly one UFT row on Schools tab')
+      }
+      await schoolsRow.first().click()
+      await page.locator('.jp-step-table').waitFor({timeout: 15_000})
+      const laneSelect = page.locator('.jp-schedule-select').last()
+      await laneSelect.selectOption({value: 'ba30-c2'})
+      await page.waitForTimeout(400)
+      await page.getByRole('cell', {name: '1A', exact: true}).waitFor()
+      await page.locator('.jp-step-table').getByText('71,215').first().waitFor()
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+
+      await page.getByRole('tab', {name: 'Unions', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByPlaceholder(/Search a company/i).fill('NYC Public School Teacher')
+      await page.waitForTimeout(800)
+      if (
+        (await page.locator('.jp-result-row').filter({hasText: /NYC Public School Teacher \(UFT\)/i}).count()) !==
+        1
+      ) {
+        throw new Error('expected UFT row on Unions tab via cross-tab tag')
+      }
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await page.waitForTimeout(400)
+      await page.getByPlaceholder(/Search a company/i).fill('NYC Public School Teacher')
+      await page.waitForTimeout(800)
+      if (
+        (await page.locator('.jp-result-row').filter({hasText: /NYC Public School Teacher \(UFT\)/i}).count()) !==
+        1
+      ) {
+        throw new Error('All tab must not duplicate UFT row')
+      }
+      const unionPill = page
+        .locator('.jp-result-row')
+        .filter({hasText: /NYC Public School Teacher/i})
+        .locator('.jp-union-tag-pill')
+      if ((await unionPill.count()) < 1) throw new Error('Union pill missing on All tab')
+    })
+
     await assertStep('Federal sub-filters non-empty and swap cleanly', async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.getByRole('tab', {name: 'Federal', exact: true}).click()

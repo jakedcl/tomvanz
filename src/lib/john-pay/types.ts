@@ -167,6 +167,10 @@ export type UnifiedSearchRecord = {
   detailKey: string
   metroId?: string | null
   searchText?: string
+  /** Extra dataset tabs (e.g. union schedules also in Schools) — one row in All/search/compare */
+  extraTabs?: string[]
+  /** Semantic tags for UI (e.g. union membership pill) */
+  tags?: string[]
 }
 
 export type UnifiedSearchIndex = {
@@ -267,6 +271,7 @@ export type PaySchedule = {
     | 'federal-usps'
     | 'federal-military-base-pay'
     | 'federal-gs-schedule'
+    | 'school-educator'
   >
   title: string
   subtitle: string

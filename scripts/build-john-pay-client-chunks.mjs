@@ -158,6 +158,7 @@ function bundleSlice(tab, data) {
       return {
         schoolsEducator: data.schoolsEducator,
         schoolsScorecard: data.schoolsScorecard,
+        paySchedules: data.paySchedules,
       }
     case 'politics':
       return {

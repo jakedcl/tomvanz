@@ -4,6 +4,8 @@
 
 import pdf from 'pdf-parse/lib/pdf-parse.js'
 import {readFile} from 'node:fs/promises'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {
   CACHE_DIR,
   FETCH_UA,
@@ -30,7 +32,15 @@ export const SCHEDULE_SOURCES = {
   nalcPay: 'https://assets.cms.nalc.org/news/research-and-economics/body/paychart-03-07-26.pdf',
   nypdNoe: 'https://www.nyc.gov/assets/dcas/downloads/pdf/noes/20266318000.pdf',
   dsnyNoe: 'https://www.nyc.gov/assets/dcas/downloads/pdf/noes/20222060000.pdf',
+  uftTeachers:
+    'https://www.uft.org/your-rights/salary/doe-and-city-salary-schedules/teacher-salary-schedule',
 }
+
+const UFT_EFFECTIVE_BLOCK = 'Sept. 14, 2025'
+const UFT_FIXTURE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'fixtures/uft-teacher-salary-schedule.html',
+)
 
 export function parseMoneyToken(s) {
   const n = Number(String(s).replace(/[$,\s]/g, ''))
@@ -839,6 +849,144 @@ export async function buildNypdSchedule() {
       'Only the minimum starting salary and salary at 5½ years are published in the official DCAS exam notice; intermediate increments are not listed there.',
     tracks: [{id: 'po', label: 'Police Officer', steps}],
     searchText: 'nypd police officer nyc salary civil service',
+    metroId: 'nyc',
+  }
+}
+
+async function loadUftScheduleHtml() {
+  const candidates = []
+  try {
+    candidates.push(await fetchText(SCHEDULE_SOURCES.uftTeachers, FETCH_UA))
+  } catch {
+    /* official host may block automated fetch; fall back below */
+  }
+  try {
+    candidates.push(await readFile(`${CACHE_DIR}/uft-teacher-salary-schedule.html`, 'utf8'))
+  } catch {
+    /* optional cache */
+  }
+  candidates.push(await readFile(UFT_FIXTURE, 'utf8'))
+  for (const html of candidates) {
+    if (html.toLowerCase().includes(UFT_EFFECTIVE_BLOCK.toLowerCase())) return html
+  }
+  return candidates.at(-1) ?? ''
+}
+
+function decodeUftCellText(cellHtml) {
+  return cellHtml
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(?:0*160|xa0);/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function isUftBlankCell(text) {
+  return !text || /^[\s\u00a0]*$/.test(text)
+}
+
+function parseUftLaneLabel(cellHtml) {
+  return decodeUftCellText(cellHtml)
+}
+
+function parseUftTeacherTable2025(html) {
+  const tableRe = /<table><tbody>([\s\S]*?)<\/tbody><\/table>/gi
+  let block = null
+  let m
+  while ((m = tableRe.exec(html))) {
+    const inner = m[1]
+    if (
+      /<td[^>]*colspan="9"[^>]*>\s*Sept\.\s*14,\s*2025\s*<\/td>/i.test(inner) &&
+      /<td[^>]*>\s*1A\s*<\/td>/i.test(inner)
+    ) {
+      block = `<table><tbody>${inner}</tbody></table>`
+      break
+    }
+  }
+  if (!block) throw new Error(`UFT: missing ${UFT_EFFECTIVE_BLOCK} salary table`)
+
+  const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi
+  const rows = [...block.matchAll(trRe)].map((m) => m[1])
+  const headerRow = rows.find((r) => />\s*BAC1\s*</i.test(r))
+  if (!headerRow) throw new Error('UFT: lane header row not found')
+  const laneCells = [...headerRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
+    parseUftLaneLabel(m[1]),
+  )
+  const lanes = laneCells.filter((l) => !isUftBlankCell(l) && !/divide/i.test(l))
+  if (lanes.length !== 8) throw new Error(`UFT: expected 8 lanes, saw ${lanes.length} (${lanes.join(' | ')})`)
+
+  const laneIds = [
+    'bac1',
+    'c1-pd',
+    'ba30-c2',
+    'c2-id',
+    'ma-c2-pd',
+    'c2-id-pd',
+    'ma30-c6',
+    'ma30-c6-pd',
+  ]
+
+  /** @type {Record<string, {label: string, annual: number, highlight?: 'start' | 'top'}>[]} */
+  const byLane = Object.fromEntries(laneIds.map((id, i) => [id, []]))
+
+  for (const row of rows) {
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
+      decodeUftCellText(m[1]),
+    )
+    if (!cells.length || isUftBlankCell(cells[0])) continue
+    const stepLabel = cells[0]
+    if (/^L\d+$/i.test(stepLabel) || stepLabel === 'L5') break
+    if (!/^\d+[AB]/i.test(stepLabel) && !/\+L\d+/i.test(stepLabel)) continue
+    const highlight =
+      stepLabel === '1A'
+        ? 'start'
+        : stepLabel === '8B+L22' || stepLabel === '8B'
+          ? 'top'
+          : undefined
+    for (let i = 0; i < laneIds.length; i++) {
+      const annual = parseMoneyToken(cells[i + 1])
+      if (annual == null) continue
+      byLane[laneIds[i]].push({label: stepLabel, annual, highlight})
+    }
+  }
+
+  const tracks = laneIds.map((id, i) => ({
+    id,
+    label: lanes[i] ?? id,
+    steps: byLane[id],
+  }))
+  if (tracks.every((t) => !t.steps.length)) throw new Error('UFT: no step rows parsed')
+  return tracks
+}
+
+export async function buildUftSchedule() {
+  const html = await loadUftScheduleHtml()
+  const tracks = parseUftTeacherTable2025(html)
+  const stepCount = tracks[0]?.steps.length ?? 0
+  const allAnnuals = tracks.flatMap((t) => t.steps.map((s) => s.annual))
+  const payMin = Math.min(...allAnnuals)
+  const payMax = Math.max(...allAnnuals)
+  return {
+    id: 'schedule-uft-nyc-teacher',
+    listKind: 'school-educator',
+    title: 'NYC Public School Teacher (UFT)',
+    subtitle: 'NYC DOE · UFT contract 2022–27',
+    badge: 'UFT schedule',
+    summaryLine: `${formatUsdRange(payMin, payMax)} · ${stepCount} steps & longevity (8 lanes)`,
+    payMin,
+    payMax,
+    sourceUrl: SCHEDULE_SOURCES.uftTeachers,
+    sourceLabel: `UFT teacher salary schedule · effective ${UFT_EFFECTIVE_BLOCK} (3.25% increase)`,
+    notes:
+      'Official UFT/DOE teacher salary schedule: steps 1A–8B, longevity milestones (e.g. 6A+L5), and differential lanes BAC1 through MA+30 C6+PD. Figures are annual salaries from the published table only.',
+    tracks,
+    searchText:
+      'uft nyc doe teacher public school salary schedule pedagogical differential ba ma c2 c6 longevity',
     metroId: 'nyc',
   }
 }
