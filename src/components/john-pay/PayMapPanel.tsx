@@ -13,9 +13,17 @@ import {
   NavigationControl,
   Popup,
 } from 'maplibre-gl'
-import type {GeoJSONSource, MapLayerMouseEvent} from 'maplibre-gl'
+import type {ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/lib/maplibre-worker'
+import {
+  computeMapColorScale,
+  maplibreSequentialColor,
+  maplibreZoomOpacity,
+  maplibreZoomOpacityBls,
+  maplibreZoomRadius,
+  maplibreZoomRadiusBls,
+} from '@/lib/john-pay/map-color-scale'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 
 const DARK_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
@@ -47,7 +55,12 @@ function fitMapToDataset(map: MapLibreMap, ds: DatasetFilter, canvas: HTMLDivEle
     return
   }
   if (ds === 'federal') return
-  map.fitBounds(US_BOUNDS, {padding: 48, duration: 500, maxZoom: 5})
+  if (ds === 'zip') {
+    map.fitBounds(US_BOUNDS, {padding: 40, duration: 500, maxZoom: 4.5})
+    map.once('moveend', publish)
+    return
+  }
+  map.fitBounds(US_BOUNDS, {padding: 48, duration: 500, maxZoom: ds === 'all' ? 4.2 : 5})
   map.once('moveend', publish)
 }
 
@@ -63,6 +76,8 @@ type MapFeatureProps = {
   p75?: number
   metroId?: string
   badge?: string
+  placeLine?: string
+  tooltipValue?: string
 }
 
 type CityPointFeature = {
@@ -132,6 +147,8 @@ function h1bFeatures(cities: PayCityRecord[], filter: H1bFilter): CityPointFeatu
         p75: c.p75,
         metroId: c.metroId,
         badge: 'H-1B',
+        placeLine: c.label,
+        tooltipValue: median > 0 ? formatUsd(median) : undefined,
       },
     })
   }
@@ -147,10 +164,15 @@ function zipMetricValue(
   return p.avgAgi
 }
 
-function zipMetricLabel(metric: ZipMapMetric): string {
-  if (metric === 'medianRent') return 'median rent'
-  if (metric === 'medianHomeValue') return 'median home value'
-  return 'avg AGI'
+function zipMetricShort(metric: ZipMapMetric): string {
+  if (metric === 'medianRent') return 'Median monthly rent'
+  if (metric === 'medianHomeValue') return 'Median home value'
+  return 'Average AGI'
+}
+
+function zipMetricSource(metric: ZipMapMetric, taxYear: number): string {
+  if (metric === 'avgAgi') return `IRS SOI ${taxYear}`
+  return 'Census ACS 2024'
 }
 
 function buildFeatures(
@@ -169,16 +191,19 @@ function buildFeatures(
     for (const p of points) {
       const metricVal = zipMetricValue(p, zipMetric)
       if (metricVal <= 0) continue
+      const placeLine = p.state ? `ZIP ${p.zip} · ${p.state}` : `ZIP ${p.zip}`
       feats.push({
         type: 'Feature',
         geometry: {type: 'Point', coordinates: [p.lng, p.lat]},
         properties: {
           id: p.zip,
-          label: `${p.zip} · ${zipMetricLabel(zipMetric)} ${formatUsdShort(metricVal)}`,
+          label: placeLine,
           source: 'irs-zip',
           weight: Math.sqrt(p.returns),
           median: metricVal,
           badge: 'IRS',
+          placeLine,
+          tooltipValue: formatUsd(metricVal),
         },
       })
     }
@@ -200,25 +225,35 @@ function buildFeatures(
         p75: p.p75 ?? undefined,
         metroId: p.metroId,
         badge: 'BLS',
+        placeLine: p.label,
+        tooltipValue: formatUsd(p.median),
       },
     }))
   }
 
   if (dataset === 'nonprofit') {
-    return mapLayers.nonprofitCities.map((c) => ({
-      type: 'Feature',
-      geometry: {type: 'Point', coordinates: [c.lng, c.lat]},
-      properties: {
-        id: c.id,
-        label: c.label,
-        source: 'nonprofit',
-        weight: c.nonprofits.length * 40,
-        median:
-          c.nonprofits.reduce((s, n) => s + (n.compnsatncurrofcr ?? n.totrevenue ?? 0), 0) /
-          Math.max(1, c.nonprofits.length),
-        badge: '990',
-      },
-    }))
+    const feats: CityPointFeature[] = []
+    for (const c of mapLayers.nonprofitCities) {
+      const withOfficer = c.nonprofits.filter((n) => (n.compnsatncurrofcr ?? 0) > 0)
+      if (!withOfficer.length) continue
+      const median =
+        withOfficer.reduce((s, n) => s + (n.compnsatncurrofcr ?? 0), 0) / withOfficer.length
+      feats.push({
+        type: 'Feature',
+        geometry: {type: 'Point', coordinates: [c.lng, c.lat]},
+        properties: {
+          id: c.id,
+          label: c.label,
+          source: 'nonprofit',
+          weight: withOfficer.length * 40,
+          median,
+          badge: '990',
+          placeLine: c.label,
+          tooltipValue: `Officer comp avg ${formatUsd(median)}`,
+        },
+      })
+    }
+    return feats
   }
 
   if (dataset === 'nyc') {
@@ -239,39 +274,7 @@ function buildFeatures(
     ]
   }
 
-  const feats = h1bFeatures(citiesMap.cities, h1bFilter)
-  if (dataset === 'all') {
-    for (const c of mapLayers.nonprofitCities) {
-      feats.push({
-        type: 'Feature',
-        geometry: {type: 'Point', coordinates: [c.lng, c.lat]},
-        properties: {
-          id: `np:${c.id}`,
-          label: c.label,
-          source: 'nonprofit',
-          weight: c.nonprofits.length * 35,
-          median:
-            c.nonprofits.reduce((s, n) => s + (n.compnsatncurrofcr ?? 0), 0) /
-            Math.max(1, c.nonprofits.length),
-          badge: '990',
-        },
-      })
-    }
-    const p = mapLayers.nyc
-    feats.push({
-      type: 'Feature',
-      geometry: {type: 'Point', coordinates: [p.lng, p.lat]},
-      properties: {
-        id: 'nyc-payroll',
-        label: p.label,
-        source: 'nyc',
-        weight: 600,
-        median: 0,
-        badge: 'NYC',
-      },
-    })
-  }
-  return feats
+  return h1bFeatures(citiesMap.cities, h1bFilter)
 }
 
 export function PayMapPanel({
@@ -345,6 +348,80 @@ export function PayMapPanel({
 
   const geojson = useMemo((): CityFeatureCollection => ({type: 'FeatureCollection', features}), [features])
 
+  const taxYear = mapLayers.irsZip?.taxYear ?? 2023
+
+  const mapMetricCopy = useMemo(() => {
+    if (dataset === 'zip') {
+      return {
+        title: `${zipMetricShort(zipMetric)} by ZIP code`,
+        subtitle: `Each dot is one ZIP tabulation area · ${zipMetricSource(zipMetric, taxYear)}`,
+        formatMedian: formatUsd,
+      }
+    }
+    if (dataset === 'job') {
+      const occ =
+        humanizeLabel(blsJobOptions.find((j) => j.key === blsOccupationKey)?.title ?? 'Occupation')
+      return {
+        title: `BLS median wage by metro · ${occ}`,
+        subtitle: 'Each dot is a metro area · lighter = lower pay, brighter = higher',
+        formatMedian: formatUsd,
+      }
+    }
+    if (dataset === 'nonprofit') {
+      return {
+        title: 'Nonprofit officer comp by HQ city',
+        subtitle: 'Each dot is a city · color = average officer compensation (orgs without officer pay excluded)',
+        formatMedian: formatUsd,
+      }
+    }
+    if (dataset === 'nyc') {
+      return {
+        title: 'NYC municipal payroll (single city)',
+        subtitle: 'Tap the point to browse FY titles in the inspector',
+        formatMedian: formatUsd,
+      }
+    }
+    if (dataset === 'all') {
+      return {
+        title: 'H-1B median base pay by worksite city',
+        subtitle:
+          'All-tab map shows H-1B only · use Jobs, ZIP, Nonprofits, or NY/NJ tabs for other layers',
+        formatMedian: formatUsd,
+      }
+    }
+    return {
+      title: 'H-1B median base pay by worksite city',
+      subtitle: 'Each dot is a city · DOL certified H-1B LCAs',
+      formatMedian: formatUsd,
+    }
+  }, [dataset, zipMetric, taxYear, blsOccupationKey, blsJobOptions])
+
+  const colorScale = useMemo(() => {
+    const medians = features.map((f) => f.properties.median).filter((m) => m > 0)
+    return computeMapColorScale(medians, mapMetricCopy.formatMedian)
+  }, [features, mapMetricCopy.formatMedian])
+
+  const applyMapPaint = useCallback(
+    (map: MapLibreMap) => {
+      if (!map.getLayer(LAYER_ID)) return
+      const fallbackColor: ExpressionSpecification = [
+        'case',
+        ['<=', ['get', 'median'], 0],
+        '#64748b',
+        '#38bdf8',
+      ]
+      const colorExpr = colorScale ? maplibreSequentialColor(colorScale) : fallbackColor
+      const radiusExpr = dataset === 'job' ? maplibreZoomRadiusBls() : maplibreZoomRadius()
+      const opacityExpr = dataset === 'job' ? maplibreZoomOpacityBls() : maplibreZoomOpacity()
+      map.setPaintProperty(LAYER_ID, 'circle-color', colorExpr)
+      map.setPaintProperty(LAYER_ID, 'circle-radius', radiusExpr)
+      map.setPaintProperty(LAYER_ID, 'circle-opacity', opacityExpr)
+      map.setPaintProperty(LAYER_ID, 'circle-stroke-width', 1.25)
+      map.setPaintProperty(LAYER_ID, 'circle-stroke-color', 'rgba(255,255,255,0.28)')
+    },
+    [colorScale, dataset],
+  )
+
   const applyGeojson = useCallback((map: MapLibreMap) => {
     const src = map.getSource(SOURCE_ID) as GeoJSONSource | undefined
     if (src) src.setData(geojson)
@@ -375,66 +452,31 @@ export function PayMapPanel({
         type: 'circle',
         source: SOURCE_ID,
         paint: {
-          'circle-radius': [
-            'interpolate',
-            ['linear'],
-            ['get', 'weight'],
-            1,
-            8,
-            30,
-            12,
-            120,
-            18,
-            400,
-            26,
-            1200,
-            34,
-          ],
-          'circle-color': [
-            'match',
-            ['get', 'source'],
-            'nonprofit',
-            '#a78bfa',
-            'nyc',
-            '#f472b6',
-            'bls',
-            '#38bdf8',
-            [
-              'interpolate',
-              ['linear'],
-              ['get', 'median'],
-              70_000,
-              '#2dd4bf',
-              110_000,
-              '#22d3ee',
-              145_000,
-              '#fbbf24',
-              180_000,
-              '#fb923c',
-              220_000,
-              '#f472b6',
-            ],
-          ],
-          'circle-opacity': 0.88,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': 'rgba(255,255,255,0.45)',
+          'circle-radius': maplibreZoomRadius(),
+          'circle-color': '#38bdf8',
+          'circle-opacity': maplibreZoomOpacity(),
+          'circle-stroke-width': 1.25,
+          'circle-stroke-color': 'rgba(255,255,255,0.28)',
         },
       })
+      applyMapPaint(map)
       map.on('mousemove', LAYER_ID, (e: MapLayerMouseEvent) => {
         map.getCanvas().style.cursor = 'pointer'
         const f = e.features?.[0]
         if (!f || !popupRef.current) return
-        const p = f.properties as MapFeatureProps
-        const badge = p.badge ? `${p.badge} · ` : ''
-        const pay =
-          p.source === 'nonprofit' && p.median > 0
-            ? `Officer comp avg ${formatUsd(p.median)}`
-            : p.median > 0
-              ? `Typical ${formatUsd(p.median)}`
+        const raw = f.properties as Record<string, string | number | undefined>
+        const place = String(raw.placeLine ?? raw.label ?? '')
+        const isZip = raw.source === 'irs-zip'
+        const displayPlace = isZip ? place : humanizeLabel(place)
+        const value =
+          raw.tooltipValue != null
+            ? String(raw.tooltipValue)
+            : Number(raw.median) > 0
+              ? formatUsd(Number(raw.median))
               : 'Tap for details'
         popupRef.current
           .setLngLat(e.lngLat)
-          .setHTML(`<strong>${humanizeLabel(p.label)}</strong><br/>${badge}${pay}`)
+          .setHTML(`<strong>${displayPlace}</strong><br/><span class="jp-tabular">${value}</span>`)
           .addTo(map)
       })
       map.on('mouseleave', LAYER_ID, () => {
@@ -455,6 +497,8 @@ export function PayMapPanel({
           p75: raw.p75 != null ? Number(raw.p75) : undefined,
           metroId: raw.metroId != null ? String(raw.metroId) : undefined,
           badge: raw.badge != null ? String(raw.badge) : undefined,
+          placeLine: raw.placeLine != null ? String(raw.placeLine) : undefined,
+          tooltipValue: raw.tooltipValue != null ? String(raw.tooltipValue) : undefined,
         })
       })
       flyToDataset(map, datasetRef.current)
@@ -472,7 +516,8 @@ export function PayMapPanel({
     const map = mapRef.current
     if (!map || !map.isStyleLoaded()) return
     applyGeojson(map)
-  }, [applyGeojson, geojson])
+    applyMapPaint(map)
+  }, [applyGeojson, applyMapPaint, geojson])
 
   const selectedH1b = selected?.source === 'h1b' ? citiesById[selected.id] ?? null : null
   const selectedNonprofitCity =
@@ -532,23 +577,10 @@ export function PayMapPanel({
     selected?.source === 'irs-zip' ||
     Boolean(selectedH1b)
 
-  const heading =
-    dataset === 'job'
-      ? 'BLS wages by metro'
-      : dataset === 'nonprofit'
-        ? 'Nonprofit HQs (Form 990)'
-        : dataset === 'nyc'
-          ? 'NYC employees'
-          : dataset === 'federal'
-            ? 'Federal salaries (OPM)'
-            : dataset === 'zip'
-              ? 'ZIP income & housing (IRS + Census ACS)'
-              : 'H-1B pay by city'
-
   if (dataset === 'federal') {
     return (
       <section className="jp-panel jp-map-panel">
-        <h2 className="jp-panel-title jp-map-heading">{heading}</h2>
+        <h2 className="jp-panel-title jp-map-heading">Federal salaries (OPM)</h2>
         <div className="jp-map-federal-banner" role="status">
           <p>
             Federal OPM salaries are reported nationally by agency rather than by city.
@@ -563,7 +595,10 @@ export function PayMapPanel({
 
   return (
     <section className="jp-panel jp-map-panel">
-      <h2 className="jp-panel-title jp-map-heading">{heading}</h2>
+      <div className="jp-map-metric-head">
+        <h2 className="jp-panel-title jp-map-heading">{mapMetricCopy.title}</h2>
+        <p className="jp-map-metric-sub jp-muted">{mapMetricCopy.subtitle}</p>
+      </div>
       <SourceLine>
         {dataset === 'job'
           ? 'Source: U.S. Bureau of Labor Statistics (OEWS) · metro medians'
@@ -709,14 +744,20 @@ export function PayMapPanel({
           </div>
         ) : null}
 
-        {dataset === 'all' || dataset === 'company' ? (
+        {dataset === 'all' || dataset === 'company' || dataset === 'zip' ? (
           <div className="jp-map-jumps-scroll jp-scroll-hide" role="toolbar" aria-label="Map regions">
             {JUMP_REGIONS.map((r) => (
               <button
                 key={r.id}
                 type="button"
                 className="jp-chip jp-map-jump"
-                onClick={() => mapRef.current?.fitBounds(r.bounds, {padding: 48, duration: 700, maxZoom: 10})}
+                onClick={() =>
+                  mapRef.current?.fitBounds(r.bounds, {
+                    padding: 48,
+                    duration: 700,
+                    maxZoom: r.id === 'us' ? (dataset === 'zip' ? 4.5 : 5) : 10,
+                  })
+                }
               >
                 {r.label}
               </button>
@@ -725,12 +766,35 @@ export function PayMapPanel({
         ) : null}
       </div>
 
+      {colorScale ? (
+        <div className="jp-map-legend" role="group" aria-label="Color scale legend">
+          <div className="jp-map-legend-bar" style={{background: colorScale.gradientCss}} />
+          <div
+            className="jp-map-legend-ticks"
+            style={{gridTemplateColumns: `repeat(${colorScale.rangeLabels.length}, minmax(0, 1fr))`}}
+          >
+            {colorScale.rangeLabels.map((label) => (
+              <span key={label} className="jp-tabular jp-legend-range">
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="jp-map-body">
         <div
           className="jp-map-canvas-wrap"
           data-map-detail-open={showIsland ? 'true' : undefined}
         >
           <div ref={containerRef} className="jp-map-canvas" role="application" aria-label="Interactive U.S. pay map" />
+          {colorScale && !showIsland ? (
+            <div className="jp-map-legend-float" aria-hidden="true">
+              <span className="jp-map-legend-float-label">Low</span>
+              <span className="jp-map-legend-float-bar" style={{background: colorScale.gradientCss}} />
+              <span className="jp-map-legend-float-label">High</span>
+            </div>
+          ) : null}
           {showIsland ? (
             <aside className="jp-map-island" aria-live="polite">
           {dataset !== 'nyc' && selected?.source === 'bls' && blsPoint ? (
@@ -791,7 +855,12 @@ export function PayMapPanel({
                   ×
                 </button>
               </div>
-              <p className="jp-muted jp-tabular">{selected.label}</p>
+              <p className="jp-muted jp-tabular">{selected.placeLine ?? selected.label}</p>
+              <p className="jp-hero-label">{zipMetricShort(zipMetric)}</p>
+              <p className="jp-hero-value jp-tabular">{formatUsd(selected.median)}</p>
+              <p className="jp-muted jp-tabular jp-map-metric-source">
+                {zipMetricSource(zipMetric, taxYear)}
+              </p>
               <button type="button" className="jp-map-cta" onClick={() => onOpenZip(selected.id)}>
                 Open ZIP income detail →
               </button>
