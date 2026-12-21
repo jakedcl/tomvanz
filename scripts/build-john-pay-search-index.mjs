@@ -6,6 +6,12 @@
 import {readFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {OUT_DIR, ensureDirs, slugify, socToOcc} from './john-pay-ingest-common.mjs'
+import {
+  FEDERAL_AGENCY_ALIASES,
+  NYC_AGENCY_ALIASES,
+  buildAgencySearchText,
+  federalAgencyStorageKey,
+} from './john-pay-agency-aliases.mjs'
 import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
 
 async function readJson(name) {
@@ -128,6 +134,97 @@ async function main() {
         sortKeys: {pay: 0, volume: j.filings, title: j.title.toLowerCase()},
         detailKey: j.key,
         searchText: `${j.title} h1b`,
+      }),
+    )
+  }
+
+  const nycByAgency = new Map()
+  for (const row of nyc.rows ?? []) {
+    if (!nycByAgency.has(row.agency)) nycByAgency.set(row.agency, [])
+    nycByAgency.get(row.agency).push(row)
+  }
+  for (const [agency, agencyRows] of nycByAgency) {
+    let headcount = 0
+    let paySum = 0
+    let otSum = 0
+    for (const row of agencyRows) {
+      headcount += row.headcount
+      const pay = row.avgTotalPay ?? row.avgBaseSalary
+      paySum += pay * row.headcount
+      otSum += (row.avgOvertime ?? 0) * row.headcount
+    }
+    const avgPay = headcount > 0 ? Math.round(paySum / headcount) : 0
+    const avgOt = headcount > 0 ? Math.round(otSum / headcount) : 0
+    const roleCount = agencyRows.length
+    records.push(
+      compactRecord({
+        id: `nyc-agency:${slugify(agency)}`,
+        kind: 'nyc-agency',
+        title: agency,
+        subtitle:
+          roleCount === 1 ? '1 role' : `${roleCount.toLocaleString('en-US')} roles`,
+        badge: 'NYC Agency',
+        pay: avgPay,
+        records: headcount,
+        secondaryStat: avgOt > 0 ? avgOt : null,
+        secondaryLabel: avgOt > 0 ? `Avg OT ${Math.round(avgOt / 1000)}k` : null,
+        sortKeys: {
+          pay: avgPay,
+          volume: headcount,
+          overtime: avgOt,
+          title: agency.toLowerCase(),
+        },
+        detailKey: agency,
+        metroId: 'nyc',
+        searchText: buildAgencySearchText(agency, NYC_AGENCY_ALIASES, [
+          'nyc',
+          'agency',
+          'payroll',
+          'nyc agency',
+        ]),
+      }),
+    )
+  }
+
+  const federalByAgency = new Map()
+  for (const row of federal.rows ?? []) {
+    const key = federalAgencyStorageKey(row.agency)
+    if (!federalByAgency.has(key)) federalByAgency.set(key, [])
+    federalByAgency.get(key).push(row)
+  }
+  for (const [agencyKey, agencyRows] of federalByAgency) {
+    let headcount = 0
+    let paySum = 0
+    for (const row of agencyRows) {
+      headcount += row.headcount
+      paySum += row.avgSalary * row.headcount
+    }
+    const avgPay = headcount > 0 ? Math.round(paySum / headcount) : 0
+    const roleCount = agencyRows.length
+    records.push(
+      compactRecord({
+        id: `federal-agency:${slugify(agencyKey)}`,
+        kind: 'federal-agency',
+        title: agencyKey,
+        subtitle:
+          roleCount === 1 ? '1 role' : `${roleCount.toLocaleString('en-US')} roles`,
+        badge: 'Federal Agency',
+        pay: avgPay,
+        records: headcount,
+        secondaryStat: roleCount,
+        secondaryLabel: `${roleCount.toLocaleString('en-US')} roles`,
+        sortKeys: {
+          pay: avgPay,
+          volume: headcount,
+          title: agencyKey.toLowerCase(),
+        },
+        detailKey: agencyKey,
+        searchText: buildAgencySearchText(agencyKey, FEDERAL_AGENCY_ALIASES, [
+          'federal',
+          'agency',
+          'government',
+          'federal agency',
+        ]),
       }),
     )
   }

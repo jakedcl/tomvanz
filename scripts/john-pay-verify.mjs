@@ -88,7 +88,8 @@ async function runViewport(browser, width, height, label) {
     if (chipCount < 2) throw new Error(`expected inline chips, saw ${chipCount}`)
     const input = page.getByPlaceholder(/Search a company/i)
     await input.fill('test query')
-    if ((await page.locator('.jp-search-inline-chips').count()) > 0) {
+    await page.waitForTimeout(200)
+    if ((await page.locator('.jp-search-inline-chips:visible').count()) > 0) {
       throw new Error('inline chips visible while typing')
     }
     await page.locator('.jp-search-clear').waitFor()
@@ -151,6 +152,54 @@ async function runViewport(browser, width, height, label) {
       if (/Software Engineer/i.test(jobLabel)) throw new Error('Job select still shows Software Engineer')
       await page.getByRole('button', {name: '← Back to Search'}).click()
     })
+
+    await assertStep('NYPD agency card and roles', async () => {
+      const input = page.getByPlaceholder(/Search a company/i)
+      await input.fill('NYPD')
+      await page.waitForTimeout(500)
+      const first = page.locator('.jp-result-surface .jp-result-row').first()
+      await first.waitFor()
+      const pill = await first.locator('.jp-source-pill').textContent()
+      if (!pill || !/NYC Agency/i.test(pill)) throw new Error(`NYPD first row not agency: ${pill}`)
+      await first.click()
+      await page.getByPlaceholder(/Search roles at this agency/i).waitFor()
+      await page.locator('.jp-agency-role-row').first().waitFor()
+      await page.locator('.jp-agency-role-row').first().click()
+      await page.getByRole('button', {name: '← Back to Search'}).waitFor()
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+      await input.fill('')
+    })
+
+    await assertStep('NASA agency card and roles', async () => {
+      const input = page.getByPlaceholder(/Search a company/i)
+      await input.fill('NASA')
+      await page.waitForTimeout(500)
+      const first = page.locator('.jp-result-surface .jp-result-row').first()
+      await first.waitFor()
+      const pill = await first.locator('.jp-source-pill').textContent()
+      if (!pill || !/Federal Agency/i.test(pill)) {
+        throw new Error(`NASA first row not federal agency: ${pill}`)
+      }
+      await first.click()
+      await page.locator('.jp-agency-role-row').first().waitFor()
+      const roleCount = await page.locator('.jp-agency-role-row').count()
+      if (roleCount < 1) throw new Error('NASA agency has no roles')
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+      await input.fill('')
+    })
+
+    await assertStep('Oiler title search (not agency-only)', async () => {
+      const input = page.getByPlaceholder(/Search a company/i)
+      await input.fill('Oiler')
+      await page.waitForTimeout(500)
+      const rows = page.locator('.jp-result-surface .jp-result-row')
+      const n = await rows.count()
+      if (n < 1) throw new Error('no Oiler results')
+      const pills = await rows.locator('.jp-source-pill').allTextContents()
+      const titleRows = pills.filter((p) => !/Agency/i.test(p))
+      if (titleRows.length < 1) throw new Error('Oiler returned only agency cards')
+      await input.fill('')
+    })
   }
 
   await assertStep('results header sort control', async () => {
@@ -168,7 +217,10 @@ async function runViewport(browser, width, height, label) {
   if (width >= 1000) {
     await assertStep('results copy and figures polish', async () => {
       const body = await page.locator('.jp-result-surface').innerText()
-      if (/\bOF Sanitation\b/i.test(body)) throw new Error('title-case OF bug still present')
+      if (/\bOF Sanitation\b/.test(body)) throw new Error('title-case OF bug still present')
+      if (!/Commissioner of Sanitation|Department of Sanitation/i.test(body)) {
+        throw new Error('expected humanized sanitation labels on home feed')
+      }
       if (/\b1 records\b/i.test(body)) throw new Error('1 records still present')
       if (/\$3097M/i.test(body)) throw new Error('unformatted billions still present')
 

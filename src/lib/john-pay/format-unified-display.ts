@@ -16,6 +16,18 @@ export function formatUnifiedRecordDisplay(
       subtitle: record.subtitle ? formatNycAgencyLabel(record.subtitle) : null,
     }
   }
+  if (record.kind === 'nyc-agency') {
+    return {
+      title: formatNycAgencyLabel(record.title),
+      subtitle: record.subtitle,
+    }
+  }
+  if (record.kind === 'federal-agency') {
+    return {
+      title: formatFederalAgencyLabel(record.title),
+      subtitle: record.subtitle,
+    }
+  }
   if (record.kind === 'federal') {
     return {
       title: formatFederalOccupationLabel(record.title),

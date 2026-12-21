@@ -1,5 +1,6 @@
 'use client'
 
+import {AgencyPanel} from '@/components/john-pay/AgencyPanel'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
 import {JobPanel} from '@/components/john-pay/JobPanel'
 import {
@@ -16,6 +17,7 @@ import {
 } from '@/lib/john-pay/unified-result-row'
 import {resolveJobDetailMeta} from '@/lib/john-pay/resolve-job-detail'
 import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
+import {rankAgencyAliasFirst} from '@/lib/john-pay/agency-keys'
 import {
   balancedHomeMix,
   filterRecords,
@@ -42,8 +44,10 @@ type DetailState = {kind: UnifiedSearchKind; detailKey: string} | null
 
 type PublicLookups = {
   nycRows: Map<string, NycPayrollRow>
+  nycByAgency: Map<string, NycPayrollRow[]>
   nycMeta: {fiscalYear: number; sourceUrl: string}
   federalByKey: Map<string, FederalPayRow>
+  federalByAgency: Map<string, FederalPayRow[]>
   federalSource: string
   nonprofitByEin: Map<string, NonprofitPayRow>
   nonprofitApi: string
@@ -108,8 +112,9 @@ export function UnifiedSearchView({
   const list = useMemo(() => {
     const filtered = filterRecords(unified.records, dataset, query)
     const sorted = sortRecords(filtered, sort)
-    if (!query.trim() && dataset === 'all') return balancedHomeMix(sorted, 7)
-    return sorted.slice(0, 120)
+    const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
+    if (!query.trim() && dataset === 'all') return balancedHomeMix(ranked, 7)
+    return ranked.slice(0, 120)
   }, [unified.records, dataset, query, sort])
 
   const openRecord = useCallback(
@@ -152,6 +157,7 @@ export function UnifiedSearchView({
           metroB={metroB}
           onMetroB={setMetroB}
           blsJobOptions={blsJobOptions}
+          onDetail={onDetail}
           onJobDetailKey={(detailKey) => {
             onDetail({kind: 'job', detailKey})
             const meta = resolveJobDetailMeta(detailKey, jobMeta)
@@ -241,6 +247,7 @@ function DetailBody({
   metroB,
   onMetroB,
   blsJobOptions,
+  onDetail,
   onJobDetailKey,
 }: {
   detail: NonNullable<DetailState>
@@ -257,6 +264,7 @@ function DetailBody({
   metroB: string
   onMetroB: (id: string) => void
   blsJobOptions: {key: string; title: string}[]
+  onDetail: (d: DetailState) => void
   onJobDetailKey: (detailKey: string) => void
 }) {
   const metroLabel = (id: string) => JOHN_PAY_METROS.find((m) => m.id === id)?.label ?? id
@@ -306,6 +314,40 @@ function DetailBody({
         ladderA={ladderA}
         ladderB={ladderB}
         metroLabel={metroLabel}
+      />
+    )
+  }
+
+  if (detail.kind === 'nyc-agency') {
+    const rows = lookups.nycByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Agency not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="nyc"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        fiscalYear={lookups.nycMeta.fiscalYear}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenNycRole={(detailKey) => onDetail({kind: 'nyc', detailKey})}
+      />
+    )
+  }
+
+  if (detail.kind === 'federal-agency') {
+    const rows = lookups.federalByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Agency not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="federal"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        sourceLabel={lookups.federalSource}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenFederalRole={(detailKey) => onDetail({kind: 'federal', detailKey})}
       />
     )
   }

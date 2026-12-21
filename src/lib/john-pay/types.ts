@@ -110,7 +110,9 @@ export type UnifiedSearchKind =
   | 'company'
   | 'job'
   | 'nyc'
+  | 'nyc-agency'
   | 'federal'
+  | 'federal-agency'
   | 'nonprofit'
   | 'sec-company'
 

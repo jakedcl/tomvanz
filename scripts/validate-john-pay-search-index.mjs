@@ -5,6 +5,7 @@
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {OUT_DIR, socToOcc} from './john-pay-ingest-common.mjs'
+import {federalAgencyStorageKey} from './john-pay-agency-aliases.mjs'
 
 function socSix(soc) {
   const d = String(soc).replace(/\D/g, '')
@@ -62,8 +63,20 @@ async function main() {
         if (!nycKeys.has(r.detailKey)) errors.push(`nyc ${id}: missing payroll row ${r.detailKey}`)
         break
       }
+      case 'nyc-agency': {
+        const rows = nyc.rows.filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`nyc-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
       case 'federal': {
         if (!federalKeys.has(r.detailKey)) errors.push(`federal ${id}: missing key ${r.detailKey}`)
+        break
+      }
+      case 'federal-agency': {
+        const rows = federal.rows.filter(
+          (row) => federalAgencyStorageKey(row.agency) === r.detailKey,
+        )
+        if (!rows.length) errors.push(`federal-agency ${id}: no rows for agency ${r.detailKey}`)
         break
       }
       case 'nonprofit': {

@@ -72,8 +72,8 @@ function humanizeAgencyLabel(raw: string): string {
         if (upperBare === 'INC') return 'Inc.' + punct
         return upperBare + punct
       }
-      if (bare.length <= 2 && bare.length > 0) return upperBare + punct
       if (i > 0 && smallWords.has(bare)) return bare + punct
+      if (bare.length <= 2 && bare.length > 0) return upperBare + punct
       return bare.charAt(0).toUpperCase() + bare.slice(1) + punct
     })
     .join(' ')

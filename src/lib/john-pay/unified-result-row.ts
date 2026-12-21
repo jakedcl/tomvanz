@@ -4,8 +4,8 @@ import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
 
 export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 'badge'>): string {
   if (record.kind === 'company' || record.kind === 'sec-company') return 'company'
-  if (record.kind === 'nyc') return 'nyc'
-  if (record.kind === 'federal') return 'federal'
+  if (record.kind === 'nyc' || record.kind === 'nyc-agency') return 'nyc'
+  if (record.kind === 'federal' || record.kind === 'federal-agency') return 'federal'
   if (record.kind === 'nonprofit') return 'nonprofit'
   if (record.kind === 'job') {
     return record.id.startsWith('bls-job:') || record.badge === 'BLS' ? 'bls' : 'h1b'
@@ -18,8 +18,10 @@ export function formatVolumeLabel(kind: UnifiedSearchKind, count: number | null 
   const n = Math.round(count)
   switch (kind) {
     case 'nyc':
+    case 'nyc-agency':
       return n === 1 ? '1 employee' : `${n.toLocaleString('en-US')} employees`
     case 'federal':
+    case 'federal-agency':
       return n === 1 ? '1 worker' : `${n.toLocaleString('en-US')} workers`
     case 'job':
       return n === 1 ? '1 U.S. job' : `${n.toLocaleString('en-US')} U.S. jobs`
@@ -34,8 +36,10 @@ export function formatVolumeLabel(kind: UnifiedSearchKind, count: number | null 
 function payCaption(record: UnifiedSearchRecord): string {
   switch (record.kind) {
     case 'nyc':
+    case 'nyc-agency':
       return 'avg total pay'
     case 'federal':
+    case 'federal-agency':
       return 'avg salary'
     case 'job':
       return 'median base'
@@ -69,7 +73,11 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
 
   const useCompact =
     record.kind === 'nonprofit' ||
-    (record.pay >= 1_000_000 && record.kind !== 'nyc' && record.kind !== 'federal')
+    (record.pay >= 1_000_000 &&
+      record.kind !== 'nyc' &&
+      record.kind !== 'nyc-agency' &&
+      record.kind !== 'federal' &&
+      record.kind !== 'federal-agency')
   return {
     value: useCompact ? formatUsdCompact(record.pay) : formatUsd(record.pay),
     caption: payCaption(record),
@@ -77,6 +85,21 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
 }
 
 export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | null {
+  if (record.kind === 'nyc-agency' || record.kind === 'federal-agency') {
+    const agencyParts: string[] = []
+    const vol = formatVolumeLabel(record.kind, record.records)
+    if (vol) agencyParts.push(vol)
+    if (record.subtitle) agencyParts.push(record.subtitle)
+    if (
+      record.kind === 'nyc-agency' &&
+      record.secondaryStat != null &&
+      record.secondaryStat > 0
+    ) {
+      agencyParts.push(`avg OT ${formatUsdShort(record.secondaryStat)}`)
+    }
+    return agencyParts.length ? agencyParts.join(' · ') : null
+  }
+
   const rowDisplay = formatUnifiedRecordDisplay(record)
   const parts: string[] = []
   if (rowDisplay.subtitle) parts.push(rowDisplay.subtitle)

@@ -1265,6 +1265,33 @@ html:has(.john-pay-page) body {
   border-radius: 8px;
 }
 
+.jp-agency-role-list {
+  gap: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.jp-agency-role-list li + li .jp-agency-role-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+button.jp-agency-role-row {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.jp-agency-role-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
 .jp-role-main {
   flex: 1;
   min-width: 0;

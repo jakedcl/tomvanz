@@ -5,6 +5,7 @@ import {SearchBar} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
 import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
 import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
+import {federalAgencyStorageKey} from '@/lib/john-pay/agency-keys'
 import {
   DATASET_TAB_OPTIONS,
   type DatasetFilter,
@@ -49,19 +50,32 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
   const lookups = useMemo(() => {
     const nycRows = new Map<string, NycPayrollRow>()
+    const nycByAgency = new Map<string, NycPayrollRow[]>()
     for (const row of publicBundle.nyc.rows) {
       nycRows.set(`${row.agency}::${row.title}`, row)
+      const list = nycByAgency.get(row.agency) ?? []
+      list.push(row)
+      nycByAgency.set(row.agency, list)
     }
     const federalByKey = new Map(publicBundle.federal.rows.map((r) => [r.key, r]))
+    const federalByAgency = new Map<string, FederalPayRow[]>()
+    for (const row of publicBundle.federal.rows) {
+      const key = federalAgencyStorageKey(row.agency)
+      const list = federalByAgency.get(key) ?? []
+      list.push(row)
+      federalByAgency.set(key, list)
+    }
     const nonprofitByEin = new Map(publicBundle.nonprofit.rows.map((r) => [String(r.ein), r]))
     const secByEmployerId = new Map(publicBundle.secMetrics.companies.map((c) => [c.employerId, c]))
     return {
       nycRows,
+      nycByAgency,
       nycMeta: {
         fiscalYear: publicBundle.nyc.fiscalYear,
         sourceUrl: publicBundle.nyc.sourceUrl,
       },
       federalByKey,
+      federalByAgency,
       federalSource: publicBundle.federal.sourceLabel,
       nonprofitByEin,
       nonprofitApi: publicBundle.nonprofit.sourceApi,

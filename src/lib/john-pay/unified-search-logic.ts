@@ -28,8 +28,8 @@ const KIND_FOR_FILTER: Record<DatasetFilter, UnifiedSearchKind[] | null> = {
   all: null,
   company: ['company', 'sec-company'],
   job: ['job'],
-  nyc: ['nyc'],
-  federal: ['federal'],
+  nyc: ['nyc', 'nyc-agency'],
+  federal: ['federal', 'federal-agency'],
   nonprofit: ['nonprofit'],
 }
 
@@ -64,7 +64,17 @@ export function sortRecords(records: UnifiedSearchRecord[], mode: SortMode): Uni
   return out
 }
 
+type HomeBucket = 'nyc' | 'federal' | 'nonprofit' | 'job' | 'company' | 'sec-company'
+
 /** Balanced home feed when no query: round-robin across source kinds. */
+function homeBucketKind(kind: UnifiedSearchKind): HomeBucket | null {
+  if (kind === 'nyc-agency') return 'nyc'
+  if (kind === 'federal-agency') return 'federal'
+  if (kind === 'nyc' || kind === 'federal' || kind === 'job' || kind === 'nonprofit') return kind
+  if (kind === 'company' || kind === 'sec-company') return kind === 'sec-company' ? 'sec-company' : 'company'
+  return null
+}
+
 export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): UnifiedSearchRecord[] {
   const buckets: Record<string, UnifiedSearchRecord[]> = {
     nyc: [],
@@ -75,13 +85,21 @@ export function balancedHomeMix(records: UnifiedSearchRecord[], perKind = 7): Un
     'sec-company': [],
   }
   for (const r of records) {
-    if (!buckets[r.kind]) continue
-    if (buckets[r.kind].length < perKind * 3) buckets[r.kind].push(r)
+    const b = homeBucketKind(r.kind)
+    if (!b) continue
+    if (buckets[b].length < perKind * 3) buckets[b].push(r)
   }
   for (const k of Object.keys(buckets)) {
     buckets[k].sort((a, b) => (b.sortKeys.pay ?? 0) - (a.sortKeys.pay ?? 0))
   }
-  const order: UnifiedSearchKind[] = ['nyc', 'federal', 'nonprofit', 'job', 'company', 'sec-company']
+  const order: HomeBucket[] = [
+    'nyc',
+    'federal',
+    'nonprofit',
+    'job',
+    'company',
+    'sec-company',
+  ]
   const out: UnifiedSearchRecord[] = []
   const seen = new Set<string>()
   for (let round = 0; round < perKind; round++) {
@@ -103,8 +121,10 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
     case 'job':
       return 'BLS'
     case 'nyc':
+    case 'nyc-agency':
       return 'NYC Payroll'
     case 'federal':
+    case 'federal-agency':
       return 'Federal'
     case 'nonprofit':
       return 'Nonprofit'
