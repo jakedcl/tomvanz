@@ -1,5 +1,14 @@
 import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
 
+export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
+  {id: 'all', label: 'All'},
+  {id: 'company', label: 'Companies'},
+  {id: 'job', label: 'Jobs'},
+  {id: 'nyc', label: 'NYC Payroll'},
+  {id: 'federal', label: 'Federal'},
+  {id: 'nonprofit', label: 'Nonprofits'},
+]
+
 export type DatasetFilter =
   | 'all'
   | 'company'

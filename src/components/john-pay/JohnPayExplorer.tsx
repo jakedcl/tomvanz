@@ -3,10 +3,16 @@
 import {PayMapPanelLazy} from '@/components/john-pay/PayMapLazy'
 import {SearchBar, type SearchSuggestion} from '@/components/john-pay/SearchBar'
 import {UnifiedSearchView} from '@/components/john-pay/UnifiedSearchView'
+import {ViewModeToggle} from '@/components/john-pay/ViewModeToggle'
 import {PAY_STARTER_CHIPS} from '@/lib/john-pay/starter-chips'
-import {filterRecords} from '@/lib/john-pay/unified-search-logic'
+import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
+import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
+import {
+  DATASET_TAB_OPTIONS,
+  filterRecords,
+  type DatasetFilter,
+} from '@/lib/john-pay/unified-search-logic'
 import type {
-  BeaRppSnapshot,
   FederalPayRow,
   JohnPayIndex,
   NonprofitPayRow,
@@ -18,12 +24,11 @@ import type {
 } from '@/lib/john-pay/types'
 import {useMemo, useState} from 'react'
 
-type Tab = 'search' | 'map'
+type ViewMode = 'list' | 'map'
 type DetailState = {kind: UnifiedSearchKind; detailKey: string} | null
 
 export type JohnPayPublicBundle = {
   unified: UnifiedSearchIndex
-  bea: BeaRppSnapshot | null
   nyc: {fiscalYear: number; sourceUrl: string; rows: NycPayrollRow[]}
   federal: {sourceLabel: string; rows: FederalPayRow[]}
   nonprofit: {sourceApi: string; rows: NonprofitPayRow[]}
@@ -38,8 +43,8 @@ type Props = {
 
 export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<Tab>('search')
-  const [colAdjusted, setColAdjusted] = useState(false)
+  const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [dataset, setDataset] = useState<DatasetFilter>('all')
   const [detail, setDetail] = useState<DetailState>(null)
 
   const lookups = useMemo(() => {
@@ -72,54 +77,63 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
   const suggestions = useMemo((): SearchSuggestion[] => {
     const q = query.trim().toLowerCase()
     if (q.length < 1) return []
-    const hits = filterRecords(publicBundle.unified.records, 'all', query).slice(0, 12)
-    return hits.map((r) => ({
-      kind: 'unified' as const,
-      recordId: r.id,
-      label: r.title,
-      sub: r.subtitle ?? r.badge ?? undefined,
-    }))
-  }, [query, publicBundle.unified.records])
+    const hits = filterRecords(publicBundle.unified.records, dataset, query).slice(0, 12)
+    return hits.map((r) => {
+      const display = formatUnifiedRecordDisplay(r)
+      return {
+        kind: 'unified' as const,
+        recordId: r.id,
+        label: display.title,
+        sub: display.subtitle ?? undefined,
+        sourceBadge: sourceBadgeLabel(r),
+      }
+    })
+  }, [query, publicBundle.unified.records, dataset])
 
   const openRecordId = (recordId: string) => {
     const r = recordsById[recordId]
     if (!r) return
-    setTab('search')
+    setViewMode('list')
     setDetail({kind: r.kind, detailKey: r.detailKey})
   }
 
   return (
     <div className="jp-shell">
-      <header className="jp-header">
-        <h1 className="jp-title">Public Salary Search</h1>
-        <p className="jp-lead">
-          Search verified U.S. public pay data: H-1B employers (DOL), jobs by city (BLS), NYC payroll,
-          federal civilian salaries (OPM), nonprofits (IRS Form 990), and public companies (SEC).
-        </p>
+      <header className="jp-header jp-header-top">
+        <div className="jp-header-main">
+          <h1 className="jp-title">Public Salary Search</h1>
+          <p className="jp-lead">
+            Verified public pay: H-1B (DOL), jobs by city (BLS), NYC payroll, federal (OPM), nonprofits (990), SEC.
+          </p>
+        </div>
+        <ViewModeToggle mode={viewMode} onChange={setViewMode} />
       </header>
 
-      <div className="jp-tabs jp-tabs-segmented jp-tabs-two" role="tablist" aria-label="Public salary search">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'search'}
-          className={tab === 'search' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setTab('search')}
+      {viewMode === 'list' ? (
+        <div
+          className="jp-dataset-tabs jp-scroll-hide"
+          role="tablist"
+          aria-label="Pay record sources"
         >
-          Search
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'map'}
-          className={tab === 'map' ? 'jp-tab jp-tab-active' : 'jp-tab'}
-          onClick={() => setTab('map')}
-        >
-          Map
-        </button>
-      </div>
+          {DATASET_TAB_OPTIONS.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              role="tab"
+              aria-selected={dataset === d.id}
+              className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
+              onClick={() => {
+                setDataset(d.id)
+                setDetail(null)
+              }}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
-      {tab === 'search' ? (
+      {viewMode === 'list' ? (
         <>
           <SearchBar
             query={query}
@@ -130,8 +144,8 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
             suggestions={suggestions}
             onPick={(s) => {
               if (s.kind === 'unified') {
+                setQuery(s.label)
                 openRecordId(s.recordId)
-                return
               }
             }}
           />
@@ -156,27 +170,23 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
           <UnifiedSearchView
             index={index}
             unified={publicBundle.unified}
-            bea={publicBundle.bea}
             lookups={lookups}
             query={query}
-            colAdjusted={colAdjusted}
-            onColAdjusted={setColAdjusted}
+            dataset={dataset}
             detail={detail}
             onDetail={setDetail}
           />
         </>
       ) : null}
 
-      {tab === 'map' ? (
+      {viewMode === 'map' ? (
         <PayMapPanelLazy
           citiesMap={citiesMap}
           companyOptions={index.search.companies}
           jobOptions={index.search.jobs}
-          bea={publicBundle.bea}
-          colAdjusted={colAdjusted}
-          onColAdjusted={setColAdjusted}
           onOpenCompany={(id) => {
-            setTab('search')
+            setViewMode('list')
+            setDataset('company')
             setDetail({kind: 'company', detailKey: id})
             const name = index.search.companies.find((c) => c.id === id)?.name
             if (name) setQuery(name)

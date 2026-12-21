@@ -9,7 +9,9 @@ import {
   SecCompanyDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUsd} from '@/components/john-pay/format'
-import {badgeForKind} from '@/lib/john-pay/unified-search-logic'
+import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
+import {resolveJobDetailMeta} from '@/lib/john-pay/resolve-job-detail'
+import {sourceBadgeLabel} from '@/lib/john-pay/source-badge'
 import {
   balancedHomeMix,
   filterRecords,
@@ -17,9 +19,7 @@ import {
   type DatasetFilter,
   type SortMode,
 } from '@/lib/john-pay/unified-search-logic'
-import {adjustNominalPay, rppForMetro, rppForNyc} from '@/lib/john-pay/col-adjust'
 import type {
-  BeaRppSnapshot,
   FederalPayRow,
   JohnPayIndex,
   NonprofitPayRow,
@@ -48,53 +48,22 @@ type PublicLookups = {
 type Props = {
   index: JohnPayIndex
   unified: UnifiedSearchIndex
-  bea: BeaRppSnapshot | null
   lookups: PublicLookups
   query: string
-  colAdjusted: boolean
-  onColAdjusted: (v: boolean) => void
+  dataset: DatasetFilter
   detail: DetailState
   onDetail: (d: DetailState) => void
-}
-
-const DATASET_OPTIONS: {id: DatasetFilter; label: string}[] = [
-  {id: 'all', label: 'All'},
-  {id: 'company', label: 'Companies'},
-  {id: 'job', label: 'Jobs'},
-  {id: 'nyc', label: 'NYC Payroll'},
-  {id: 'federal', label: 'Federal'},
-  {id: 'nonprofit', label: 'Nonprofits'},
-]
-
-function payWithCol(
-  record: UnifiedSearchRecord,
-  bea: BeaRppSnapshot | null,
-  colAdjusted: boolean,
-): {display: number | null; rpp: number | null} {
-  if (record.pay == null) return {display: null, rpp: null}
-  const rpp =
-    record.metroId === 'nyc'
-      ? rppForNyc(bea)
-      : record.metroId && record.metroId !== 'national'
-        ? rppForMetro(bea, record.metroId)
-        : null
-  if (!colAdjusted || rpp == null) return {display: record.pay, rpp: null}
-  const adj = adjustNominalPay(record.pay, rpp)
-  return {display: adj ?? record.pay, rpp}
 }
 
 export function UnifiedSearchView({
   index,
   unified,
-  bea,
   lookups,
   query,
-  colAdjusted,
-  onColAdjusted,
+  dataset,
   detail,
   onDetail,
 }: Props) {
-  const [dataset, setDataset] = useState<DatasetFilter>('all')
   const [sort, setSort] = useState<SortMode>('pay')
   const [roleFilter, setRoleFilter] = useState('')
   const [metroId, setMetroId] = useState('sf')
@@ -171,39 +140,31 @@ export function UnifiedSearchView({
           onCompare={setCompare}
           metroB={metroB}
           onMetroB={setMetroB}
-          colAdjusted={colAdjusted}
-          bea={bea}
         />
       </>
     )
   }
 
+  const resultLabel =
+    list.length === 1 ? '1 result' : `${list.length.toLocaleString('en-US')} results`
+
   return (
     <>
-      <div className="jp-unified-toolbar" role="toolbar" aria-label="Filter and sort results">
-        <div className="jp-unified-toolbar-row">
-          <div className="jp-dataset-pills" role="group" aria-label="Dataset">
-            {DATASET_OPTIONS.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                className={dataset === d.id ? 'jp-dataset-pill jp-dataset-pill-active' : 'jp-dataset-pill'}
-                onClick={() => setDataset(d.id)}
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="jp-unified-toolbar-row jp-unified-toolbar-meta">
-          <label className="jp-picker-label" htmlFor="jp-sort-select">
-            Sort
+      <div className="jp-results-head">
+        <h2 className="jp-results-heading">
+          Results
+          <span className="jp-results-count">{resultLabel}</span>
+        </h2>
+        <div className="jp-results-sort">
+          <label className="jp-sr-only" htmlFor="jp-sort-select">
+            Sort results
           </label>
           <select
             id="jp-sort-select"
-            className="jp-select jp-select-compact"
+            className="jp-select jp-select-compact jp-sort-select"
             value={sort}
             onChange={(e) => setSort(e.target.value as SortMode)}
+            aria-label="Sort results"
           >
             {sortOptions.map((o) => (
               <option key={o.id} value={o.id}>
@@ -211,21 +172,14 @@ export function UnifiedSearchView({
               </option>
             ))}
           </select>
-          <label className="jp-col-toggle">
-            <input
-              type="checkbox"
-              checked={colAdjusted}
-              onChange={(e) => onColAdjusted(e.target.checked)}
-            />
-            <span>Cost-of-living adjusted</span>
-          </label>
         </div>
       </div>
 
       <ul className="jp-result-list" aria-label="Search results">
         {list.map((r) => {
-          const {display, rpp} = payWithCol(r, bea, colAdjusted)
-          const badge = r.badge ?? badgeForKind(r.kind)
+          const payAmount = r.pay
+          const rowDisplay = formatUnifiedRecordDisplay(r)
+          const badge = sourceBadgeLabel(r)
           const secondary =
             r.secondaryLabel ??
             (r.secondaryStat != null && r.kind === 'company' && r.secondaryStat > 100
@@ -237,29 +191,21 @@ export function UnifiedSearchView({
             <li key={r.id}>
               <button type="button" className="jp-result-row" onClick={() => openRecord(r)}>
                 <span className="jp-result-main">
-                  <span className="jp-result-title">{r.title}</span>
-                  {r.subtitle ? <span className="jp-result-sub">{r.subtitle}</span> : null}
+                  <span className="jp-result-title">{rowDisplay.title}</span>
+                  {rowDisplay.subtitle ? (
+                    <span className="jp-result-sub">{rowDisplay.subtitle}</span>
+                  ) : null}
                 </span>
                 <span className="jp-result-meta">
                   <span className="jp-result-badge">{badge}</span>
                   {secondary ? <span className="jp-result-secondary">{secondary}</span> : null}
-                  <span className="jp-result-pay">
-                    {display != null ? formatUsd(display) : '—'}
-                    {colAdjusted && rpp != null ? (
-                      <span className="jp-col-tag">COL-adj</span>
-                    ) : null}
-                  </span>
+                  <span className="jp-result-pay">{payAmount != null ? formatUsd(payAmount) : '—'}</span>
                 </span>
               </button>
             </li>
           )
         })}
       </ul>
-      {colAdjusted && bea?.year ? (
-        <p className="jp-col-footnote">
-          COL uses U.S. BEA Regional Price Parities ({bea.year}); U.S. average = 100.
-        </p>
-      ) : null}
     </>
   )
 }
@@ -278,8 +224,6 @@ function DetailBody({
   onCompare,
   metroB,
   onMetroB,
-  colAdjusted,
-  bea,
 }: {
   detail: NonNullable<DetailState>
   index: JohnPayIndex
@@ -294,8 +238,6 @@ function DetailBody({
   onCompare: (v: boolean) => void
   metroB: string
   onMetroB: (id: string) => void
-  colAdjusted: boolean
-  bea: BeaRppSnapshot | null
 }) {
   const metroLabel = (id: string) => JOHN_PAY_METROS.find((m) => m.id === id)?.label ?? id
 
@@ -319,9 +261,12 @@ function DetailBody({
   }
 
   if (detail.kind === 'job') {
-    const meta = jobMeta.get(detail.detailKey) ?? null
-    const ladderA = meta ? ladderFromSnapshot(meta.soc, metroId) : null
-    const ladderB = meta && compare ? ladderFromSnapshot(meta.soc, metroB) : null
+    const meta = resolveJobDetailMeta(detail.detailKey, jobMeta)
+    if (!meta) {
+      return <p className="jp-muted jp-panel">Job details are unavailable for this listing.</p>
+    }
+    const ladderA = ladderFromSnapshot(meta.soc, metroId)
+    const ladderB = compare ? ladderFromSnapshot(meta.soc, metroB) : null
     return (
       <JobPanel
         job={meta}
@@ -337,8 +282,6 @@ function DetailBody({
         ladderA={ladderA}
         ladderB={ladderB}
         metroLabel={metroLabel}
-        colAdjusted={colAdjusted}
-        bea={bea}
       />
     )
   }
@@ -351,8 +294,6 @@ function DetailBody({
         row={row}
         fiscalYear={lookups.nycMeta.fiscalYear}
         sourceUrl={lookups.nycMeta.sourceUrl}
-        colAdjusted={colAdjusted}
-        bea={bea}
       />
     )
   }

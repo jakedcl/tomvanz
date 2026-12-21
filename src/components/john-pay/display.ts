@@ -1,3 +1,79 @@
+const AGENCY_ACRONYMS = new Set([
+  'NYC',
+  'NYPD',
+  'FDNY',
+  'NYCHA',
+  'VA',
+  'NASA',
+  'IRS',
+  'FAA',
+  'SEC',
+  'FBI',
+  'CDC',
+  'NIH',
+  'DOE',
+  'DEP',
+  'EMT',
+  'RN',
+  'LPN',
+  'HVAC',
+  'IT',
+  'MTA',
+  'US',
+  'USA',
+  'U.S.',
+  'LLC',
+  'LLP',
+  'LP',
+  'INC',
+  'CORP',
+])
+
+/** Strip OPM FedScope-style agency prefixes (e.g. `AG11-FOREST SERVICE`). */
+export function formatFederalAgencyLabel(agency: string): string {
+  let s = agency.trim()
+  if (/^[A-Z0-9]{2,5}-/.test(s)) s = s.replace(/^[A-Z0-9]{2,5}-/, '')
+  return humanizeAgencyLabel(s)
+}
+
+/** NYC / civic agency names stored in ALL CAPS. */
+export function formatNycAgencyLabel(agency: string): string {
+  return humanizeAgencyLabel(agency.trim())
+}
+
+export function formatFederalOccupationLabel(occupation: string): string {
+  const s = occupation.trim().replace(/^\d+-/, '')
+  return humanizeAgencyLabel(s)
+}
+
+export function formatNycJobTitle(title: string): string {
+  return humanizeAgencyLabel(title.trim())
+}
+
+function humanizeAgencyLabel(raw: string): string {
+  if (!raw) return raw
+  const letters = raw.replace(/[^a-zA-Z]/g, '')
+  const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
+  if (!mostlyUpper) return raw
+
+  const smallWords = new Set(['of', 'and', 'the', 'for', 'in', 'on', 'at', 'to'])
+  const words = raw.toLowerCase().split(/\s+/)
+  return words
+    .map((word, i) => {
+      const bare = word.replace(/[^a-z]/gi, '')
+      const punct = word.slice(bare.length)
+      const upperBare = bare.toUpperCase()
+      if (AGENCY_ACRONYMS.has(upperBare)) {
+        if (upperBare === 'INC') return 'Inc.' + punct
+        return upperBare + punct
+      }
+      if (bare.length <= 2 && bare.length > 0) return upperBare + punct
+      if (i > 0 && smallWords.has(bare)) return bare + punct
+      return bare.charAt(0).toUpperCase() + bare.slice(1) + punct
+    })
+    .join(' ')
+}
+
 /** Readable casing for DOL-style ALL CAPS labels. */
 export function humanizeLabel(value: string): string {
   const raw = value.trim()

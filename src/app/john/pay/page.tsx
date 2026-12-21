@@ -1,7 +1,6 @@
 import {JohnPayExplorer} from '@/components/john-pay/JohnPayExplorer'
 import type {JohnPayPublicBundle} from '@/components/john-pay/JohnPayExplorer'
 import type {
-  BeaRppSnapshot,
   FederalPayRow,
   JohnPayIndex,
   NonprofitPayRow,
@@ -13,7 +12,6 @@ import type {
 import type {Metadata} from 'next'
 import payIndex from '@/data/john-pay/index.json'
 import citiesMap from '@/data/john-pay/cities-map.json'
-import beaRpp from '@/data/john-pay/bea-rpp.json'
 import nycPayroll from '@/data/john-pay/nyc-payroll.json'
 import federalPay from '@/data/john-pay/federal-pay.json'
 import nonprofitPay from '@/data/john-pay/nonprofit-pay.json'
@@ -29,7 +27,6 @@ export const metadata: Metadata = {
 
 export default function JohnPayPage() {
   const index = payIndex as unknown as JohnPayIndex
-  const bea = beaRpp as unknown as BeaRppSnapshot
   const nyc = nycPayroll as {
     fiscalYear: number
     sourceUrl: string
@@ -45,7 +42,6 @@ export default function JohnPayPage() {
 
   const publicBundle: JohnPayPublicBundle = {
     unified: searchUnified as unknown as UnifiedSearchIndex,
-    bea,
     nyc,
     federal: {
       sourceLabel: `OPM FedScope civilian employment · ${federal.snapshotMonth ?? 'latest public extract'}`,

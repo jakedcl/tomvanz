@@ -7,8 +7,7 @@ import {SourceLine} from '@/components/john-pay/SourceLine'
 import {ladderHasData} from '@/components/john-pay/WageLadder'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
 import {placementOnLadder} from '@/lib/john-pay/ladder-percentile'
-import {adjustNominalPay, formatColHint, rppForMetro} from '@/lib/john-pay/col-adjust'
-import type {BeaRppSnapshot, BlsWageLadder} from '@/lib/john-pay/types'
+import type {BlsWageLadder} from '@/lib/john-pay/types'
 import {useMemo, useState} from 'react'
 
 type Props = {
@@ -25,8 +24,6 @@ type Props = {
   ladderA: BlsWageLadder | null
   ladderB: BlsWageLadder | null
   metroLabel: (id: string) => string
-  colAdjusted?: boolean
-  bea?: BeaRppSnapshot | null
 }
 
 function parseSalaryInput(raw: string): number | null {
@@ -50,8 +47,6 @@ export function JobPanel({
   ladderA,
   ladderB,
   metroLabel,
-  colAdjusted = false,
-  bea = null,
 }: Props) {
   const [salaryInput, setSalaryInput] = useState('')
 
@@ -65,16 +60,8 @@ export function JobPanel({
   const areaA = metroLabel(metroId)
   const areaB = metroLabel(metroB)
 
-  const displayMedian = (metro: string, median: number | null | undefined) => {
-    if (median == null) return null
-    if (!colAdjusted) return median
-    const rpp = rppForMetro(bea, metro)
-    return adjustNominalPay(median, rpp) ?? median
-  }
-
-  const medianA = displayMedian(metroId, ladderA?.median)
-  const medianB = displayMedian(metroB, ladderB?.median)
-  const rppA = colAdjusted ? rppForMetro(bea, metroId) : null
+  const medianA = ladderA?.median ?? null
+  const medianB = ladderB?.median ?? null
 
   const diff =
     medianA != null && medianB != null
@@ -130,10 +117,7 @@ export function JobPanel({
 
       {ladderHasData(ladderA) && medianA != null ? (
         <div className="jp-hero">
-          <p className="jp-hero-label">
-            Typical pay in {areaA}
-            {colAdjusted && rppA != null ? ` · ${formatColHint(rppA)}` : ''}
-          </p>
+          <p className="jp-hero-label">Typical pay in {areaA}</p>
           <p className="jp-hero-value jp-tabular">{formatUsd(medianA)}</p>
           {ladderA ? <PayRangeBar ladder={ladderA} salaryMarker={checkSalary} /> : null}
         </div>
@@ -180,7 +164,7 @@ export function JobPanel({
             </select>
           </div>
           {ladderHasData(ladderB) && medianB != null ? (
-            <CompactHero area={areaB} median={medianB} colHint={colAdjusted ? rppForMetro(bea, metroB) : null} />
+            <CompactHero area={areaB} median={medianB} />
           ) : (
             <NoDataNote area={areaB} />
           )}
@@ -199,21 +183,10 @@ export function JobPanel({
   )
 }
 
-function CompactHero({
-  area,
-  median,
-  colHint,
-}: {
-  area: string
-  median: number
-  colHint: number | null
-}) {
+function CompactHero({area, median}: {area: string; median: number}) {
   return (
     <div className="jp-hero jp-hero-compact">
-      <p className="jp-hero-label">
-        Typical pay in {area}
-        {colHint != null ? ` · ${formatColHint(colHint)}` : ''}
-      </p>
+      <p className="jp-hero-label">Typical pay in {area}</p>
       <p className="jp-hero-value jp-tabular">{formatUsd(median)}</p>
     </div>
   )

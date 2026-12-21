@@ -6,7 +6,7 @@ import {useEffect, useId, useMemo, useRef, useState} from 'react'
 export type SearchSuggestion =
   | {kind: 'company'; id: string; label: string; sub?: string}
   | {kind: 'job'; key: string; label: string; sub?: string}
-  | {kind: 'unified'; recordId: string; label: string; sub?: string}
+  | {kind: 'unified'; recordId: string; label: string; sub?: string; sourceBadge: string}
 
 type Props = {
   query: string
@@ -37,7 +37,9 @@ export function SearchBar({query, onQueryChange, suggestions, onPick}: Props) {
       const dedupeKey =
         s.kind === 'company'
           ? `c:${s.id}`
-          : `j:${s.label.trim().toLowerCase()}::${(s.sub ?? '').slice(0, 8)}`
+          : s.kind === 'unified'
+            ? `u:${s.recordId}`
+            : `j:${s.key}`
       if (seen.has(dedupeKey)) continue
       seen.add(dedupeKey)
       out.push(s)
@@ -92,9 +94,13 @@ export function SearchBar({query, onQueryChange, suggestions, onPick}: Props) {
                   }}
                 >
                   <span className="jp-suggestion-kind">
-                    {s.kind === 'company' ? 'Company' : s.kind === 'unified' ? 'Result' : 'Job'}
+                    {s.kind === 'company'
+                      ? 'Company'
+                      : s.kind === 'unified'
+                        ? s.sourceBadge
+                        : 'Job'}
                   </span>
-                  <span>{humanizeLabel(s.label)}</span>
+                  <span>{s.kind === 'unified' ? s.label : humanizeLabel(s.label)}</span>
                   {s.sub ? <span className="jp-muted">{s.sub}</span> : null}
                 </button>
               </li>

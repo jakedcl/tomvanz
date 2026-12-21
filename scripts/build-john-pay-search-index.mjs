@@ -88,6 +88,7 @@ async function main() {
   for (const [soc, title] of PRIORITY_SOCS) {
     const six = socToOcc(soc)
     const nat = bls.wages?.[`${six}:national`]
+    if (!nat?.median) continue
     const key = `${soc}::${title}`
     records.push(
       compactRecord({

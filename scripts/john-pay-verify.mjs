@@ -1,10 +1,20 @@
 /**
  * Playwright smoke checks for /john/pay (desktop + mobile).
- * Usage: PORT=3020 npm run start &  PORT=3020 node scripts/john-pay-verify.mjs
+ * Usage: PORT=3040 npm run start &  PORT=3040 node scripts/john-pay-verify.mjs
  */
+import {spawnSync} from 'node:child_process'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 
-const port = process.env.PORT || '3020'
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+const validate = spawnSync('node', ['scripts/validate-john-pay-search-index.mjs'], {
+  cwd: repoRoot,
+  stdio: 'inherit',
+})
+if (validate.status !== 0) process.exit(validate.status ?? 1)
+
+const port = process.env.PORT || '3040'
 const base = `http://127.0.0.1:${port}/john/pay`
 
 const errors = []
@@ -18,6 +28,16 @@ async function assertStep(label, fn) {
     console.error(`  ✗ ${label}:`, err.message)
     throw err
   }
+}
+
+async function switchToMap(page) {
+  await page.getByRole('button', {name: 'Map view'}).click()
+  await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor({timeout: 45_000})
+}
+
+async function switchToList(page) {
+  await page.getByRole('button', {name: 'List view'}).click()
+  await page.getByPlaceholder(/Search a company/i).waitFor({timeout: 30_000})
 }
 
 async function runViewport(browser, width, height, label) {
@@ -36,55 +56,75 @@ async function runViewport(browser, width, height, label) {
   await page.goto(base, {waitUntil: 'domcontentloaded', timeout: 120_000})
   await page.waitForTimeout(4000)
 
+  await assertStep('header list/map toggle', async () => {
+    await page.getByRole('button', {name: 'List view'}).waitFor()
+    await page.getByRole('button', {name: 'Map view'}).waitFor()
+    await page.getByRole('tablist', {name: 'Pay record sources'}).waitFor()
+  })
+
   await assertStep('search UI loads', async () => {
-    await page.getByPlaceholder(/Search a company/i).waitFor({timeout: 30_000})
     await page.locator('.jp-result-row').first().waitFor({state: 'attached', timeout: 30_000})
-    await page.locator('.jp-chip', {hasText: 'NYPD'}).waitFor({state: 'attached'})
   })
 
-  await assertStep('NYPD search + detail', async () => {
-    await page.locator('.jp-chip', {hasText: 'NYPD'}).click()
-    await page.waitForTimeout(400)
-    await page.locator('.jp-result-row').filter({hasText: /Police/i}).first().click()
-    await page.getByRole('button', {name: '← Back to Search'}).click()
-  })
-
-  await assertStep('COL toggle on NYC payroll', async () => {
-    await page.getByText('Cost-of-living adjusted').click()
-    await page.getByRole('button', {name: 'NYC Payroll', exact: true}).click()
-    await page.getByText('COL-adj').first().waitFor({timeout: 15_000})
-    await page.getByRole('button', {name: 'All', exact: true}).click()
-  })
-
-  for (const q of ['Apple', 'NASA', 'Pilots', 'Oiler', 'NYU Langone', 'Con Ed']) {
-    await assertStep(`search ${q}`, async () => {
+  if (width >= 1000) {
+    await assertStep('technician search (badges + detail cards)', async () => {
       const input = page.getByPlaceholder(/Search a company/i)
-      await input.fill(q)
+      await input.fill('technician')
       await page.waitForTimeout(600)
-      const count = await page.locator('.jp-result-row').count()
-      if (count < 1) throw new Error(`no results for ${q}`)
-      await page.locator('.jp-result-row').first().click()
+      await page.locator('.jp-suggestions .jp-suggestion').first().waitFor({state: 'visible', timeout: 15_000})
+      const badges = await page.locator('.jp-suggestion-kind').allTextContents()
+      if (badges.some((b) => b.trim().toUpperCase() === 'RESULT')) {
+        throw new Error('dropdown shows generic RESULT badge')
+      }
+
+      const emptyJobMsg = page.getByText('Search for a job or tap a starter pill above.')
+
+      async function openFromDropdown(titleRe) {
+        await input.fill('technician')
+        await page.waitForTimeout(500)
+        await page.locator('.jp-suggestion').filter({hasText: titleRe}).first().click()
+        await page.getByRole('button', {name: '← Back to Search'}).waitFor({timeout: 15_000})
+        if ((await emptyJobMsg.count()) > 0) throw new Error(`empty job placeholder for ${titleRe}`)
+      }
+
+      await openFromDropdown(/Radiologic technologists and technicians/i)
+      await page.getByText(/Bureau of Labor Statistics/i).first().waitFor({timeout: 10_000})
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+
+      await openFromDropdown(/Heating Plant Technician/i)
+      await page.getByText(/NYC Open Data/i).first().waitFor({timeout: 10_000})
+      await page.getByRole('button', {name: '← Back to Search'}).click()
+
+      await openFromDropdown(/Forestry Technician/i)
+      await page.getByText(/Avg salary/i).first().waitFor({timeout: 10_000})
+      const agy = await page.locator('.jp-muted').first().textContent()
+      if (!agy || /AG11-/i.test(agy)) throw new Error(`raw federal agency label: ${agy}`)
       await page.getByRole('button', {name: '← Back to Search'}).click()
     })
   }
 
-  for (const filterLabel of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC Payroll']) {
-    await assertStep(`filter ${filterLabel}`, async () => {
+  await assertStep('results header sort control', async () => {
+    await page.getByRole('heading', {name: /Results/i}).waitFor()
+    await page.locator('#jp-sort-select').waitFor()
+  })
+
+  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC Payroll']) {
+    await assertStep(`dataset tab ${tabName}`, async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
-      await page.waitForTimeout(300)
-      await page.getByRole('button', {name: filterLabel, exact: true}).click()
+      await page.waitForTimeout(200)
+      await page.getByRole('tab', {name: tabName, exact: true}).click()
       const count = await page.locator('.jp-result-row').count()
-      if (count < 1) throw new Error(`no rows for ${filterLabel}`)
+      if (count < 1) throw new Error(`no rows for ${tabName}`)
       await page.locator('.jp-result-row').first().click()
       await page.getByRole('button', {name: '← Back to Search'}).click()
-      await page.getByRole('button', {name: 'All', exact: true}).click()
+      await page.getByRole('tab', {name: 'All', exact: true}).click()
     })
   }
 
-  await assertStep('map view', async () => {
-    await page.getByRole('tab', {name: 'Map'}).click()
-    await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor({timeout: 45_000})
+  await assertStep('map view via header toggle', async () => {
+    await switchToMap(page)
     await page.waitForTimeout(600)
+    await switchToList(page)
   })
 
   await page.close()
