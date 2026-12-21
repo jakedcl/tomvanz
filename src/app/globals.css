@@ -1399,21 +1399,6 @@ button.jp-company-role-row .jp-role-pay {
   text-align: left;
 }
 
-.jp-live-nonprofits {
-  margin: 1.25rem 0 1.5rem;
-}
-
-.jp-live-nonprofits-title {
-  margin: 0 0 0.65rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.jp-live-nonprofit-list {
-  margin-top: 0.5rem;
-}
-
 .jp-role-main {
   flex: 1;
   min-width: 0;

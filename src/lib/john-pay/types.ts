@@ -170,12 +170,14 @@ export type NonprofitPayRow = {
   name: string
   city?: string
   state?: string
+  category?: string
   filingYear?: number
   totrevenue?: number
   totfuncexpns?: number
   compnsatncurrofcr?: number
   officerCompLabel: string
   pdfUrl?: string
+  searchKeywords?: string[]
 }
 
 export type SecCompanyMetrics = {

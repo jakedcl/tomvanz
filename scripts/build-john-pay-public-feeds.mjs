@@ -23,6 +23,8 @@ import {
   slugify,
 } from './john-pay-ingest-common.mjs'
 import {cleanNycPayrollTitle} from './john-pay-nyc-title.mjs'
+import {nonprofitCategory, nonprofitSearchKeywords} from './john-pay-nonprofit-meta.mjs'
+import {NONPROFIT_SEARCHES} from './john-pay-nonprofit-searches.mjs'
 
 const BEA_MARPP_URL = 'https://apps.bea.gov/regional/zip/MARPP.zip'
 const BEA_SARPP_URL = 'https://apps.bea.gov/regional/zip/SARPP.zip'
@@ -80,80 +82,6 @@ const SEC_METRIC_CIKS = [
   {employerId: 'unitedhealth-group-incorporated', cik: '0000731766', label: 'UnitedHealth Group Incorporated'},
   {employerId: 'cvs-health-corporation', cik: '0000064803', label: 'CVS Health Corporation'},
   {employerId: 'berkshire-hathaway-inc', cik: '0001067983', label: 'Berkshire Hathaway Inc.'},
-]
-
-const NONPROFIT_SEARCHES = [
-  'Mayo Clinic',
-  'Cleveland Clinic',
-  'Johns Hopkins Hospital',
-  'Mass General Brigham',
-  'NYU Langone Health',
-  'Memorial Sloan Kettering Cancer Center',
-  'New York Presbyterian Hospital',
-  'UCLA Medical Center',
-  'Cedars-Sinai Medical Center',
-  'Mount Sinai Health System',
-  'Northwestern Memorial Hospital',
-  'Duke University',
-  'MD Anderson',
-  'Childrens Hospital of Philadelphia',
-  'American Red Cross',
-  'United Way Worldwide',
-  'Salvation Army',
-  'Goodwill Industries International',
-  'Feeding America',
-  'Harvard University',
-  'Stanford University',
-  'Massachusetts Institute of Technology',
-  'Yale University',
-  'Princeton University',
-  'University of California Berkeley',
-  'University of Michigan',
-  'University of Texas at Austin',
-  'University of Pennsylvania',
-  'Columbia University',
-  'Cornell University',
-  'World Wildlife Fund',
-  'Doctors Without Borders USA',
-  'Habitat for Humanity International',
-  'Boys and Girls Clubs of America',
-  'YMCA of the USA',
-  'Teach for America',
-  'Planned Parenthood Federation of America',
-  'St Jude Childrens Research Hospital',
-  'American Cancer Society',
-  'Smithsonian Institution',
-  'Museum of Modern Art',
-  'Metropolitan Museum of Art',
-  'Kaiser Foundation Hospitals',
-  'Commonwealth Fund',
-  'Rockefeller Foundation',
-  'Ford Foundation',
-  'Gates Foundation',
-  'Nature Conservancy',
-  'American Heart Association',
-  'Catholic Charities USA',
-  'Lutheran Services in America',
-  'Direct Relief',
-  'Make-A-Wish Foundation',
-  'ASPCA',
-  'World Vision',
-  'Compassion International',
-  'Food For The Poor',
-  'Samaritans Purse',
-  'Catholic Relief Services',
-  'American Heart Association',
-  'Boys and Girls Clubs of America',
-  'Humane Society of the United States',
-  'Wounded Warrior Project',
-  'Alzheimers Association',
-  'American Diabetes Association',
-  'Shriners Hospitals for Children',
-  'Susan G Komen',
-  'American Lung Association',
-  'Special Olympics',
-  'Mercy Corps',
-  'Save the Children',
 ]
 
 const NYC_TRADE_NEEDLES = [
@@ -473,11 +401,28 @@ async function propublicaOrg(ein) {
   return res.json()
 }
 
+function pickBest990Filing(filings) {
+  let best = null
+  let bestScore = -1
+  for (const f of filings ?? []) {
+    const comp = Number(f.compnsatncurrofcr) || 0
+    const rev = Number(f.totrevenue) || 0
+    if (comp <= 0 && rev <= 0) continue
+    const score = comp + rev
+    if (score > bestScore) {
+      bestScore = score
+      best = f
+    }
+  }
+  return best
+}
+
 async function buildNonprofitPay() {
   const rows = []
   const seenEin = new Set()
+  const queries = [...new Set(NONPROFIT_SEARCHES)]
 
-  for (const query of NONPROFIT_SEARCHES) {
+  for (const query of queries) {
     try {
       const hit = await propublicaSearch(query)
       await sleep(180)
@@ -485,14 +430,21 @@ async function buildNonprofitPay() {
       const detail = await propublicaOrg(hit.ein)
       await sleep(180)
       if (!detail?.filings_with_data?.length) continue
+      const filing = pickBest990Filing(detail.filings_with_data)
+      if (!filing) continue
+      const comp = Number(filing.compnsatncurrofcr) || 0
+      const rev = Number(filing.totrevenue) || 0
+      if (comp <= 0 && rev <= 0) continue
       seenEin.add(hit.ein)
-      const filing = detail.filings_with_data[0]
+      const name = detail.organization?.name || hit.name
+      const category = nonprofitCategory(name)
       rows.push({
         ein: hit.ein,
         strein: hit.strein ?? detail.organization?.ein,
-        name: detail.organization?.name || hit.name,
+        name,
         city: detail.organization?.city,
         state: detail.organization?.state,
+        category,
         filingYear: filing.tax_prd_yr,
         totrevenue: filing.totrevenue,
         totfuncexpns: filing.totfuncexpns,
@@ -501,6 +453,7 @@ async function buildNonprofitPay() {
           'IRS Form 990: total reported compensation of current officers, directors, trustees, and key employees',
         pdfUrl: filing.pdf_url,
         searchQuery: query,
+        searchKeywords: nonprofitSearchKeywords(name, category),
       })
     } catch (err) {
       console.warn('Nonprofit skip', query, err.message)

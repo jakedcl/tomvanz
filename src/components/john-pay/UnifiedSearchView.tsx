@@ -4,8 +4,6 @@ import {AgencyPanel} from '@/components/john-pay/AgencyPanel'
 import {CompanyPanel} from '@/components/john-pay/CompanyPanel'
 import type {PayDetailState} from '@/components/john-pay/JohnPayExplorer'
 import {JobPanel} from '@/components/john-pay/JobPanel'
-import {NonprofitExplorerDetail} from '@/components/john-pay/NonprofitExplorerDetail'
-import {NonprofitLiveSection} from '@/components/john-pay/NonprofitLiveSection'
 import {humanizeLabel} from '@/components/john-pay/display'
 import {
   FederalPayDetail,
@@ -72,7 +70,6 @@ type Props = {
   onDetail: (d: DetailState) => void
   onPushDetail: (d: PayDetailState) => void
   onDataset: (dataset: DatasetFilter) => void
-  staticNonprofitEins: Set<string>
 }
 
 export function UnifiedSearchView({
@@ -86,7 +83,6 @@ export function UnifiedSearchView({
   onDetail,
   onPushDetail,
   onDataset,
-  staticNonprofitEins,
 }: Props) {
   const [sort, setSort] = useState<SortMode>('pay')
   const [paginationByListKey, setPaginationByListKey] = useState<
@@ -343,14 +339,6 @@ export function UnifiedSearchView({
         </div>
       ) : null}
 
-      {(dataset === 'all' || dataset === 'nonprofit') && (
-        <NonprofitLiveSection
-          query={query}
-          dataset={dataset}
-          staticEins={staticNonprofitEins}
-          onOpenEin={(ein) => onDetail({kind: 'nonprofit', detailKey: ein})}
-        />
-      )}
     </>
   )
 }
@@ -510,8 +498,8 @@ function DetailBody({
 
   if (detail.kind === 'nonprofit') {
     const row = lookups.nonprofitByEin.get(detail.detailKey)
-    if (row) return <NonprofitDetail row={row} sourceApi={lookups.nonprofitApi} />
-    return <NonprofitExplorerDetail key={detail.detailKey} ein={detail.detailKey} />
+    if (!row) return <p className="jp-muted">Nonprofit record not found.</p>
+    return <NonprofitDetail row={row} sourceApi={lookups.nonprofitApi} />
   }
 
   if (detail.kind === 'sec-company') {

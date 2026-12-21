@@ -6,7 +6,7 @@ export const DATASET_TAB_OPTIONS: {id: DatasetFilter; label: string}[] = [
   {id: 'job', label: 'Jobs'},
   {id: 'nyc', label: 'NYC'},
   {id: 'federal', label: 'Federal'},
-  {id: 'nonprofit', label: 'Charities & Nonprofits'},
+  {id: 'nonprofit', label: 'Nonprofits'},
 ]
 
 export type DatasetFilter =
@@ -127,7 +127,7 @@ export function badgeForKind(kind: UnifiedSearchKind): string {
     case 'federal-agency':
       return 'Federal'
     case 'nonprofit':
-      return 'Nonprofit'
+      return 'NONPROFIT'
     case 'sec-company':
       return 'SEC'
     default:

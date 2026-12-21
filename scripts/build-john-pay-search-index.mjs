@@ -17,6 +17,7 @@ import {
   resolveH1bEmployerIdForSecLabel,
 } from './john-pay-company-match.mjs'
 import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
+import {formatNonprofitRevenueLabel} from './john-pay-nonprofit-meta.mjs'
 
 async function readJson(name) {
   const p = path.join(OUT_DIR, name)
@@ -297,27 +298,33 @@ async function main() {
   }
 
   for (const row of nonprofits.rows ?? []) {
+    const comp = Number(row.compnsatncurrofcr) || 0
+    const rev = Number(row.totrevenue) || 0
+    const pay = comp > 0 ? comp : rev > 0 ? rev : null
+    const category = row.category ?? 'Nonprofit'
+    const place = row.city && row.state ? `${row.city}, ${row.state}` : 'United States'
+    const revLabel = formatNonprofitRevenueLabel(rev)
+    const subtitle = revLabel ? `${category} · ${place} · ${revLabel}` : `${category} · ${place}`
+    const keywords = (row.searchKeywords ?? []).join(' ')
     records.push(
       compactRecord({
         id: `nonprofit:${row.ein}`,
         kind: 'nonprofit',
         title: row.name,
-        subtitle: row.city && row.state ? `${row.city}, ${row.state}` : 'IRS Form 990',
-        badge: 'Nonprofit',
-        pay: row.compnsatncurrofcr ?? null,
-        records: row.totrevenue ?? null,
+        subtitle,
+        badge: 'NONPROFIT',
+        pay,
+        records: rev > 0 ? rev : null,
         secondaryStat: row.totfuncexpns ?? null,
-        secondaryLabel: row.totrevenue
-          ? `$${Math.round(row.totrevenue / 1_000_000)}M revenue`
-          : null,
+        secondaryLabel: revLabel,
         sortKeys: {
-          pay: row.compnsatncurrofcr ?? 0,
-          volume: row.totrevenue ?? 0,
+          pay: comp > 0 ? comp : rev,
+          volume: rev,
           title: row.name.toLowerCase(),
         },
         detailKey: String(row.ein),
         metroId: row.state === 'NY' ? 'nyc' : null,
-        searchText: `${row.name} nonprofit 990`,
+        searchText: `${row.name} ${category} ${keywords} nonprofit 990`,
       }),
     )
   }

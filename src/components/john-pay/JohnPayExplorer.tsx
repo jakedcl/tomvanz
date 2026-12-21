@@ -116,7 +116,7 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
         <div className="jp-header-main">
           <h1 className="jp-title">Public Salary Search</h1>
           <p className="jp-lead">
-            Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits &amp; charities (IRS 990), and SEC.
+            Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits (990), and SEC.
           </p>
         </div>
         <ViewModeToggle mode={viewMode} onChange={setViewMode} />
@@ -173,7 +173,6 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             onDetail={setPayDetail}
             onPushDetail={pushPayDetail}
             onDataset={setDataset}
-            staticNonprofitEins={new Set(publicBundle.nonprofit.rows.map((r) => String(r.ein)))}
           />
         </>
       ) : null}

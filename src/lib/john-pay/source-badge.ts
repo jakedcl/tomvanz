@@ -7,7 +7,7 @@ export function sourceBadgeLabel(record: Pick<UnifiedSearchRecord, 'kind' | 'id'
   if (record.kind === 'federal-agency') return 'Federal Agency'
   if (record.kind === 'nyc') return 'NYC'
   if (record.kind === 'federal') return 'Federal'
-  if (record.kind === 'nonprofit') return 'Nonprofit'
+  if (record.kind === 'nonprofit') return 'NONPROFIT'
   if (record.kind === 'job') {
     if (record.id.startsWith('bls-job:') || record.badge === 'BLS') return 'BLS Job'
     return 'H-1B Job'
