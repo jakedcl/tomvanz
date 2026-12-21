@@ -1,7 +1,7 @@
 'use client'
 
 import {useEffect, useMemo, useState} from 'react'
-import {formatUsd} from '@/components/john-pay/format'
+import {formatUsd, formatUsdHourly} from '@/components/john-pay/format'
 import {SourceLine} from '@/components/john-pay/SourceLine'
 import {JOHN_PAY_DATA_BASE} from '@/lib/john-pay/john-pay-bundle'
 import type {PaySchedule, PayScheduleTrack} from '@/lib/john-pay/types'
@@ -61,7 +61,7 @@ function StepTable({track}: {track: PayScheduleTrack}) {
               <tr key={step.label} className={rowClass || undefined}>
                 <td>{step.label}</td>
                 {!isYos && track.steps.some((s) => s.hourly != null) ? (
-                  <td>{step.hourly != null ? formatUsd(step.hourly) : '—'}</td>
+                  <td>{step.hourly != null ? formatUsdHourly(step.hourly) : '—'}</td>
                 ) : null}
                 {track.steps.some((s) => s.monthly != null) ? (
                   <td>{step.monthly != null ? formatUsd(step.monthly) : '—'}</td>
@@ -165,10 +165,15 @@ export function PayScheduleDetail({schedule}: Props) {
             className="jp-schedule-select"
             value={variantId ?? ''}
             onChange={(e) => {
-              setVariantId(e.target.value)
+              const nextVariantId = e.target.value
+              setVariantId(nextVariantId)
               const nextTracks =
-                variants.find((v) => v.id === e.target.value)?.tracks ?? schedule.tracks
-              setTrackId(nextTracks[0]?.id ?? '')
+                variants.find((v) => v.id === nextVariantId)?.tracks ?? schedule.tracks
+              setTrackId(
+                trackId && nextTracks.some((t) => t.id === trackId)
+                  ? trackId
+                  : (nextTracks[0]?.id ?? ''),
+              )
             }}
           >
             {variants.map((v) => (

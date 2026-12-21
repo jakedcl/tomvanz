@@ -7,6 +7,17 @@ export function formatUsd(n: number | null | undefined): string {
   }).format(n)
 }
 
+/** Hourly base rates in pay schedule ladders (2 decimal places). */
+export function formatUsdHourly(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return '—'
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n)
+}
+
 export function formatVsMarket(companyMedian: number, blsMedian: number | null): string | null {
   if (blsMedian == null || blsMedian <= 0) return null
   const pct = Math.round(((companyMedian - blsMedian) / blsMedian) * 100)

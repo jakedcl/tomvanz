@@ -64,6 +64,14 @@ export function pickMarch2026TableHtml(html, tableClass = 'table') {
   return null
 }
 
+function oerEffectiveDateLine(picked, fallback = 'March 26, 2026') {
+  const cap = picked.caption.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  if (cap) return cap
+  const fromTable = /effective\s+(march\s+\d{1,2},?\s+\d{4})/i.exec(picked.html)?.[1]
+  if (fromTable) return fromTable.replace(/\s+/g, ' ').trim()
+  return fallback
+}
+
 function parseOerGradeHiringJobTable(tableHtml) {
   const rows = []
   const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi
@@ -453,7 +461,7 @@ export async function buildPefSchedule() {
     payMax,
     sourceUrl: SCHEDULE_SOURCES.pef,
     sourceLabel: 'NYS Office of Employee Relations · PEF schedules',
-    notes: `Effective ${picked.caption.replace(/<[^>]+>/g, ' ').trim()}. Published OER table lists hiring rate and job rate per grade.`,
+    notes: `Effective ${oerEffectiveDateLine(picked)}. Published OER table lists hiring rate and job rate per grade.`,
     tracks,
     searchText: 'ny state pef public employees federation salary grade ps&t',
     metroId: 'nyc',
@@ -596,6 +604,27 @@ export async function buildGsSchedule() {
   }
 }
 
+/** E-1 (and similar) charts repeat "<2" for the &lt;4 months rate — move it first as "&lt;4 mo". */
+function normalizeMilitaryPaySteps(steps) {
+  const strayIdx = steps.findIndex(
+    (s, i) =>
+      i > 0 &&
+      s.label === '<2' &&
+      s.monthly != null &&
+      steps[0]?.monthly != null &&
+      s.monthly < steps[0].monthly,
+  )
+  if (strayIdx < 0) return steps
+  const early = {...steps[strayIdx], label: '<4 mo', highlight: 'start'}
+  const tail = steps
+    .filter((_, i) => i !== strayIdx)
+    .map((s, i, arr) => ({
+      ...s,
+      highlight: i === arr.length - 1 ? 'top' : undefined,
+    }))
+  return [early, ...tail]
+}
+
 export async function buildMilitarySchedule() {
   const html = await fetchText(SCHEDULE_SOURCES.militaryPayChart, FETCH_UA)
   const series = extractGradeTables(html)
@@ -605,12 +634,13 @@ export async function buildMilitarySchedule() {
     const monthlies = series.get(grade) ?? []
     if (!monthlies.length) continue
     const gradeYos = yosByGrade.get(grade) ?? []
-    const steps = monthlies.map((monthly, i) => ({
+    let steps = monthlies.map((monthly, i) => ({
       label: gradeYos[i] ?? `YOS ${i}`,
       monthly,
       annual: Math.round(monthly * 12),
       highlight: i === 0 ? 'start' : i === monthlies.length - 1 ? 'top' : undefined,
     }))
+    steps = normalizeMilitaryPaySteps(steps)
     const role = grade.startsWith('E-')
       ? `Enlisted ${grade}`
       : grade.startsWith('W-')
