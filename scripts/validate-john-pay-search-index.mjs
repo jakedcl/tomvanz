@@ -1,0 +1,107 @@
+/**
+ * Ensures every row in search-unified.json resolves to backing dataset records.
+ * Run: node scripts/validate-john-pay-search-index.mjs
+ */
+import {readFile} from 'node:fs/promises'
+import path from 'node:path'
+import {OUT_DIR, socToOcc} from './john-pay-ingest-common.mjs'
+import {federalAgencyGroupKey} from './john-pay-agency-aliases.mjs'
+
+function socSix(soc) {
+  const d = String(soc).replace(/\D/g, '')
+  return d.length >= 6 ? d.slice(0, 6) : d.padStart(6, '0')
+}
+
+async function readJson(name) {
+  return JSON.parse(await readFile(path.join(OUT_DIR, name), 'utf8'))
+}
+
+function parseDetailKeySoc(detailKey) {
+  const idx = detailKey.indexOf('::')
+  if (idx < 0) return null
+  return detailKey.slice(0, idx).trim()
+}
+
+async function main() {
+  const unified = await readJson('search-unified.json')
+  const index = await readJson('index.json')
+  const bls = await readJson('bls-oews-snapshot.json')
+  const nyc = await readJson('nyc-payroll.json')
+  const federal = await readJson('federal-pay.json')
+  const nonprofit = await readJson('nonprofit-pay.json')
+  const sec = await readJson('sec-company-metrics.json')
+
+  const employers = new Set(index.employers.map((e) => e.id))
+  const h1bJobs = new Set(index.search.jobs.map((j) => j.key))
+  const nycKeys = new Set(nyc.rows.map((r) => `${r.agency}::${r.title}`))
+  const federalKeys = new Set(federal.rows.map((r) => r.key))
+  const nonprofitEins = new Set(nonprofit.rows.map((r) => String(r.ein)))
+  const secEmployers = new Set(sec.companies.map((c) => c.employerId))
+
+  const errors = []
+
+  for (const r of unified.records) {
+    const id = r.id
+    switch (r.kind) {
+      case 'company': {
+        if (!employers.has(r.detailKey)) errors.push(`company ${id}: missing employer ${r.detailKey}`)
+        break
+      }
+      case 'job': {
+        if (r.id.startsWith('bls-job:')) {
+          const six = r.id.slice('bls-job:'.length)
+          if (!bls.occupations?.[six]) errors.push(`bls-job ${id}: missing occupation ${six}`)
+          if (!bls.wages?.[`${six}:national`]?.median) {
+            errors.push(`bls-job ${id}: missing national wages for ${six}`)
+          }
+        } else if (!h1bJobs.has(r.detailKey)) {
+          errors.push(`h1b-job ${id}: missing search job key ${r.detailKey}`)
+        }
+        break
+      }
+      case 'nyc': {
+        if (!nycKeys.has(r.detailKey)) errors.push(`nyc ${id}: missing payroll row ${r.detailKey}`)
+        break
+      }
+      case 'nyc-agency': {
+        const rows = nyc.rows.filter((row) => row.agency === r.detailKey)
+        if (!rows.length) errors.push(`nyc-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'federal': {
+        if (!federalKeys.has(r.detailKey)) errors.push(`federal ${id}: missing key ${r.detailKey}`)
+        break
+      }
+      case 'federal-agency': {
+        const rows = federal.rows.filter(
+          (row) => federalAgencyGroupKey(row.agysub, row.agency) === r.detailKey,
+        )
+        if (!rows.length) errors.push(`federal-agency ${id}: no rows for agency ${r.detailKey}`)
+        break
+      }
+      case 'nonprofit': {
+        if (!nonprofitEins.has(r.detailKey)) errors.push(`nonprofit ${id}: missing ein ${r.detailKey}`)
+        break
+      }
+      case 'sec-company': {
+        if (!secEmployers.has(r.detailKey)) errors.push(`sec ${id}: missing employerId ${r.detailKey}`)
+        break
+      }
+      default:
+        errors.push(`unknown kind ${r.kind} on ${id}`)
+    }
+  }
+
+  if (errors.length) {
+    console.error('search-unified validation failed:', errors.length)
+    for (const e of errors.slice(0, 40)) console.error(' ', e)
+    if (errors.length > 40) console.error(`  …and ${errors.length - 40} more`)
+    process.exit(1)
+  }
+  console.log('search-unified validation OK:', unified.records.length, 'records')
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

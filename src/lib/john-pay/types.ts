@@ -1,0 +1,257 @@
+export type JohnPayMeta = {
+  dol: {
+    fiscalYear: number
+    quarter: number
+    sourceUrl: string
+    /** Human label, e.g. FY2026 Q3 */
+    label: string
+  }
+  filters: {
+    caseStatus: string
+    fullTimeOnly: boolean
+    annualSalaryRange: [number, number]
+    description: string
+  }
+  generatedAt: string
+  employerCount: number
+}
+
+export type EmployerRole = {
+  title: string
+  soc: string
+  socTitle?: string
+  filings: number
+  median: number
+  min: number
+  max: number
+  sampleCities: string[]
+}
+
+export type EmployerRecord = {
+  id: string
+  name: string
+  filings: number
+  median: number
+  p25: number
+  p75: number
+  topCities: string[]
+  roles: EmployerRole[]
+}
+
+export type SearchCompany = {id: string; name: string; filings: number}
+export type SearchJob = {key: string; title: string; soc: string; filings: number}
+
+export type JohnPayIndex = {
+  meta: JohnPayMeta
+  search: {
+    companies: SearchCompany[]
+    jobs: SearchJob[]
+  }
+  starterChips: {
+    companies: {id: string; label: string}[]
+    jobs: {key: string; label: string}[]
+  }
+  employers: EmployerRecord[]
+}
+
+export type BlsWageLadder = {
+  p10: number | null
+  p25: number | null
+  median: number | null
+  p75: number | null
+  p90: number | null
+  employment: number | null
+}
+
+export type PayCityEmployer = {id: string; name: string; filings: number; median: number}
+export type PayCityRole = {title: string; soc: string; filings: number; median: number}
+
+/** Compact filter tuples: [employerId or roleKey, filings, median] */
+export type PayCityRecord = {
+  id: string
+  city: string
+  state: string
+  label: string
+  lat: number
+  lng: number
+  filings: number
+  median: number
+  p25: number
+  p75: number
+  metroId?: string
+  topEmployers: PayCityEmployer[]
+  topRoles: PayCityRole[]
+  employerIndex: [string, number, number][]
+  roleIndex: [string, number, number][]
+}
+
+export type PayCitiesMap = {
+  meta: {
+    generatedAt: string
+    geocodeSource: string
+    uniqueWorksiteCities: number
+    geocodedCities: number
+    mappedCities: number
+    filingRowsInMap: number
+  }
+  cities: PayCityRecord[]
+}
+
+export type BeaRppSnapshot = {
+  generatedAt: string
+  year: number
+  sources: {metro: string; state: string}
+  metrosByCbsa: Record<string, number>
+  metrosById: Record<string, number>
+  statesByAbbr: Record<string, number>
+}
+
+export type UnifiedSearchKind =
+  | 'company'
+  | 'job'
+  | 'nyc'
+  | 'nyc-agency'
+  | 'federal'
+  | 'federal-agency'
+  | 'nonprofit'
+  | 'sec-company'
+
+export type UnifiedSearchRecord = {
+  id: string
+  kind: UnifiedSearchKind
+  title: string
+  subtitle: string | null
+  badge: string | null
+  pay: number | null
+  records: number | null
+  secondaryStat: number | null
+  secondaryLabel?: string | null
+  sortKeys: {
+    pay: number
+    volume: number
+    overtime?: number
+    ceoRatio?: number
+    revPerEmp?: number
+    title: string
+  }
+  detailKey: string
+  metroId?: string | null
+  searchText?: string
+}
+
+export type UnifiedSearchIndex = {
+  generatedAt: string
+  sources: Record<string, unknown>
+  countsByKind: Record<string, number>
+  records: UnifiedSearchRecord[]
+}
+
+export type NycPayrollRow = {
+  agency: string
+  title: string
+  headcount: number
+  avgBaseSalary: number
+  avgOvertime?: number
+  avgTotalPay?: number
+}
+
+export type FederalPayRow = {
+  key: string
+  agysub: string
+  occ: string
+  agency: string
+  occupation: string
+  headcount: number
+  avgSalary: number
+}
+
+export type NonprofitPayRow = {
+  ein: number
+  name: string
+  city?: string
+  state?: string
+  category?: string
+  filingYear?: number
+  totrevenue?: number
+  totfuncexpns?: number
+  compnsatncurrofcr?: number
+  officerCompLabel: string
+  pdfUrl?: string
+  searchKeywords?: string[]
+}
+
+export type SecCompanyMetrics = {
+  employerId: string
+  cik: string
+  label: string
+  filingYear?: number | null
+  revenue?: number | null
+  netIncome?: number | null
+  employees?: number | null
+  revPerEmp?: number | null
+  profitPerEmp?: number | null
+  source: string
+}
+
+export type JohnPayMapLayers = {
+  generatedAt: string
+  geocodeSource: string
+  metros: {id: string; label: string; lat: number; lng: number}[]
+  bls: {
+    occupations: {key: string; soc: string; title: string}[]
+    pointsByOccupationKey: Record<
+      string,
+      {
+        metroId: string
+        label: string
+        lat: number
+        lng: number
+        employment: number | null
+        p25: number | null
+        median: number
+        p75: number | null
+      }[]
+    >
+  }
+  nonprofitCities: {
+    id: string
+    label: string
+    lat: number
+    lng: number
+    nonprofits: {
+      ein: number
+      name: string
+      filingYear?: number | null
+      totrevenue?: number | null
+      compnsatncurrofcr?: number | null
+      officerCompLabel: string
+    }[]
+  }[]
+  nyc: {lat: number; lng: number; label: string}
+}
+
+export type BlsOewsSnapshot = {
+  release: {
+    year: string
+    period: string
+    source: string
+    fetchedAt: string
+  }
+  occupations: Record<
+    string,
+    {
+      soc: string
+      title: string
+    }
+  >
+  areas: Record<
+    string,
+    {
+      id: string
+      label: string
+      areaType: 'N' | 'M' | 'S'
+      areaCode: string
+    }
+  >
+  wages: Record<string, BlsWageLadder>
+}

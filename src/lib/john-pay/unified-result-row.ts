@@ -1,0 +1,132 @@
+import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
+import {formatUsd, formatUsdCompact, formatUsdShort} from '@/components/john-pay/format'
+import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
+
+export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 'badge'>): string {
+  if (record.kind === 'company' || record.kind === 'sec-company') return 'company'
+  if (record.kind === 'nyc' || record.kind === 'nyc-agency') return 'nyc'
+  if (record.kind === 'federal' || record.kind === 'federal-agency') return 'federal'
+  if (record.kind === 'nonprofit') return 'nonprofit'
+  if (record.kind === 'job') {
+    return record.id.startsWith('bls-job:') || record.badge === 'BLS' ? 'bls' : 'h1b'
+  }
+  return 'default'
+}
+
+export function formatVolumeLabel(kind: UnifiedSearchKind, count: number | null | undefined): string | null {
+  if (count == null || !Number.isFinite(count)) return null
+  const n = Math.round(count)
+  switch (kind) {
+    case 'nyc':
+    case 'nyc-agency':
+      return n === 1 ? '1 employee' : `${n.toLocaleString('en-US')} employees`
+    case 'federal':
+    case 'federal-agency':
+      return n === 1 ? '1 worker' : `${n.toLocaleString('en-US')} workers`
+    case 'job':
+      return n === 1 ? '1 U.S. job' : `${n.toLocaleString('en-US')} U.S. jobs`
+    case 'company':
+    case 'sec-company':
+      return n === 1 ? '1 H-1B filing' : `${n.toLocaleString('en-US')} H-1B filings`
+    default:
+      return null
+  }
+}
+
+function payCaption(record: UnifiedSearchRecord): string {
+  switch (record.kind) {
+    case 'nyc':
+    case 'nyc-agency':
+      return 'avg total pay'
+    case 'federal':
+    case 'federal-agency':
+      return 'avg salary'
+    case 'job':
+      return 'median base'
+    case 'nonprofit':
+      return 'officer & director comp'
+    case 'company':
+    case 'sec-company':
+      return 'median base'
+    default:
+      return ''
+  }
+}
+
+export function unifiedResultHeadline(record: UnifiedSearchRecord): {
+  value: string
+  caption: string
+} {
+  const revPerEmp = record.sortKeys.revPerEmp
+  if (record.kind === 'sec-company' && revPerEmp != null && revPerEmp > 0) {
+    return {value: formatUsdShort(revPerEmp), caption: 'rev / employee'}
+  }
+  if (
+    record.kind === 'company' &&
+    record.pay == null &&
+    revPerEmp != null &&
+    revPerEmp > 0
+  ) {
+    return {value: formatUsdShort(revPerEmp), caption: 'rev / employee'}
+  }
+
+  if (record.pay == null) {
+    return {value: '—', caption: ''}
+  }
+
+  const useCompact =
+    record.kind === 'nonprofit' ||
+    (record.pay >= 1_000_000 &&
+      record.kind !== 'nyc' &&
+      record.kind !== 'nyc-agency' &&
+      record.kind !== 'federal' &&
+      record.kind !== 'federal-agency')
+  return {
+    value: useCompact ? formatUsdCompact(record.pay) : formatUsd(record.pay),
+    caption: payCaption(record),
+  }
+}
+
+export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | null {
+  if (record.kind === 'nyc-agency' || record.kind === 'federal-agency') {
+    const agencyParts: string[] = []
+    const vol = formatVolumeLabel(record.kind, record.records)
+    if (vol) agencyParts.push(vol)
+    if (record.subtitle) agencyParts.push(record.subtitle)
+    if (
+      record.kind === 'nyc-agency' &&
+      record.secondaryStat != null &&
+      record.secondaryStat > 0
+    ) {
+      agencyParts.push(`avg OT ${formatUsdShort(record.secondaryStat)}`)
+    }
+    return agencyParts.length ? agencyParts.join(' · ') : null
+  }
+
+  const rowDisplay = formatUnifiedRecordDisplay(record)
+  const parts: string[] = []
+  if (rowDisplay.subtitle) parts.push(rowDisplay.subtitle)
+
+  if (record.kind === 'nyc' || record.kind === 'federal' || record.kind === 'job') {
+    const vol = formatVolumeLabel(record.kind, record.records)
+    if (vol) parts.push(vol)
+  }
+
+  if (record.kind === 'nonprofit' && record.records != null && record.records > 0) {
+    parts.push(`${formatUsdCompact(record.records)} revenue`)
+  }
+
+  if (record.kind === 'company' || record.kind === 'sec-company') {
+    if (record.secondaryLabel && record.secondaryLabel.includes('CEO ratio')) {
+      parts.push(record.secondaryLabel)
+    } else if (
+      record.secondaryLabel?.includes('rev/employee') &&
+      record.pay != null &&
+      record.sortKeys.revPerEmp
+    ) {
+      parts.push(record.secondaryLabel)
+    }
+  }
+
+  return parts.length ? parts.join(' · ') : null
+}
