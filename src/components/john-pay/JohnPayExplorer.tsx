@@ -8,7 +8,11 @@ import {federalAgencyGroupKey} from '@/lib/john-pay/agency-keys'
 import {starterChipsForDataset} from '@/lib/john-pay/starter-chips'
 import {
   DATASET_TAB_OPTIONS,
+  JOBS_SUBFILTER_OPTIONS,
+  NY_NJ_SUBFILTER_OPTIONS,
   type DatasetFilter,
+  type JobsSubFilter,
+  type NyNjSubFilter,
 } from '@/lib/john-pay/unified-search-logic'
 import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import type {
@@ -17,7 +21,10 @@ import type {
   JohnPayMapLayers,
   NonprofitPayRow,
   NycPayrollRow,
+  NyStateSalaryScheduleRow,
   PayCitiesMap,
+  PrevailingWageRow,
+  RegionalPayrollRow,
   SecCompanyMetrics,
   UnifiedSearchIndex,
   UnifiedSearchKind,
@@ -36,6 +43,16 @@ type DetailState = PayDetailState | null
 export type JohnPayPublicBundle = {
   unified: UnifiedSearchIndex
   nyc: {fiscalYear: number; sourceUrl: string; rows: NycPayrollRow[]}
+  mta: {balanceYear: number; sourceUrl: string; rows: RegionalPayrollRow[]}
+  panynj: {calendarYear: number; sourceUrl: string; rows: RegionalPayrollRow[]}
+  nj: {
+    stateYear: string
+    authorityYear: string
+    sources: {state: string; authorities: string}
+    rows: RegionalPayrollRow[]
+  }
+  prevailing: {sourceUrl: string; rows: PrevailingWageRow[]}
+  nyState: {fiscalYears: string; rows: NyStateSalaryScheduleRow[]}
   federal: {sourceLabel: string; rows: FederalPayRow[]}
   nonprofit: {sourceApi: string; rows: NonprofitPayRow[]}
   secMetrics: {companies: SecCompanyMetrics[]}
@@ -52,6 +69,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
   const [query, setQuery] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [dataset, setDataset] = useState<DatasetFilter>('all')
+  const [nyNjSub, setNyNjSub] = useState<NyNjSubFilter>('all')
+  const [jobsSub, setJobsSub] = useState<JobsSubFilter>('all')
   const [detail, setDetail] = useState<DetailState>(null)
   const [detailReturn, setDetailReturn] = useState<PayDetailState | null>(null)
 
@@ -92,6 +111,24 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
     }
     const nonprofitByEin = new Map(publicBundle.nonprofit.rows.map((r) => [String(r.ein), r]))
     const secByEmployerId = new Map(publicBundle.secMetrics.companies.map((c) => [c.employerId, c]))
+
+    const payrollMaps = (rows: RegionalPayrollRow[]) => {
+      const byKey = new Map<string, RegionalPayrollRow>()
+      const byAgency = new Map<string, RegionalPayrollRow[]>()
+      for (const row of rows) {
+        byKey.set(`${row.agency}::${row.title}`, row)
+        const list = byAgency.get(row.agency) ?? []
+        list.push(row)
+        byAgency.set(row.agency, list)
+      }
+      return {byKey, byAgency}
+    }
+    const mta = payrollMaps(publicBundle.mta.rows)
+    const panynj = payrollMaps(publicBundle.panynj.rows)
+    const nj = payrollMaps(publicBundle.nj.rows)
+    const prevailingById = new Map(publicBundle.prevailing.rows.map((r) => [r.id, r]))
+    const nyStateById = new Map(publicBundle.nyState.rows.map((r) => [r.id, r]))
+
     return {
       nycRows,
       nycByAgency,
@@ -99,6 +136,19 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
         fiscalYear: publicBundle.nyc.fiscalYear,
         sourceUrl: publicBundle.nyc.sourceUrl,
       },
+      mtaRows: mta.byKey,
+      mtaByAgency: mta.byAgency,
+      mtaMeta: publicBundle.mta,
+      panynjRows: panynj.byKey,
+      panynjByAgency: panynj.byAgency,
+      panynjMeta: publicBundle.panynj,
+      njRows: nj.byKey,
+      njByAgency: nj.byAgency,
+      njMeta: publicBundle.nj,
+      prevailingById,
+      prevailingSource: publicBundle.prevailing.sourceUrl,
+      nyStateById,
+      nyStateMeta: publicBundle.nyState,
       federalByKey,
       federalByAgency,
       federalSource: publicBundle.federal.sourceLabel,
@@ -116,7 +166,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
         <div className="jp-header-main">
           <h1 className="jp-title">Public Salary Search</h1>
           <p className="jp-lead">
-            Public pay snapshots: H-1B filings (DOL), U.S. jobs (BLS), NYC employees, federal executive agencies (OPM), nonprofits (990), and SEC.
+            Public pay only from official sources: H-1B (DOL), BLS jobs, NYC &amp; MTA payroll, Port Authority, NJ
+            state pay, NYC prevailing wages, NY State salary scales, federal agencies (OPM), nonprofits (990), and SEC.
           </p>
         </div>
         <ViewModeToggle mode={viewMode} onChange={setViewMode} />
@@ -136,6 +187,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
             onClick={() => {
               setDataset(d.id)
+              if (d.id !== 'nyc') setNyNjSub('all')
+              if (d.id !== 'job') setJobsSub('all')
               setPayDetail(null)
               setDetailReturn(null)
             }}
@@ -144,6 +197,50 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
           </button>
         ))}
       </div>
+
+      {viewMode === 'list' && dataset === 'nyc' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="NY / NJ source filters">
+          {NY_NJ_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                nyNjSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+              }
+              aria-pressed={nyNjSub === opt.id}
+              onClick={() => {
+                setNyNjSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {viewMode === 'list' && dataset === 'job' ? (
+        <div className="jp-subfilter-row jp-scroll-hide" role="group" aria-label="Jobs and trades filters">
+          {JOBS_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={
+                jobsSub === opt.id ? 'jp-subfilter-pill jp-subfilter-pill-active' : 'jp-subfilter-pill'
+              }
+              aria-pressed={jobsSub === opt.id}
+              onClick={() => {
+                setJobsSub(opt.id)
+                setPayDetail(null)
+                setDetailReturn(null)
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {viewMode === 'list' ? (
         <>
@@ -168,6 +265,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
             lookups={lookups}
             query={query}
             dataset={dataset}
+            nyNjSub={nyNjSub}
+            jobsSub={jobsSub}
             detail={detail}
             detailReturn={detailReturn}
             onDetail={setPayDetail}
@@ -220,7 +319,8 @@ export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Pro
 
       <footer className="jp-footer">
         <p>
-          Nominal base pay where noted · DOL, BLS, BEA, NYC Open Data, OPM FedScope, ProPublica 990, SEC
+          Figures from official feeds only · DOL, BLS, BEA, NYC/NY Open Data, PANYNJ, NJ Open Data, NYC Comptroller,
+          NY OER, OPM FedScope, ProPublica 990, SEC
         </p>
       </footer>
     </div>

@@ -8,8 +8,8 @@ import {
 } from '@/components/john-pay/display'
 import {formatUsd, formatUsdShort} from '@/components/john-pay/format'
 import {SourceLine} from '@/components/john-pay/SourceLine'
-import type {FederalPayRow, NycPayrollRow} from '@/lib/john-pay/types'
-import {useMemo, useState} from 'react'
+import type {FederalPayRow, NycPayrollRow, RegionalPayrollRow} from '@/lib/john-pay/types'
+import {useMemo, useState, type ReactNode} from 'react'
 
 const INITIAL_ROLES = 14
 
@@ -33,7 +33,18 @@ type FederalProps = {
   onOpenFederalRole: (detailKey: string) => void
 }
 
-type Props = NycProps | FederalProps
+type PayrollProps = {
+  variant: 'payroll'
+  agencyKey: string
+  rows: RegionalPayrollRow[]
+  sourceLine: ReactNode
+  roleFilter: string
+  onRoleFilter: (v: string) => void
+  onOpenPayrollRole: (detailKey: string) => void
+  formatTitle?: (title: string) => string
+}
+
+type Props = NycProps | FederalProps | PayrollProps
 
 export function AgencyPanel(props: Props) {
   const [showAllRoles, setShowAllRoles] = useState(false)
@@ -44,7 +55,7 @@ export function AgencyPanel(props: Props) {
     let paySum = 0
     let otSum = 0
     let roleCount = 0
-    if (props.variant === 'nyc') {
+    if (props.variant === 'nyc' || props.variant === 'payroll') {
       const rows = props.rows
       roleCount = rows.length
       for (const row of rows) {
@@ -64,14 +75,18 @@ export function AgencyPanel(props: Props) {
       }
     }
     const avgPay = headcount > 0 ? paySum / headcount : 0
-    const avgOt = props.variant === 'nyc' && headcount > 0 ? otSum / headcount : 0
+    const avgOt = (props.variant === 'nyc' || props.variant === 'payroll') && headcount > 0 ? otSum / headcount : 0
     return {headcount, avgPay, avgOt, roleCount}
   }, [props.rows, props.variant])
 
   const sortedRoles = useMemo((): (NycPayrollRow | FederalPayRow)[] => {
     const q = props.roleFilter.trim().toLowerCase()
-    if (props.variant === 'nyc') {
+    if (props.variant === 'nyc' || props.variant === 'payroll') {
       const list = [...props.rows]
+      const titleFmt =
+        props.variant === 'payroll'
+          ? props.formatTitle ?? ((t: string) => t)
+          : formatNycJobTitle
       list.sort((a, b) => {
         const pa = a.avgTotalPay ?? a.avgBaseSalary
         const pb = b.avgTotalPay ?? b.avgBaseSalary
@@ -80,8 +95,7 @@ export function AgencyPanel(props: Props) {
       if (!q) return list
       return list.filter(
         (row) =>
-          row.title.toLowerCase().includes(q) ||
-          formatNycJobTitle(row.title).toLowerCase().includes(q),
+          row.title.toLowerCase().includes(q) || titleFmt(row.title).toLowerCase().includes(q),
       )
     }
     const list = [...props.rows]
@@ -99,10 +113,12 @@ export function AgencyPanel(props: Props) {
   const title =
     props.variant === 'nyc'
       ? formatNycAgencyLabel(props.agencyKey)
-      : formatFederalAgencyLabel(props.agencyKey)
+      : props.variant === 'payroll'
+        ? props.agencyKey
+        : formatFederalAgencyLabel(props.agencyKey)
 
   const headcountLabel =
-    props.variant === 'nyc'
+    props.variant === 'nyc' || props.variant === 'payroll'
       ? stats.headcount === 1
         ? '1 employee'
         : `${stats.headcount.toLocaleString('en-US')} employees`
@@ -118,18 +134,22 @@ export function AgencyPanel(props: Props) {
 
       {props.variant === 'nyc' ? (
         <SourceLine>Source: NYC Open Data payroll · fiscal year {props.fiscalYear}</SourceLine>
+      ) : props.variant === 'payroll' ? (
+        <SourceLine>{props.sourceLine}</SourceLine>
       ) : (
         <SourceLine>{props.sourceLabel}</SourceLine>
       )}
 
       <div className="jp-hero">
         <p className="jp-hero-label">
-          {props.variant === 'nyc' ? 'Weighted avg total pay' : 'Weighted avg salary'}
+          {props.variant === 'nyc' || props.variant === 'payroll'
+            ? 'Weighted avg total pay'
+            : 'Weighted avg salary'}
         </p>
         <p className="jp-hero-value jp-tabular">{formatUsd(stats.avgPay)}</p>
         <p className="jp-hero-sub jp-muted jp-tabular">
           {headcountLabel} · {stats.roleCount === 1 ? '1 role' : `${stats.roleCount} roles`}
-          {props.variant === 'nyc' && stats.avgOt > 0
+          {(props.variant === 'nyc' || props.variant === 'payroll') && stats.avgOt > 0
             ? ` · avg OT ${formatUsdShort(stats.avgOt)}`
             : ''}
         </p>
@@ -148,18 +168,26 @@ export function AgencyPanel(props: Props) {
 
       <ul className="jp-role-list jp-agency-role-list">
         {visibleRoles.map((row) => {
-          if (props.variant === 'nyc') {
+          if (props.variant === 'nyc' || props.variant === 'payroll') {
             const r = row as NycPayrollRow
             const total = r.avgTotalPay ?? r.avgBaseSalary
+            const titleFmt =
+              props.variant === 'payroll'
+                ? (props as PayrollProps).formatTitle ?? ((t: string) => t)
+                : formatNycJobTitle
+            const openRole =
+              props.variant === 'nyc'
+                ? () => props.onOpenNycRole(`${r.agency}::${r.title}`)
+                : () => (props as PayrollProps).onOpenPayrollRole(`${r.agency}::${r.title}`)
             return (
               <li key={`${r.agency}::${r.title}`}>
                 <button
                   type="button"
                   className="jp-role-row jp-agency-role-row"
-                  onClick={() => props.onOpenNycRole(`${r.agency}::${r.title}`)}
+                  onClick={openRole}
                 >
                   <div className="jp-role-main">
-                    <h3 className="jp-role-title">{formatNycJobTitle(r.title)}</h3>
+                    <h3 className="jp-role-title">{titleFmt(r.title)}</h3>
                     <p className="jp-muted jp-role-meta">
                       {formatUsdShort(r.avgBaseSalary)} base
                       {r.avgOvertime != null && r.avgOvertime > 0

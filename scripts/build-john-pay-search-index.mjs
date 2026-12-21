@@ -55,6 +55,11 @@ async function main() {
   const secMetrics = await readJson('sec-company-metrics.json').catch(() => ({companies: []}))
   const bea = await readJson('bea-rpp.json').catch(() => null)
   const nyc = await readJson('nyc-payroll.json').catch(() => ({rows: []}))
+  const mta = await readJson('mta-payroll.json').catch(() => ({rows: []}))
+  const panynj = await readJson('panynj-payroll.json').catch(() => ({rows: []}))
+  const nj = await readJson('nj-payroll.json').catch(() => ({rows: []}))
+  const prevailing = await readJson('nyc-prevailing-wage.json').catch(() => ({rows: []}))
+  const nyState = await readJson('ny-state-salary-schedules.json').catch(() => ({rows: []}))
   const federal = await readJson('federal-pay.json').catch(() => ({rows: []}))
   const nonprofits = await readJson('nonprofit-pay.json').catch(() => ({rows: []}))
 
@@ -273,6 +278,130 @@ async function main() {
     )
   }
 
+  function indexPayrollBundle(bundle, prefix, rowKind, agencyKind, badge, searchExtra) {
+    const rows = bundle.rows ?? []
+    const byAgency = new Map()
+    for (const row of rows) {
+      if (!byAgency.has(row.agency)) byAgency.set(row.agency, [])
+      byAgency.get(row.agency).push(row)
+    }
+    for (const [agency, agencyRows] of byAgency) {
+      let headcount = 0
+      let paySum = 0
+      let otSum = 0
+      for (const row of agencyRows) {
+        headcount += row.headcount
+        const pay = row.avgTotalPay ?? row.avgBaseSalary
+        paySum += pay * row.headcount
+        otSum += (row.avgOvertime ?? 0) * row.headcount
+      }
+      const avgPay = headcount > 0 ? Math.round(paySum / headcount) : 0
+      const avgOt = headcount > 0 ? Math.round(otSum / headcount) : 0
+      const roleCount = agencyRows.length
+      records.push(
+        compactRecord({
+          id: `${prefix}-agency:${slugify(agency)}`,
+          kind: agencyKind,
+          title: agency,
+          subtitle: roleCount === 1 ? '1 role' : `${roleCount.toLocaleString('en-US')} roles`,
+          badge: `${badge} Agency`,
+          pay: avgPay,
+          records: headcount,
+          secondaryStat: avgOt > 0 ? avgOt : null,
+          secondaryLabel: avgOt > 0 ? `Avg OT ${Math.round(avgOt / 1000)}k` : null,
+          sortKeys: {
+            pay: avgPay,
+            volume: headcount,
+            overtime: avgOt,
+            title: agency.toLowerCase(),
+          },
+          detailKey: agency,
+          metroId: 'nyc',
+          searchText: `${agency} ${searchExtra} agency payroll`,
+        }),
+      )
+    }
+    for (const row of rows) {
+      const slug = slugify(`${row.agency}-${row.title}`)
+      records.push(
+        compactRecord({
+          id: `${prefix}:${slug}`,
+          kind: rowKind,
+          title: row.title,
+          subtitle: row.agency,
+          badge,
+          pay: row.avgTotalPay ?? row.avgBaseSalary,
+          records: row.headcount,
+          secondaryStat: row.avgOvertime ?? null,
+          secondaryLabel:
+            row.avgOvertime > 0 ? `Avg OT +$${Math.round(row.avgOvertime / 1000)}k` : null,
+          sortKeys: {
+            pay: row.avgTotalPay ?? row.avgBaseSalary,
+            volume: row.headcount,
+            overtime: row.avgOvertime ?? 0,
+            title: row.title.toLowerCase(),
+          },
+          detailKey: `${row.agency}::${row.title}`,
+          metroId: 'nyc',
+          searchText: `${row.title} ${row.agency} ${searchExtra} payroll`,
+        }),
+      )
+    }
+  }
+
+  indexPayrollBundle(mta, 'mta', 'mta', 'mta-agency', 'MTA', 'mta nyct lirr')
+  indexPayrollBundle(panynj, 'panynj', 'panynj', 'panynj-agency', 'Port Authority', 'panynj')
+  indexPayrollBundle(nj, 'nj', 'nj', 'nj-agency', 'NJ', 'nj transit turnpike')
+
+  for (const row of prevailing.rows ?? []) {
+    records.push(
+      compactRecord({
+        id: `prevailing:${row.id}`,
+        kind: 'prevailing-wage',
+        title: row.trade,
+        subtitle: row.scheduleLabel,
+        badge: 'NYC Prevailing',
+        pay: row.hourlyTotal,
+        records: row.annualFte2080,
+        secondaryStat: row.hourlyBase,
+        secondaryLabel: `$${row.hourlyBase}/hr base`,
+        sortKeys: {
+          pay: row.hourlyTotal,
+          volume: row.annualFte2080,
+          title: row.trade.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.trade} prevailing wage nyc comptroller electrician plumber oiler`,
+      }),
+    )
+  }
+
+  for (const row of nyState.rows ?? []) {
+    const pay = row.step1Pay ?? row.jobRatePay ?? null
+    records.push(
+      compactRecord({
+        id: `ny-state:${row.id}`,
+        kind: 'ny-state-schedule',
+        title: row.title,
+        subtitle: row.bargainingUnit,
+        badge: 'NY State',
+        pay,
+        records: row.jobRatePay,
+        secondaryStat: row.jobRatePay,
+        secondaryLabel: row.jobRatePay ? `Job rate ${row.jobRatePay.toLocaleString()}` : null,
+        sortKeys: {
+          pay: pay ?? 0,
+          volume: row.jobRatePay ?? 0,
+          title: row.title.toLowerCase(),
+        },
+        detailKey: row.id,
+        metroId: 'nyc',
+        searchText: `${row.title} ${row.bargainingUnit} ny state salary schedule pef csea trooper`,
+      }),
+    )
+  }
+
   for (const row of federal.rows ?? []) {
     const slug = slugify(`${row.agysub}-${row.occ}`)
     records.push(
@@ -366,6 +495,11 @@ async function main() {
       bls: bls.release?.source,
       bea: bea?.sources ?? null,
       nyc: nyc.sourceUrl ?? null,
+      mta: mta.sourceUrl ?? null,
+      panynj: panynj.sourceUrl ?? null,
+      nj: nj.sources ?? null,
+      prevailing: prevailing.sourceUrl ?? null,
+      nyState: nyState.sources ?? null,
       federal: federal.sourceZipUrl ?? null,
       nonprofit: nonprofits.sourceApi ?? null,
       sec: secMetrics.source ?? null,
@@ -381,6 +515,10 @@ async function main() {
   for (const r of records) {
     const extra = []
     const blob = `${r.title} ${r.subtitle ?? ''} ${r.searchText ?? ''}`.toLowerCase()
+    if (blob.includes('lirr')) extra.push('lirr', 'mta')
+    if (blob.includes('metro-north')) extra.push('metro-north', 'mta')
+    if (blob.includes('nj transit')) extra.push('nj transit')
+    if (blob.includes('port authority')) extra.push('port authority', 'panynj')
     if (blob.includes('police department')) extra.push('nypd')
     if (blob.includes('fire department') || blob.includes('firefighter')) extra.push('fdny')
     if (blob.includes('consolidated edison') || blob.includes('con ed')) extra.push('con ed', 'consolidated edison')

@@ -5,8 +5,20 @@ import type {UnifiedSearchKind, UnifiedSearchRecord} from '@/lib/john-pay/types'
 export function sourcePillKey(record: Pick<UnifiedSearchRecord, 'kind' | 'id' | 'badge'>): string {
   if (record.kind === 'company' || record.kind === 'sec-company') return 'company'
   if (record.kind === 'nyc' || record.kind === 'nyc-agency') return 'nyc'
+  if (
+    record.kind === 'mta' ||
+    record.kind === 'mta-agency' ||
+    record.kind === 'panynj' ||
+    record.kind === 'panynj-agency' ||
+    record.kind === 'nj' ||
+    record.kind === 'nj-agency' ||
+    record.kind === 'ny-state-schedule'
+  ) {
+    return 'nyc'
+  }
   if (record.kind === 'federal' || record.kind === 'federal-agency') return 'federal'
   if (record.kind === 'nonprofit') return 'nonprofit'
+  if (record.kind === 'prevailing-wage') return 'bls'
   if (record.kind === 'job') {
     return record.id.startsWith('bls-job:') || record.badge === 'BLS' ? 'bls' : 'h1b'
   }
@@ -19,12 +31,20 @@ export function formatVolumeLabel(kind: UnifiedSearchKind, count: number | null 
   switch (kind) {
     case 'nyc':
     case 'nyc-agency':
+    case 'mta':
+    case 'mta-agency':
+    case 'panynj':
+    case 'panynj-agency':
+    case 'nj':
+    case 'nj-agency':
       return n === 1 ? '1 employee' : `${n.toLocaleString('en-US')} employees`
     case 'federal':
     case 'federal-agency':
       return n === 1 ? '1 worker' : `${n.toLocaleString('en-US')} workers`
     case 'job':
       return n === 1 ? '1 U.S. job' : `${n.toLocaleString('en-US')} U.S. jobs`
+    case 'prevailing-wage':
+      return n != null ? '2,080 hr FTE' : null
     case 'company':
     case 'sec-company':
       return n === 1 ? '1 H-1B filing' : `${n.toLocaleString('en-US')} H-1B filings`
@@ -37,7 +57,17 @@ function payCaption(record: UnifiedSearchRecord): string {
   switch (record.kind) {
     case 'nyc':
     case 'nyc-agency':
+    case 'mta':
+    case 'mta-agency':
+    case 'panynj':
+    case 'panynj-agency':
+    case 'nj':
+    case 'nj-agency':
       return 'avg total pay'
+    case 'prevailing-wage':
+      return 'hourly package'
+    case 'ny-state-schedule':
+      return 'Step 1 scale'
     case 'federal':
     case 'federal-agency':
       return 'avg salary'
@@ -88,13 +118,22 @@ export function unifiedResultHeadline(record: UnifiedSearchRecord): {
 }
 
 export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | null {
-  if (record.kind === 'nyc-agency' || record.kind === 'federal-agency') {
+  if (
+    record.kind === 'nyc-agency' ||
+    record.kind === 'mta-agency' ||
+    record.kind === 'panynj-agency' ||
+    record.kind === 'nj-agency' ||
+    record.kind === 'federal-agency'
+  ) {
     const agencyParts: string[] = []
     const vol = formatVolumeLabel(record.kind, record.records)
     if (vol) agencyParts.push(vol)
     if (record.subtitle) agencyParts.push(record.subtitle)
     if (
-      record.kind === 'nyc-agency' &&
+      (record.kind === 'nyc-agency' ||
+        record.kind === 'mta-agency' ||
+        record.kind === 'panynj-agency' ||
+        record.kind === 'nj-agency') &&
       record.secondaryStat != null &&
       record.secondaryStat > 0
     ) {
@@ -107,13 +146,22 @@ export function unifiedResultMetaLine(record: UnifiedSearchRecord): string | nul
   const parts: string[] = []
   if (rowDisplay.subtitle) parts.push(rowDisplay.subtitle)
 
-  if (record.kind === 'nyc' || record.kind === 'federal' || record.kind === 'job') {
+  if (
+    record.kind === 'nyc' ||
+    record.kind === 'mta' ||
+    record.kind === 'panynj' ||
+    record.kind === 'nj' ||
+    record.kind === 'federal' ||
+    record.kind === 'job' ||
+    record.kind === 'prevailing-wage'
+  ) {
     const vol = formatVolumeLabel(record.kind, record.records)
     if (vol) parts.push(vol)
   }
 
   if (record.kind === 'nonprofit' && record.records != null && record.records > 0) {
-    parts.push(`${formatUsdCompact(record.records)} revenue`)
+    const subtitleHasRevenue = (record.subtitle ?? '').toLowerCase().includes('revenue')
+    if (!subtitleHasRevenue) parts.push(`${formatUsdCompact(record.records)} revenue`)
   }
 
   if (record.kind === 'company' || record.kind === 'sec-company') {

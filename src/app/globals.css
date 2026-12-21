@@ -832,6 +832,47 @@ html:has(.john-pay-page) body {
   border-radius: 1px 1px 0 0;
 }
 
+.jp-subfilter-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.35rem 0 0.6rem;
+  margin: -0.15rem 0 0.35rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.jp-subfilter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.jp-subfilter-pill {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jp-subfilter-pill:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.jp-subfilter-pill-active {
+  color: #ffffff;
+  border-color: rgba(147, 197, 253, 0.45);
+  background: rgba(147, 197, 253, 0.12);
+}
+
 .jp-switch {
   display: inline-flex;
   align-items: center;

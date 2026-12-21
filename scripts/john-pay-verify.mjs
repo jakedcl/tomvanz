@@ -14,6 +14,23 @@ const validate = spawnSync('node', ['scripts/validate-john-pay-search-index.mjs'
 })
 if (validate.status !== 0) process.exit(validate.status ?? 1)
 
+const batchCounts = spawnSync(
+  'node',
+  [
+    '-e',
+    `import {readFileSync} from 'fs';
+const dir='src/data/john-pay';
+const files=['mta-payroll.json','panynj-payroll.json','nj-payroll.json','nyc-prevailing-wage.json','ny-state-salary-schedules.json'];
+for (const f of files) {
+  const j=JSON.parse(readFileSync(dir+'/'+f,'utf8'));
+  const extra=j.stats?JSON.stringify(j.stats):'';
+  console.log('  batch1',f.replace('.json',''),'rows:',(j.rows??[]).length,extra);
+}`,
+  ],
+  {cwd: repoRoot, stdio: 'inherit', shell: false},
+)
+if (batchCounts.status !== 0) process.exit(batchCounts.status ?? 1)
+
 const port = process.env.PORT || '3040'
 const base = `http://127.0.0.1:${port}/john/pay`
 
@@ -247,7 +264,7 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
-  for (const tabName of ['Companies', 'Jobs', 'Federal', 'Nonprofits', 'NYC']) {
+  for (const tabName of ['Companies', 'Jobs & Trades', 'Federal', 'Nonprofits', 'NY / NJ']) {
     await assertStep(`dataset tab ${tabName}`, async () => {
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.waitForTimeout(200)
@@ -277,12 +294,12 @@ async function runViewport(browser, width, height, label) {
       await mapTab('Companies', async () => {
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('Jobs', async () => {
+      await mapTab('Jobs & Trades', async () => {
         await page.locator('#jp-map-bls-job').waitFor()
         await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
       })
-      await mapTab('NYC', async () => {
+      await mapTab('NY / NJ', async () => {
         await page.getByText(/NYC titles/i).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
         const canvas = page.locator('.jp-map-canvas')

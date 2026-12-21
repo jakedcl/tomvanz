@@ -9,6 +9,9 @@ import {
   FederalPayDetail,
   NonprofitDetail,
   NycPayrollDetail,
+  NyStateScheduleDetail,
+  PrevailingWageDetail,
+  RegionalPayrollDetail,
   SecCompanyDetail,
 } from '@/components/john-pay/PublicDatasetPanels'
 import {formatUnifiedRecordDisplay} from '@/lib/john-pay/format-unified-display'
@@ -24,8 +27,11 @@ import {
   balancedHomeMix,
   DATASET_TAB_OPTIONS,
   filterRecords,
+  nyNjKindsIncludeOvertime,
   sortRecords,
   type DatasetFilter,
+  type JobsSubFilter,
+  type NyNjSubFilter,
   type SortMode,
 } from '@/lib/john-pay/unified-search-logic'
 import type {
@@ -33,9 +39,11 @@ import type {
   JohnPayIndex,
   NonprofitPayRow,
   NycPayrollRow,
+  NyStateSalaryScheduleRow,
+  PrevailingWageRow,
+  RegionalPayrollRow,
   SecCompanyMetrics,
   UnifiedSearchIndex,
-  UnifiedSearchKind,
   UnifiedSearchRecord,
 } from '@/lib/john-pay/types'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
@@ -57,6 +65,23 @@ type PublicLookups = {
   nonprofitByEin: Map<string, NonprofitPayRow>
   nonprofitApi: string
   secByEmployerId: Map<string, SecCompanyMetrics>
+  mtaRows: Map<string, RegionalPayrollRow>
+  mtaByAgency: Map<string, RegionalPayrollRow[]>
+  mtaMeta: {balanceYear: number; sourceUrl: string}
+  panynjRows: Map<string, RegionalPayrollRow>
+  panynjByAgency: Map<string, RegionalPayrollRow[]>
+  panynjMeta: {calendarYear: number; sourceUrl: string}
+  njRows: Map<string, RegionalPayrollRow>
+  njByAgency: Map<string, RegionalPayrollRow[]>
+  njMeta: {
+    stateYear: string
+    authorityYear: string
+    sources: {state: string; authorities: string}
+  }
+  prevailingById: Map<string, PrevailingWageRow>
+  prevailingSource: string
+  nyStateById: Map<string, NyStateSalaryScheduleRow>
+  nyStateMeta: {fiscalYears: string}
 }
 
 type Props = {
@@ -65,6 +90,8 @@ type Props = {
   lookups: PublicLookups
   query: string
   dataset: DatasetFilter
+  nyNjSub: NyNjSubFilter
+  jobsSub: JobsSubFilter
   detail: DetailState
   detailReturn: PayDetailState | null
   onDetail: (d: DetailState) => void
@@ -78,6 +105,8 @@ export function UnifiedSearchView({
   lookups,
   query,
   dataset,
+  nyNjSub,
+  jobsSub,
   detail,
   detailReturn,
   onDetail,
@@ -89,7 +118,7 @@ export function UnifiedSearchView({
     Record<string, {visibleCount: number; homeExpanded: boolean}>
   >({})
 
-  const listResetKey = `${dataset}\0${query}\0${sort}`
+  const listResetKey = `${dataset}\0${nyNjSub}\0${jobsSub}\0${query}\0${sort}`
   const pagination = paginationByListKey[listResetKey] ?? {
     visibleCount: RESULTS_PAGE_SIZE,
     homeExpanded: false,
@@ -124,7 +153,7 @@ export function UnifiedSearchView({
       {id: 'pay', label: 'Highest pay'},
       {id: 'volume', label: 'Most records'},
     ]
-    if (dataset === 'nyc' || dataset === 'all') base.push({id: 'overtime', label: 'Highest overtime'})
+    if (nyNjKindsIncludeOvertime(dataset)) base.push({id: 'overtime', label: 'Highest overtime'})
     if (dataset === 'company' || dataset === 'all')
       base.push({id: 'ceoRatio', label: 'CEO pay ratio'}, {id: 'revPerEmp', label: 'Rev / employee'})
     return base
@@ -147,7 +176,7 @@ export function UnifiedSearchView({
     DATASET_TAB_OPTIONS.find((t) => t.id === dataset)?.label ?? 'this tab'
 
   const {totalCount, visibleList, isCuratedHome} = useMemo(() => {
-    const filtered = filterRecords(unified.records, dataset, query)
+    const filtered = filterRecords(unified.records, dataset, query, {nyNjSub, jobsSub})
     const sorted = sortRecords(filtered, sort)
     const ranked = query.trim() ? rankAgencyAliasFirst(sorted, query) : sorted
     const total = ranked.length
@@ -162,12 +191,12 @@ export function UnifiedSearchView({
       visibleList: ranked.slice(0, visibleCount),
       isCuratedHome: false,
     }
-  }, [unified.records, dataset, query, sort, visibleCount, homeExpanded])
+  }, [unified.records, dataset, nyNjSub, jobsSub, query, sort, visibleCount, homeExpanded])
 
   const allTabMatchCount = useMemo(() => {
     if (!query.trim() || dataset === 'all' || totalCount > 0) return 0
-    return filterRecords(unified.records, 'all', query).length
-  }, [unified.records, dataset, query, totalCount])
+    return filterRecords(unified.records, 'all', query, {nyNjSub, jobsSub}).length
+  }, [unified.records, dataset, nyNjSub, jobsSub, query, totalCount])
 
   const showMoreResults = useCallback(() => {
     if (isCuratedHome) patchPagination({homeExpanded: true})
@@ -488,6 +517,102 @@ function DetailBody({
         sourceUrl={lookups.nycMeta.sourceUrl}
       />
     )
+  }
+
+  if (detail.kind === 'mta-agency') {
+    const rows = lookups.mtaByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Agency not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="payroll"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        sourceLine={`MTA payroll · calendar year ${lookups.mtaMeta.balanceYear} (NY Open Data)`}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenPayrollRole={(detailKey) => onDetail({kind: 'mta', detailKey})}
+      />
+    )
+  }
+
+  if (detail.kind === 'mta') {
+    const row = lookups.mtaRows.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Payroll row not found.</p>
+    return (
+      <RegionalPayrollDetail
+        row={row}
+        sourceLine={`MTA payroll · ${lookups.mtaMeta.balanceYear} · NY Open Data`}
+      />
+    )
+  }
+
+  if (detail.kind === 'panynj-agency') {
+    const rows = lookups.panynjByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Agency not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="payroll"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        sourceLine={`Port Authority of NY & NJ · ${lookups.panynjMeta.calendarYear} YTD (Q4 official XLSX)`}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenPayrollRole={(detailKey) => onDetail({kind: 'panynj', detailKey})}
+      />
+    )
+  }
+
+  if (detail.kind === 'panynj') {
+    const row = lookups.panynjRows.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Payroll row not found.</p>
+    return (
+      <RegionalPayrollDetail
+        row={row}
+        sourceLine={`Port Authority official payroll · ${lookups.panynjMeta.calendarYear} YTD`}
+      />
+    )
+  }
+
+  if (detail.kind === 'nj-agency') {
+    const rows = lookups.njByAgency.get(detail.detailKey) ?? []
+    if (!rows.length) return <p className="jp-muted">Agency not found.</p>
+    return (
+      <AgencyPanel
+        key={detail.detailKey}
+        variant="payroll"
+        agencyKey={detail.detailKey}
+        rows={rows}
+        sourceLine={`NJ Open Data · state ${lookups.njMeta.stateYear} YTD · authorities ${lookups.njMeta.authorityYear} Q2`}
+        roleFilter={roleFilter}
+        onRoleFilter={onRoleFilter}
+        onOpenPayrollRole={(detailKey) => onDetail({kind: 'nj', detailKey})}
+      />
+    )
+  }
+
+  if (detail.kind === 'nj') {
+    const row = lookups.njRows.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Payroll row not found.</p>
+    return (
+      <RegionalPayrollDetail
+        row={row}
+        sourceLine={`NJ official public payroll · state agencies & authorities`}
+      />
+    )
+  }
+
+  if (detail.kind === 'prevailing-wage') {
+    const row = lookups.prevailingById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Prevailing wage row not found.</p>
+    return <PrevailingWageDetail row={row} sourceUrl={lookups.prevailingSource} />
+  }
+
+  if (detail.kind === 'ny-state-schedule') {
+    const row = lookups.nyStateById.get(detail.detailKey)
+    if (!row) return <p className="jp-muted">Salary schedule not found.</p>
+    return <NyStateScheduleDetail row={row} />
   }
 
   if (detail.kind === 'federal') {

@@ -47,5 +47,21 @@ export function formatUnifiedRecordDisplay(
       subtitle: record.subtitle,
     }
   }
+  if (record.kind === 'prevailing-wage') {
+    return {title: record.title, subtitle: record.subtitle}
+  }
+  if (record.kind === 'ny-state-schedule') {
+    return {title: record.title, subtitle: record.subtitle}
+  }
+  if (
+    record.kind === 'mta' ||
+    record.kind === 'panynj' ||
+    record.kind === 'nj' ||
+    record.kind === 'mta-agency' ||
+    record.kind === 'panynj-agency' ||
+    record.kind === 'nj-agency'
+  ) {
+    return {title: record.title, subtitle: record.subtitle}
+  }
   return {title: record.title, subtitle: record.subtitle}
 }
