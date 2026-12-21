@@ -25,6 +25,7 @@ import {
 } from './john-pay-company-match.mjs'
 import {PRIORITY_SOCS} from './john-pay-bls-occupations.mjs'
 import {formatNonprofitRevenueLabel} from './john-pay-nonprofit-meta.mjs'
+import {dedupeUnifiedSearchRecords} from './john-pay-dedupe.mjs'
 
 async function readJson(name) {
   const p = path.join(OUT_DIR, name)
@@ -994,6 +995,7 @@ async function main() {
       sec: secMetrics.source ?? null,
       secExec: batch3Exec.sourceUrl ?? null,
       unionScales: batch3Unions.sources ?? null,
+      paySchedules: paySchedules.sources ?? null,
       njPrevailing: batch3NjPrev.sourceUrl ?? null,
       sports: 'lazy:/john-pay/sports-search-slim.json',
       healthcareOpenPayments: healthcareOpen.sourceUrl ?? null,
@@ -1031,6 +1033,24 @@ async function main() {
     if (extra.length) {
       r.searchText = `${r.searchText ?? blob} ${extra.join(' ')}`.trim()
     }
+  }
+
+  const beforeDedupe = records.length
+  const dedupeResult = dedupeUnifiedSearchRecords(records)
+  records.splice(0, records.length, ...dedupeResult.records)
+  out.records = records
+  out.countsByKind = {}
+  for (const r of records) {
+    out.countsByKind[r.kind] = (out.countsByKind[r.kind] || 0) + 1
+  }
+  if (dedupeResult.removed) {
+    console.log(
+      'dedupe unified search:',
+      `before ${beforeDedupe}`,
+      `after ${records.length}`,
+      `removed ${dedupeResult.removed}`,
+      dedupeResult.removedByKind,
+    )
   }
 
   assertGloballyUniqueIds(records)

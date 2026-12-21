@@ -173,8 +173,9 @@ export function humanizeLabel(value: string): string {
       const punct = token.replace(/[a-z]/gi, '')
       if (/^(llc|llp|lp|inc|corp|ltd|plc|pc)$/i.test(bare)) {
         wordIdx++
-        if (/^inc$/i.test(bare)) return `Inc.${punct}`
-        if (/^corp$/i.test(bare)) return `Corp.${punct}`
+        const tail = punct.replace(/^\.+/, '')
+        if (/^inc$/i.test(bare)) return `Inc.${tail}`
+        if (/^corp$/i.test(bare)) return `Corp.${tail}`
         return bare.toUpperCase() + punct
       }
       if (COMPANY_ACRONYMS.has(bare.toUpperCase())) {
@@ -198,6 +199,8 @@ export function humanizeLabel(value: string): string {
 
 function fixCompanyCasingArtifacts(s: string): string {
   return s
+    .replace(/\b(Inc|Corp|Ltd)\.+\./gi, (_, abbr: string) => `${abbr}.`)
+  .replace(/\.{2,}/g, '.')
     .replace(/\bN\.A\.{2,}\b/g, 'N.A.')
     .replace(/\bBank\s+OF\b/g, 'Bank of')
     .replace(/\bGroup\s+OF\b/g, 'Group of')

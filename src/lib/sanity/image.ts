@@ -35,19 +35,32 @@ export function sanityImageAlt(image: ImageWithAlt | undefined, fallback: string
 const CARD_WIDTHS = [340, 680, 1000] as const
 const LIGHTBOX_WIDTHS = [1000, 1600, 2400] as const
 
-function sizedImageUrl(source: SanityImageSource, width: number, height: number) {
-  return urlFor(source).width(width).height(height).fit('crop').auto('format').quality(80).url()
+type ImageDims = {width?: number; height?: number; aspectRatio?: number}
+
+function assetDimensions(source: SanityImageSource): ImageDims | undefined {
+  if (!source || typeof source !== 'object') return undefined
+  const asset = 'asset' in source ? (source as {asset?: unknown}).asset : undefined
+  if (!asset || typeof asset !== 'object') return undefined
+  const metadata =
+    'metadata' in asset ? (asset as {metadata?: {dimensions?: ImageDims}}).metadata : undefined
+  return metadata?.dimensions
 }
 
-function srcSetForWidths(
-  source: SanityImageSource,
-  widths: readonly number[],
-  aspect = 3 / 4,
-): {src: string; srcSet: string} {
-  const urls = widths.map((w) => {
-    const h = Math.round(w * aspect)
-    return {w, url: sizedImageUrl(source, w, h)}
-  })
+/** Width / height when Sanity asset metadata is on the image (see mapQuery). */
+export function sanityImageAspectRatio(source: SanityImageSource): number | undefined {
+  const dims = assetDimensions(source)
+  if (dims?.width && dims?.height && dims.width > 0 && dims.height > 0) {
+    return dims.width / dims.height
+  }
+  if (dims?.aspectRatio && dims.aspectRatio > 0) return dims.aspectRatio
+  return undefined
+}
+
+function srcSetMaxWidths(source: SanityImageSource, widths: readonly number[]) {
+  const urls = widths.map((w) => ({
+    w,
+    url: urlFor(source).width(w).auto('format').quality(85).fit('max').url(),
+  }))
   const mid = urls[Math.min(1, urls.length - 1)] ?? urls[0]
   return {
     src: mid.url,
@@ -55,13 +68,14 @@ function srcSetForWidths(
   }
 }
 
-/** Responsive URLs for the map info card cover (max ~340px wide, 4:3). */
+/** Responsive URLs for map popups and collapsed previews (uncropped, native aspect). */
 export function infoCardCoverImage(source: SanityImageSource) {
-  const {src, srcSet} = srcSetForWidths(source, CARD_WIDTHS)
+  const {src, srcSet} = srcSetMaxWidths(source, CARD_WIDTHS)
   return {
     src,
     srcSet,
     sizes: 'min(340px, calc(100vw - 24px))',
+    aspectRatio: sanityImageAspectRatio(source),
   }
 }
 

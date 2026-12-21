@@ -72,5 +72,21 @@ export function formatUnifiedRecordDisplay(
       subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
     }
   }
+  if (
+    record.kind === 'federal-contract-award' ||
+    record.kind === 'federal-contract-recipient' ||
+    record.kind === 'nyc-city-contract'
+  ) {
+    return {
+      title: humanizeLabel(record.title),
+      subtitle: record.subtitle ? humanizeLabel(record.subtitle) : null,
+    }
+  }
+  if (record.kind === 'fec-candidate' || record.kind === 'nyc-campaign') {
+    return {
+      title: humanizeLabel(record.title),
+      subtitle: record.subtitle,
+    }
+  }
   return {title: record.title, subtitle: record.subtitle}
 }

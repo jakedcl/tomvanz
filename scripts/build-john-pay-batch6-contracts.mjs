@@ -6,6 +6,7 @@
 import {writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {FETCH_UA, OUT_DIR, ensureDirs, slugify} from './john-pay-ingest-common.mjs'
+import {dedupeFederalRecipientsByName} from './john-pay-dedupe.mjs'
 
 const USASPENDING_AWARD = 'https://api.usaspending.gov/api/v2/search/spending_by_award/'
 const USASPENDING_RECIPIENT = 'https://api.usaspending.gov/api/v2/search/spending_by_category/recipient/'
@@ -260,7 +261,11 @@ async function main() {
   })
 
   const federalAwards = [...nyAwards, ...njAwards]
-  const federalRecipients = [...nyRcpt, ...njRcpt]
+  const recipientMerge = dedupeFederalRecipientsByName([...nyRcpt, ...njRcpt])
+  const federalRecipients = recipientMerge.rows
+  if (recipientMerge.removed) {
+    console.log('  deduped federal recipient rows:', recipientMerge.removed)
+  }
 
   if (!federalAwards.length || !federalRecipients.length || !nycRows.length) {
     throw new Error('Contract ingest produced empty dataset — refusing to ship placeholder data')
