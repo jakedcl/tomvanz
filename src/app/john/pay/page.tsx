@@ -3,6 +3,7 @@ import type {JohnPayPublicBundle} from '@/components/john-pay/JohnPayExplorer'
 import type {
   FederalPayRow,
   JohnPayIndex,
+  JohnPayMapLayers,
   NonprofitPayRow,
   NycPayrollRow,
   PayCitiesMap,
@@ -17,6 +18,7 @@ import federalPay from '@/data/john-pay/federal-pay.json'
 import nonprofitPay from '@/data/john-pay/nonprofit-pay.json'
 import secCompanyMetrics from '@/data/john-pay/sec-company-metrics.json'
 import searchUnified from '@/data/john-pay/search-unified.json'
+import mapLayers from '@/data/john-pay/map-layers.json'
 
 export const metadata: Metadata = {
   title: 'Public Salary Search · John',
@@ -53,7 +55,12 @@ export default function JohnPayPage() {
 
   return (
     <main className="john-pay-page">
-      <JohnPayExplorer index={index} citiesMap={citiesMap as PayCitiesMap} publicBundle={publicBundle} />
+      <JohnPayExplorer
+        index={index}
+        citiesMap={citiesMap as PayCitiesMap}
+        mapLayers={mapLayers as JohnPayMapLayers}
+        publicBundle={publicBundle}
+      />
     </main>
   )
 }

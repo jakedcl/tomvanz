@@ -30,6 +30,7 @@ import type {
   UnifiedSearchRecord,
 } from '@/lib/john-pay/types'
 import {JOHN_PAY_METROS} from '@/lib/john-pay/bls-series'
+import {defaultMetroIdForSoc, listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import {ladderFromSnapshot} from '@/lib/john-pay/bls-snapshot'
 import {useCallback, useMemo, useState} from 'react'
 
@@ -66,7 +67,7 @@ export function UnifiedSearchView({
 }: Props) {
   const [sort, setSort] = useState<SortMode>('pay')
   const [roleFilter, setRoleFilter] = useState('')
-  const [metroId, setMetroId] = useState('sf')
+  const [jobMetroId, setJobMetroId] = useState('nyc')
   const [compare, setCompare] = useState(false)
   const [metroB, setMetroB] = useState('austin')
 
@@ -74,6 +75,8 @@ export function UnifiedSearchView({
     () => Object.fromEntries(index.employers.map((e) => [e.id, e])),
     [index.employers],
   )
+
+  const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
   const jobMeta = useMemo(() => {
     const map = new Map<string, {title: string; soc: string; filings: number}>()
@@ -110,8 +113,12 @@ export function UnifiedSearchView({
       onDetail({kind: r.kind, detailKey: r.detailKey})
       setRoleFilter('')
       setCompare(false)
+      if (r.kind === 'job') {
+        const meta = resolveJobDetailMeta(r.detailKey, jobMeta)
+        if (meta) setJobMetroId(defaultMetroIdForSoc(meta.soc))
+      }
     },
-    [onDetail],
+    [onDetail, jobMeta],
   )
 
   const backToSearch = useCallback(() => {
@@ -134,12 +141,18 @@ export function UnifiedSearchView({
           lookups={lookups}
           roleFilter={roleFilter}
           onRoleFilter={setRoleFilter}
-          metroId={metroId}
-          onMetro={setMetroId}
+          metroId={jobMetroId}
+          onMetro={setJobMetroId}
           compare={compare}
           onCompare={setCompare}
           metroB={metroB}
           onMetroB={setMetroB}
+          blsJobOptions={blsJobOptions}
+          onJobDetailKey={(detailKey) => {
+            onDetail({kind: 'job', detailKey})
+            const meta = resolveJobDetailMeta(detailKey, jobMeta)
+            if (meta) setJobMetroId(defaultMetroIdForSoc(meta.soc))
+          }}
         />
       </>
     )
@@ -224,6 +237,8 @@ function DetailBody({
   onCompare,
   metroB,
   onMetroB,
+  blsJobOptions,
+  onJobDetailKey,
 }: {
   detail: NonNullable<DetailState>
   index: JohnPayIndex
@@ -238,6 +253,8 @@ function DetailBody({
   onCompare: (v: boolean) => void
   metroB: string
   onMetroB: (id: string) => void
+  blsJobOptions: {key: string; title: string}[]
+  onJobDetailKey: (detailKey: string) => void
 }) {
   const metroLabel = (id: string) => JOHN_PAY_METROS.find((m) => m.id === id)?.label ?? id
 
@@ -271,8 +288,12 @@ function DetailBody({
       <JobPanel
         job={meta}
         jobKey={detail.detailKey}
-        jobOptions={index.search.jobs.slice(0, 120)}
-        onJobKey={() => {}}
+        jobOptions={blsJobOptions}
+        onJobKey={(key) => {
+          onJobDetailKey(key)
+          const next = resolveJobDetailMeta(key, jobMeta)
+          if (next) onMetro(defaultMetroIdForSoc(next.soc))
+        }}
         metroId={metroId}
         onMetro={onMetro}
         compare={compare}

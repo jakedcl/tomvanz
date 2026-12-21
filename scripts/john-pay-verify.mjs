@@ -36,7 +36,7 @@ async function switchToMap(page) {
 }
 
 async function switchToList(page) {
-  await page.getByRole('button', {name: 'List view'}).click()
+  await page.getByRole('button', {name: 'List view', exact: true}).click()
   await page.getByPlaceholder(/Search a company/i).waitFor({timeout: 30_000})
 }
 
@@ -100,6 +100,17 @@ async function runViewport(browser, width, height, label) {
       const agy = await page.locator('.jp-muted').first().textContent()
       if (!agy || /AG11-/i.test(agy)) throw new Error(`raw federal agency label: ${agy}`)
       await page.getByRole('button', {name: '← Back to Search'}).click()
+
+      await input.fill('Stationary engineers and boiler operators')
+      await page.waitForTimeout(500)
+      await page.locator('.jp-suggestion').filter({hasText: /Stationary engineers/i}).first().click()
+      await page.locator('#jp-job-select').waitFor({timeout: 15_000})
+      const jobLabel = await page.locator('#jp-job-select option:checked').textContent()
+      if (!jobLabel || !/Stationary engineers and boiler operators/i.test(jobLabel)) {
+        throw new Error(`Job select wrong label: ${jobLabel}`)
+      }
+      if (/Software Engineer/i.test(jobLabel)) throw new Error('Job select still shows Software Engineer')
+      await page.getByRole('button', {name: '← Back to Search'}).click()
     })
   }
 
@@ -121,9 +132,46 @@ async function runViewport(browser, width, height, label) {
     })
   }
 
+  if (width >= 1000) {
+    await assertStep('map dataset tabs', async () => {
+      await switchToMap(page)
+
+      async function mapTab(name, expect) {
+        await page.getByRole('tab', {name, exact: true}).click()
+        await page.waitForTimeout(800)
+        await expect()
+      }
+
+      await mapTab('All', async () => {
+        await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+        await page.getByRole('heading', {name: /H-1B pay by city/i}).waitFor()
+      })
+      await mapTab('Companies', async () => {
+        await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+      })
+      await mapTab('Jobs', async () => {
+        await page.locator('#jp-map-bls-job').waitFor()
+        await page.getByRole('heading', {name: /BLS wages by metro/i}).waitFor()
+        await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+      })
+      await mapTab('NYC Payroll', async () => {
+        await page.getByText(/NYC payroll titles/i).waitFor()
+        await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+      })
+      await mapTab('Nonprofits', async () => {
+        await page.getByRole('heading', {name: /Nonprofit HQs/i}).waitFor()
+        await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
+      })
+      await mapTab('Federal', async () => {
+        await page.getByText(/reported nationally by agency/i).waitFor()
+        await page.getByRole('button', {name: 'Switch to List view'}).waitFor()
+      })
+    })
+  }
+
   await assertStep('map view via header toggle', async () => {
-    await switchToMap(page)
-    await page.waitForTimeout(600)
+    if (width < 1000) await switchToMap(page)
+    await page.waitForTimeout(400)
     await switchToList(page)
   })
 

@@ -2021,6 +2021,34 @@ html:has(.john-pay-page) body {
   padding-bottom: 0.5rem;
 }
 
+.jp-map-federal-banner {
+  margin: 1rem 0;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.jp-map-federal-banner p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.jp-map-list-cta {
+  min-height: 44px;
+}
+
+.jp-map-nyc-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.65rem;
+}
+
 .jp-map-title {
   margin-bottom: 0.25rem;
 }

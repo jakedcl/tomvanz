@@ -12,9 +12,11 @@ import {
   filterRecords,
   type DatasetFilter,
 } from '@/lib/john-pay/unified-search-logic'
+import {listAllBlsJobOptions} from '@/lib/john-pay/bls-job-options'
 import type {
   FederalPayRow,
   JohnPayIndex,
+  JohnPayMapLayers,
   NonprofitPayRow,
   NycPayrollRow,
   PayCitiesMap,
@@ -38,10 +40,11 @@ export type JohnPayPublicBundle = {
 type Props = {
   index: JohnPayIndex
   citiesMap: PayCitiesMap
+  mapLayers: JohnPayMapLayers
   publicBundle: JohnPayPublicBundle
 }
 
-export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
+export function JohnPayExplorer({index, citiesMap, mapLayers, publicBundle}: Props) {
   const [query, setQuery] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [dataset, setDataset] = useState<DatasetFilter>('all')
@@ -68,6 +71,8 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
       secByEmployerId,
     }
   }, [publicBundle])
+
+  const blsJobOptions = useMemo(() => listAllBlsJobOptions(), [])
 
   const recordsById = useMemo(
     () => Object.fromEntries(publicBundle.unified.records.map((r) => [r.id, r])),
@@ -109,29 +114,27 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
         <ViewModeToggle mode={viewMode} onChange={setViewMode} />
       </header>
 
-      {viewMode === 'list' ? (
-        <div
-          className="jp-dataset-tabs jp-scroll-hide"
-          role="tablist"
-          aria-label="Pay record sources"
-        >
-          {DATASET_TAB_OPTIONS.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              role="tab"
-              aria-selected={dataset === d.id}
-              className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
-              onClick={() => {
-                setDataset(d.id)
-                setDetail(null)
-              }}
-            >
-              {d.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div
+        className="jp-dataset-tabs jp-scroll-hide"
+        role="tablist"
+        aria-label="Pay record sources"
+      >
+        {DATASET_TAB_OPTIONS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="tab"
+            aria-selected={dataset === d.id}
+            className={dataset === d.id ? 'jp-dataset-tab jp-dataset-tab-active' : 'jp-dataset-tab'}
+            onClick={() => {
+              setDataset(d.id)
+              setDetail(null)
+            }}
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
 
       {viewMode === 'list' ? (
         <>
@@ -181,15 +184,38 @@ export function JohnPayExplorer({index, citiesMap, publicBundle}: Props) {
 
       {viewMode === 'map' ? (
         <PayMapPanelLazy
+          key={dataset}
+          dataset={dataset}
           citiesMap={citiesMap}
+          mapLayers={mapLayers}
           companyOptions={index.search.companies}
           jobOptions={index.search.jobs}
+          blsJobOptions={blsJobOptions}
+          nycRows={publicBundle.nyc.rows}
+          nycFiscalYear={publicBundle.nyc.fiscalYear}
+          onSwitchToList={() => setViewMode('list')}
           onOpenCompany={(id) => {
             setViewMode('list')
             setDataset('company')
             setDetail({kind: 'company', detailKey: id})
             const name = index.search.companies.find((c) => c.id === id)?.name
             if (name) setQuery(name)
+          }}
+          onOpenJob={(detailKey) => {
+            setViewMode('list')
+            setDataset('job')
+            setDetail({kind: 'job', detailKey})
+            setQuery('')
+          }}
+          onOpenNyc={(detailKey) => {
+            setViewMode('list')
+            setDataset('nyc')
+            setDetail({kind: 'nyc', detailKey})
+          }}
+          onOpenNonprofit={(ein) => {
+            setViewMode('list')
+            setDataset('nonprofit')
+            setDetail({kind: 'nonprofit', detailKey: ein})
           }}
         />
       ) : null}

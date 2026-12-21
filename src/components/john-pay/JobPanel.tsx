@@ -94,6 +94,9 @@ export function JobPanel({
             value={jobKey ?? ''}
             onChange={(e) => onJobKey(e.target.value)}
           >
+            {jobKey && !jobOptions.some((j) => j.key === jobKey) ? (
+              <option value={jobKey}>{humanizeLabel(job.title)}</option>
+            ) : null}
             {jobOptions.map((j) => (
               <option key={j.key} value={j.key}>
                 {humanizeLabel(j.title)}

@@ -189,6 +189,43 @@ export type SecCompanyMetrics = {
   source: string
 }
 
+export type JohnPayMapLayers = {
+  generatedAt: string
+  geocodeSource: string
+  metros: {id: string; label: string; lat: number; lng: number}[]
+  bls: {
+    occupations: {key: string; soc: string; title: string}[]
+    pointsByOccupationKey: Record<
+      string,
+      {
+        metroId: string
+        label: string
+        lat: number
+        lng: number
+        employment: number | null
+        p25: number | null
+        median: number
+        p75: number | null
+      }[]
+    >
+  }
+  nonprofitCities: {
+    id: string
+    label: string
+    lat: number
+    lng: number
+    nonprofits: {
+      ein: number
+      name: string
+      filingYear?: number | null
+      totrevenue?: number | null
+      compnsatncurrofcr?: number | null
+      officerCompLabel: string
+    }[]
+  }[]
+  nyc: {lat: number; lng: number; label: string}
+}
+
 export type BlsOewsSnapshot = {
   release: {
     year: string
