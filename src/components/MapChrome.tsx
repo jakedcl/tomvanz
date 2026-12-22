@@ -21,6 +21,8 @@ type Props = {
   onHeightChange: (px: number) => void
   /** Distance from the map container top to the bottom of this chrome (phone full sheet). */
   onChromeBottom?: (px: number) => void
+  /** Height of the search bar and its chips alone, without the map controls below them on the right. */
+  onBarHeight?: (px: number) => void
   onZoomIn?: () => void
   onZoomOut?: () => void
   showDesktopZoom?: boolean
@@ -43,6 +45,7 @@ export function MapChrome({
   hideZoom,
   onHeightChange,
   onChromeBottom,
+  onBarHeight,
   onZoomIn,
   onZoomOut,
   showDesktopZoom,
@@ -57,6 +60,7 @@ export function MapChrome({
     if (!el || !root) return
     const report = () => {
       onHeightChange(el.getBoundingClientRect().height)
+      onBarHeight?.(Math.round(el.firstElementChild?.getBoundingClientRect().height ?? 0))
       const container = root.parentElement
       if (onChromeBottom && container) {
         const bottom = el.getBoundingClientRect().bottom - container.getBoundingClientRect().top
@@ -67,7 +71,7 @@ export function MapChrome({
     const observer = new ResizeObserver(report)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [onHeightChange, onChromeBottom, searchOpen, state.query])
+  }, [onHeightChange, onChromeBottom, onBarHeight, searchOpen, state.query])
 
   return (
     <div

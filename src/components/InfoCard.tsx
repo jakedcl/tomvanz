@@ -19,7 +19,9 @@ import {
   infoCardCoverImage,
   infoCardLightboxImage,
   infoCardPanelExpandedImage,
+  infoCardPanelPreviewImage,
   sanityImageAlt,
+  sanityImageAspectRatio,
   urlFor,
 } from '@/lib/sanity/image'
 import {lineCoordinates, type MapData, type SelectedItem} from '@/lib/sanity/types'
@@ -435,7 +437,10 @@ export function InfoCard({
   }, [selected.id, selected.kind])
 
   const sheetAllowsPhotoExpand = sheetSnap === undefined || sheetSnap !== 'peek'
-  const showPhotoExpanded = photoExpanded && sheetAllowsPhotoExpand
+  // On a phone a landscape photo already fills the sheet's width, so there is no bigger size to offer.
+  const photoAspect = card?.image ? sanityImageAspectRatio(card.image) : undefined
+  const photoFillsSheet = sheetSnap !== undefined && photoAspect !== undefined && photoAspect >= 1
+  const showPhotoExpanded = photoExpanded && sheetAllowsPhotoExpand && !photoFillsSheet
 
   const setPanelPhotoExpanded = useCallback(
     (next: boolean) => {
@@ -471,6 +476,7 @@ export function InfoCard({
 
   const cover = card.image ? infoCardCoverImage(card.image) : null
   const fullPhoto = card.image ? infoCardPanelExpandedImage(card.image) : null
+  const previewPhoto = card.image ? infoCardPanelPreviewImage(card.image) : null
 
   const share = async () => {
     const url = new URL('/map', window.location.origin)
@@ -518,10 +524,22 @@ export function InfoCard({
 
   /** Reserve space for the panel Close row and Show less bar; title/meta sit below and scroll. */
   const expandedPhotoMaxH =
-    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(900px,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-chrome-bottom,112px)-8px-72px))]'
+    'max-md:max-h-[min(calc(100dvh-200px-env(safe-area-inset-bottom)),1200px)] md:max-h-[min(900px,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-var(--tv-bar-height,56px)-160px))]'
 
   const panelPhotoHero =
-    variant === 'panel' && card.isPhoto && cover && fullPhoto ? (
+    variant === 'panel' && card.isPhoto && fullPhoto && photoFillsSheet ? (
+      <div className="relative w-full shrink-0 bg-neutral-900">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={fullPhoto.src}
+          srcSet={fullPhoto.srcSet}
+          sizes={fullPhoto.sizes}
+          alt={card.imageAlt}
+          style={{aspectRatio: photoAspect}}
+          className={`block h-auto w-full object-contain ${expandedPhotoMaxH}`}
+        />
+      </div>
+    ) : variant === 'panel' && card.isPhoto && previewPhoto && fullPhoto ? (
       <div
         data-photo-expanded={showPhotoExpanded ? 'true' : 'false'}
         className={`relative shrink-0 bg-neutral-900 transition-[max-height] duration-300 motion-reduce:transition-none ${showPhotoExpanded ? 'w-full md:w-max md:max-w-full' : 'w-full'}`}
@@ -543,14 +561,14 @@ export function InfoCard({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={showPhotoExpanded ? fullPhoto.src : cover.src}
-                srcSet={showPhotoExpanded ? fullPhoto.srcSet : cover.srcSet}
-                sizes={showPhotoExpanded ? fullPhoto.sizes : cover.sizes}
+                src={showPhotoExpanded ? fullPhoto.src : previewPhoto.src}
+                srcSet={showPhotoExpanded ? fullPhoto.srcSet : previewPhoto.srcSet}
+                sizes={showPhotoExpanded ? fullPhoto.sizes : previewPhoto.sizes}
                 alt={card.imageAlt}
                 className={
                   showPhotoExpanded
                     ? `block h-auto w-full max-w-full object-contain ${expandedPhotoMaxH} md:h-auto md:w-auto md:max-w-[min(960px,calc(100vw-120px))]`
-                    : `block h-auto w-auto max-w-full object-contain max-md:w-full max-md:max-h-[min(38dvh,210px)] md:max-h-[280px]`
+                    : `block h-auto w-auto max-w-full object-contain max-md:w-full max-md:max-h-[50dvh] md:max-h-[min(640px,58dvh)]`
                 }
               />
             </button>
