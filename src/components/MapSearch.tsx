@@ -24,7 +24,7 @@ import {
   type MainChip,
 } from '@/lib/map-chip-filters'
 import {formatMapDate} from '@/lib/format-map-date'
-import {formatSearchResultMeta} from '@/lib/map-item-labels'
+import {formatSearchResultMeta, shortenAircraftModel} from '@/lib/map-item-labels'
 import {useMediaQuery} from '@/lib/use-media-query'
 import {useMounted} from '@/lib/use-mounted'
 
@@ -121,6 +121,15 @@ export function MainFilterChips({
           {chip.label}
         </Chip>
       ))}
+      {activeFilterCount(state) > 0 ? (
+        <button
+          type="button"
+          onClick={() => onChange({...emptyMapFilters, query: state.query})}
+          className={`h-11 shrink-0 whitespace-nowrap px-1.5 text-[12px] font-semibold text-white/75 underline underline-offset-2 md:text-[13px] ${mapPassThrough ? 'pointer-events-auto' : ''}`}
+        >
+          Clear<span className="max-[389px]:sr-only"> filters</span>
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -139,11 +148,11 @@ export function FilterChipRow({
   const showRouteSubs = active === 'routes'
   const hasSubs = hasFlights || showPhotoSubs || showRouteSubs
 
-  if (!showMain && !hasSubs && !(activeFilterCount(state) > 0 || state.query.trim())) {
+  if (!showMain && !hasSubs) {
     return null
   }
 
-  const rowWrap = mapPassThrough ? 'pointer-events-none flex flex-wrap gap-x-1.5 gap-y-1 w-fit max-w-full' : 'flex flex-wrap gap-x-1.5 gap-y-1'
+  const rowWrap = `flex flex-wrap gap-x-[3px] gap-y-0 md:gap-x-1 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full' : ''}`
 
   const subPillWithPass = (kind: PhotoKind | RouteKind, label: string) => {
     const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
@@ -201,7 +210,7 @@ export function FilterChipRow({
               onClick={() => onChange(toggleMapAircraft(state, model.value))}
               mapHitTarget={mapPassThrough}
             >
-              {model.label}
+              {shortenAircraftModel(model.label)}
             </Chip>
           ))}
         </div>
@@ -217,15 +226,6 @@ export function FilterChipRow({
             .filter((pill) => pill.kind !== 'flights')
             .map((pill) => subPillWithPass(pill.kind, pill.label))}
         </div>
-      ) : null}
-      {activeFilterCount(state) > 0 ? (
-        <button
-          type="button"
-          onClick={() => onChange({...emptyMapFilters, query: state.query})}
-          className={`w-fit text-[13px] font-semibold text-white/75 underline underline-offset-2 ${mapPassThrough ? 'pointer-events-auto' : ''}`}
-        >
-          Clear filters
-        </button>
       ) : null}
     </div>
   )
@@ -442,18 +442,16 @@ function Chip({
         ? 'tv-glass-1 text-white/90'
         : 'bg-white/10 text-white/90'
   const pillSize = large
-    ? glass
-      ? 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
-      : 'px-3.5 py-1.5 text-[12px] md:px-4 md:py-1.5 md:text-[14px]'
+    ? 'px-3.5 py-1.5 text-[12px] max-[389px]:px-3 md:px-4 md:py-1.5 md:text-[14px]'
     : sub
-      ? 'px-2.5 py-1.5 text-[12px] md:px-3 md:py-1.5 md:text-[13px]'
+      ? 'px-1.5 py-0.5 text-[11px] md:px-2.5 md:py-1 md:text-[12px]'
       : 'px-3 py-1.5 text-[12px] md:px-3.5 md:py-1.5 md:text-[14px]'
-  const hit = large ? 'h-11 min-w-11 shrink-0 px-0' : 'h-11 shrink-0 px-0'
+  const hit = large ? 'h-11 min-w-11 shrink-0 px-0' : sub ? 'h-8 shrink-0 px-0' : 'h-11 shrink-0 px-0'
   const label =
     accentColor != null ? (
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-1">
         <span
-          className="h-1.5 w-1.5 shrink-0 rounded-full ring-2 ring-white/90 md:h-2 md:w-2"
+          className="h-1.5 w-1.5 shrink-0 rounded-full ring-1 ring-white/90"
           style={{backgroundColor: accentColor}}
           aria-hidden
         />

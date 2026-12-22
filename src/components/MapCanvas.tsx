@@ -424,8 +424,7 @@ export function MapCanvas({
       map = new MapLibreMap({
         container: node,
         style: STYLE,
-        center: [0, 20],
-        zoom: 1.4,
+        bounds: HOME_VIEW,
         attributionControl: {compact: true},
       })
     } catch {
@@ -783,6 +782,12 @@ function clearTrackLayers(map: MapLibreMap) {
   }
 }
 
+/** Where the map opens: the eastern US, Florida to Quebec (`[[west, south], [east, north]]`). */
+const HOME_VIEW: [[number, number], [number, number]] = [
+  [-88.1, 25],
+  [-69.4, 48.1],
+]
+
 /**
  * The area the map may be panned to: the view that shows everything on the map, plus a generous margin on
  * every side, so you can look around and zoom out a little but can't drift off into empty ocean or desert.
@@ -804,7 +809,7 @@ function syncMap(
   data: MapData,
   ctx: PinRenderCtx,
   markersRef: {current: Map<string, Marker>},
-  /** Move the camera to show everything. Only the very first draw does; redraws never move the view. */
+  /** Set the pan limits from the data and open on HOME_VIEW. Only the very first draw does; redraws never move the view. */
   fitToData: boolean,
 ) {
   clearTrackLayers(map)
@@ -930,8 +935,10 @@ function syncMap(
 
   if (fitToData) {
     if (hasPoint) {
+      bounds.extend(HOME_VIEW[0]).extend(HOME_VIEW[1])
       map.fitBounds(bounds, {padding: 72, maxZoom: 12, duration: 0})
       map.setMaxBounds(limitBounds(map.getBounds()))
+      map.fitBounds(HOME_VIEW, {duration: 0})
     } else {
       map.setMaxBounds(null)
       map.jumpTo({center: [0, 20], zoom: 1.4})
