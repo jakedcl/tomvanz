@@ -278,12 +278,12 @@ export function ResultsList({
       <ul>
         {results.length === 0 ? (
           <li className={`px-4 py-8 text-center text-[15px] ${dark ? 'text-white/75' : 'text-black/50'}`}>
-            Nothing matches that.
+            Nothing matches that. Try a place, a month or “longest ride”.
           </li>
         ) : (
           results.map((item) => {
             const date = formatMapDate(item.date)
-            const meta = formatSearchResultMeta({label: item.label, date, miles: item.miles})
+            const meta = formatSearchResultMeta({label: item.label, date, miles: item.miles, region: item.region})
             return (
               <li
                 key={`${item.kind}-${item.id}`}

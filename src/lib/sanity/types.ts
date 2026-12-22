@@ -17,6 +17,8 @@ export type TrackDoc = {
     type: 'LineString'
     coordinates: string | Array<Geopoint | [number, number]>
   }
+  /** Where it is, worked out from GPS on the server (see place-regions.ts). For search. */
+  regions?: string[]
   /** Full-path length in meters (from dense GPX); optional until backfill or re-upload. */
   distanceMeters?: number
   photo?: {
@@ -74,6 +76,8 @@ export type PinDoc = {
   flightId?: string | null
   routeId?: string | null
   cameraModel?: string
+  /** Where it is, worked out from GPS on the server (see place-regions.ts). For search. */
+  regions?: string[]
   location: Geopoint
   photo?: {
     asset?: {_ref: string}
@@ -91,6 +95,8 @@ export type FlightDoc = {
   maxHeightMeters?: number
   aircraft?: string
   aircraftSerial?: string
+  /** Where it is, worked out from GPS on the server (see place-regions.ts). For search. */
+  regions?: string[]
   path: {
     type: 'LineString'
     coordinates: string | Array<Geopoint | [number, number]>

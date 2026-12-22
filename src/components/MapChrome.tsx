@@ -11,6 +11,8 @@ type Props = {
   onChange: (next: MapFilterState) => void
   filterGroups: FilterOptions
   results: ResultItem[]
+  /** Nothing matched the whole search; the results are the nearest. */
+  closest: boolean
   total: number
   onPick: (item: ResultItem) => void
   searchOpen: boolean
@@ -36,6 +38,7 @@ export function MapChrome({
   onChange,
   filterGroups,
   results,
+  closest,
   total,
   onPick,
   searchOpen,
@@ -89,6 +92,7 @@ export function MapChrome({
           onChange={onChange}
           filterGroups={filterGroups}
           results={results}
+          closest={closest}
           total={total}
           onPick={onPick}
           searchOpen={searchOpen}

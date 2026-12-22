@@ -62,9 +62,10 @@ export function formatSearchResultMeta(parts: {
   label: string
   date?: string | null
   miles?: number | null
+  region?: string
 }): string {
-  const {label, date, miles} = parts
-  return [label, date, miles != null && miles > 0 ? formatMiles(miles) : null].filter(Boolean).join(' · ')
+  const {label, date, miles, region} = parts
+  return [label, region, date, miles != null && miles > 0 ? formatMiles(miles) : null].filter(Boolean).join(' · ')
 }
 
 /** Text above the date on portrait strip cards (no pilot credit). */
