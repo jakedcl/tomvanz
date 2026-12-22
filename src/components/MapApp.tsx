@@ -133,6 +133,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const [chromeHeight, setChromeHeight] = useState(0)
   const onChromeHeight = useCallback((height: number) => setChromeHeight(height), [])
   const [chromeBottom, setChromeBottom] = useState(0)
+  /** The search bar alone: the desktop details panel sits right under it, clear of the controls on the right. */
+  const [barHeight, setBarHeight] = useState(0)
   const onChromeBottom = useCallback((px: number) => setChromeBottom(px), [])
   const [mapZoom, setMapZoom] = useState<{zoomIn: () => void; zoomOut: () => void} | null>(null)
   const [mapAttribution, setMapAttribution] = useState<{toggle: () => void} | null>(null)
@@ -312,6 +314,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
           layoutWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280),
           true,
           panelPhotoExpanded,
+          card?.kind === 'pin',
         )
     : 0
   const showViewportStrip =
@@ -327,6 +330,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     !isDesktop && replayUi.hasTrack && replayUi.visible && !replayInSheet && !searchOpen
   const noticeTop = `calc(${topChromeInset + 16}px + env(safe-area-inset-top))`
   const chromeStyle: Record<string, string> = {}
+  if (barHeight > 0) chromeStyle['--tv-bar-height'] = `${barHeight}px`
   if (topChromeInset > 0) {
     chromeStyle['--tv-chrome-bottom'] = `${topChromeInset}px`
   }
@@ -484,6 +488,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         hideZoom={searchOpen}
         onHeightChange={onChromeHeight}
         onChromeBottom={onChromeBottom}
+        onBarHeight={setBarHeight}
         onZoomIn={mapZoom ? () => mapZoom.zoomIn() : undefined}
         onZoomOut={mapZoom ? () => mapZoom.zoomOut() : undefined}
         showDesktopZoom={isDesktop}
@@ -502,6 +507,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       {isDesktop ? (
         <MapDetailPanel
           open={desktopPanelOpen}
+          isPhoto={card?.kind === 'pin'}
           photoExpanded={panelPhotoExpanded}
           onWidthChange={onDesktopPanelWidth}
         >

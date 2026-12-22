@@ -79,6 +79,11 @@ export function infoCardCoverImage(source: SanityImageSource) {
   }
 }
 
+/** The photo preview in the details panel (before "View full size"): panel width on desktop, sheet width on phones. */
+export function infoCardPanelPreviewImage(source: SanityImageSource) {
+  return {...infoCardCoverImage(source), sizes: '(min-width: 768px) 560px, 100vw'}
+}
+
 /** Responsive URLs for the full-size lightbox view. */
 export function infoCardLightboxImage(source: SanityImageSource) {
   const urls = LIGHTBOX_WIDTHS.map((w) => ({w, url: urlFor(source).width(w).auto('format').quality(85).fit('max').url()}))
