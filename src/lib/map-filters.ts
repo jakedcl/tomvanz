@@ -1,11 +1,10 @@
-import {formatMapDate} from './format-map-date'
 import {searchResultKindLabel} from './map-item-labels'
+import {itemKey, searchItems} from './map-search'
 import {lineCoordinates, type FlightDoc, type MapData, type PinDoc, type TrackDoc} from '@/lib/sanity/types'
 import {
   droneRegistry,
   flightDroneColor,
   pinDroneColor,
-  pilotAircraftLabel,
   pilotKey,
   resolveFlightPilot,
   resolvePhotoPilot,
@@ -74,13 +73,6 @@ const KIND_LABELS: Record<PhotoKind | RouteKind, string> = {
   run: 'Runs',
   other: 'Other routes',
   flights: 'Flights',
-}
-
-const TRACK_LABELS: Record<string, string> = {
-  bike: 'Bike rides',
-  hike: 'Hikes',
-  run: 'Runs',
-  other: 'Other routes',
 }
 
 const ROUTE_KIND_ORDER: RouteKind[] = ['bike', 'hike', 'run', 'other', 'flights']
@@ -238,12 +230,6 @@ export function activeFilterCount(state: MapFilterState) {
   )
 }
 
-function matchesQuery(words: string[], date: string | undefined, ...fields: (string | undefined)[]) {
-  if (!words.length) return true
-  const text = [...fields, formatMapDate(date)].join(' ').toLowerCase()
-  return words.every((word) => text.includes(word))
-}
-
 /** With neither pill on, everything shows; with one on, only that sort does. */
 const showsPhotos = (state: MapFilterState) => state.photos || !state.routes
 const showsRoutes = (state: MapFilterState) => state.routes || !state.photos
@@ -284,52 +270,58 @@ function flightOk(state: MapFilterState, world: World | null, flight: FlightDoc,
   return world === null || world === 'aerial'
 }
 
-/**
- * What the pills and the search text both allow: the list of search results. (Search lists what the pills currently
- * show, so picking a result always opens something that is on the map.)
- */
-export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
-  const state = normalizeMapFilters(input)
-  const words = state.query.toLowerCase().split(/[\s,]+/).filter(Boolean)
-  if (!filtersActive(state) && !words.length) return data
+/** What the pills allow, whatever is typed in search. */
+function applyPills(data: MapData, state: MapFilterState): MapData {
+  if (!filtersActive(state)) return data
   const world = worldOf(state)
   const registry = registryOf(data)
   return {
     ...data,
-    pins: data.pins.filter(
-      (pin) =>
-        pinOk(state, world, pin, data) &&
-        matchesQuery(
-          words,
-          pin.at,
-          pin.title,
-          pin.note,
-          pin.isDrone ? 'aerial drone photos' : 'ground photos',
-          pin.isDrone ? resolvePhotoPilot(pin, data.flights, registry) : undefined,
-        ),
-    ),
-    tracks: data.tracks.filter(
-      (track) =>
-        trackOk(state, world, track) &&
-        matchesQuery(words, track.startedAt, track.title, TRACK_LABELS[track.activity], 'routes'),
-    ),
-    flights: data.flights.filter((flight) => {
-      const pilot = resolveFlightPilot(flight, registry)
-      return (
-        flightOk(state, world, flight, registry) &&
-        matchesQuery(
-          words,
-          flight.startedAt,
-          flight.title,
-          flight.place,
-          flight.aircraft,
-          pilot,
-          pilotAircraftLabel(pilot, flight.aircraft),
-          'drone flights',
-        )
-      )
-    }),
+    pins: data.pins.filter((pin) => pinOk(state, world, pin, data)),
+    tracks: data.tracks.filter((track) => trackOk(state, world, track)),
+    flights: data.flights.filter((flight) => flightOk(state, world, flight, registry)),
   }
+}
+
+export type MapSearch = {
+  shown: MapData
+  /** Position of each result (`${kind}-${id}`), best match first; null when nothing is typed. */
+  rank: Map<string, number> | null
+  /** Nothing matched every word, so these are the nearest matches instead. */
+  closest: boolean
+}
+
+/**
+ * What the pills and the search text both allow: the list of search results. (Search lists what the pills currently
+ * show, so picking a result always opens something that is on the map.) See map-search.ts for how text is matched.
+ */
+export function searchMap(data: MapData, input: MapFilterState): MapSearch {
+  const state = normalizeMapFilters(input)
+  const pilled = applyPills(data, state)
+  const onMap = new Set([
+    ...pilled.pins.map((pin) => itemKey('pin', pin._id)),
+    ...pilled.tracks.map((track) => itemKey('track', track._id)),
+    ...pilled.flights.map((flight) => itemKey('flight', flight._id)),
+  ])
+  const found = searchItems(data, (key) => onMap.has(key), state.query)
+  if (!found) return {shown: pilled, rank: null, closest: false}
+  const rank = new Map(found.hits.map((hit, position) => [hit.key, position]))
+  return {
+    shown: {
+      ...pilled,
+      pins: pilled.pins.filter((pin) => rank.has(itemKey('pin', pin._id))),
+      tracks: pilled.tracks.filter((track) => rank.has(itemKey('track', track._id))),
+      flights: pilled.flights.filter((flight) => rank.has(itemKey('flight', flight._id))),
+    },
+    rank,
+    closest: found.closest,
+  }
+}
+
+/** The items that match the pills and every word typed. */
+export function applyMapFilters(data: MapData, input: MapFilterState): MapData {
+  const {shown, closest} = searchMap(data, input)
+  return closest ? {...shown, pins: [], tracks: [], flights: []} : shown
 }
 
 /**
@@ -362,17 +354,23 @@ export type ResultItem = {
   date: string | undefined
   photo: PinDoc['photo']
   miles: number | null
+  /** State or province, shown while searching so it's clear why something matched. */
+  region?: string
   activity?: TrackDoc['activity']
   /** Drone (orange) category shade for flights and aerial photos. */
   accent?: string
 }
 
-/** Everything that passed the filters as one list: routes and flights newest first, then undated photos A–Z. */
+/**
+ * Everything that passed the filters as one list: newest first, then undated photos A–Z. With a search `rank`,
+ * best match first instead.
+ */
 export function resultList(
   shown: MapData,
   miles: (track: TrackDoc) => number | null,
   /** Full flight list for pilot / aircraft labels (unaffected by pill filters). */
   flightsForPilot: FlightDoc[] = shown.flights,
+  rank: MapSearch['rank'] = null,
 ): ResultItem[] {
   const registry = registryOf(shown)
   const items: ResultItem[] = [
@@ -388,6 +386,7 @@ export function resultList(
       date: pin.at,
       photo: pin.photo,
       miles: null,
+      region: rank ? pin.regions?.[0] : undefined,
       accent: pin.isDrone ? pinDroneColor(pin, flightsForPilot, registry) : undefined,
     })),
     ...shown.tracks.map<ResultItem>((track) => ({
@@ -398,6 +397,7 @@ export function resultList(
       date: track.startedAt,
       photo: track.photo,
       miles: miles(track),
+      region: rank ? track.regions?.[0] : undefined,
       activity: track.activity,
     })),
     ...shown.flights.map<ResultItem>((flight) => {
@@ -409,10 +409,15 @@ export function resultList(
         date: flight.startedAt,
         photo: undefined,
         miles: flight.distanceMeters != null ? flight.distanceMeters / 1609.344 : null,
+        region: rank ? flight.regions?.[0] : undefined,
         accent: flightDroneColor(flight, registry),
       }
     }),
   ]
+  if (rank) {
+    const position = (item: ResultItem) => rank.get(itemKey(item.kind, item.id)) ?? Infinity
+    return items.sort((a, b) => position(a) - position(b))
+  }
   const time = (item: ResultItem) => dateOf(item.date)
   return items.sort((a, b) => {
     const ta = time(a)

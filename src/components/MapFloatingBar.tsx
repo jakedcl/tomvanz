@@ -15,6 +15,8 @@ type Props = {
   onChange: (next: MapFilterState) => void
   filterGroups: FilterOptions
   results: ResultItem[]
+  /** Nothing matched the whole search; the results are the nearest. */
+  closest: boolean
   total: number
   onPick: (item: ResultItem) => void
   searchOpen: boolean
@@ -34,6 +36,7 @@ export function MapFloatingBar({
   onChange,
   filterGroups,
   results,
+  closest,
   total,
   onPick,
   searchOpen,
@@ -207,6 +210,11 @@ export function MapFloatingBar({
             </div>
             <ResultsList
               results={results}
+              countLabel={
+                closest
+                  ? `No exact match. ${results.length} close ${results.length === 1 ? 'one' : 'ones'}:`
+                  : undefined
+              }
               total={total}
               onPick={(item) => {
                 onPick(item)

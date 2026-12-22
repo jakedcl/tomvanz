@@ -17,7 +17,7 @@ import {useReplayState} from './ReplayControls'
 import {trackMiles} from '@/lib/track-mileage'
 import {viewportStripItems, type ViewportBounds} from '@/lib/map-viewport-strip'
 import {
-  applyMapFilters,
+  searchMap,
   emptyMapFilters,
   filterOptions,
   normalizeMapFilters,
@@ -83,9 +83,10 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   const deferredPills = useDeferredValue(pills)
   const data = useMemo(() => visibleOnMap(allData, deferredPills), [allData, deferredPills])
   const options = useMemo(() => filterOptions(allData), [allData])
+  const search = useMemo(() => searchMap(allData, mapFilters), [allData, mapFilters])
   const results = useMemo(
-    () => resultList(applyMapFilters(allData, mapFilters), (track) => trackMiles(track), allData.flights),
-    [allData, mapFilters],
+    () => resultList(search.shown, (track) => trackMiles(track), allData.flights, search.rank),
+    [allData, search],
   )
   const selectedStillVisible = useMemo(() => {
     if (!selected) return false
@@ -299,7 +300,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       onOpenItem={select}
     />
   ) : null
-  const stripFiltered = useMemo(() => applyMapFilters(allData, mapFilters), [allData, mapFilters])
+  const stripFiltered = search.shown
   const stripItems = useMemo(() => {
     if (!viewportBounds) return []
     return viewportStripItems(allData, stripFiltered, viewportBounds, results)
@@ -479,6 +480,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
         onChange={setMapFilters}
         filterGroups={options}
         results={results}
+        closest={search.closest}
         total={total}
         onPick={pickResult}
         searchOpen={searchOpen}
