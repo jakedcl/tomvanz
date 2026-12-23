@@ -136,13 +136,13 @@ export function MapFloatingBar({
         {showCollapsedBar ? (
           <>
             <div className="pointer-events-none hidden md:block">
-              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} />
+              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} showMain={false} besideControls />
             </div>
             <div
               className={`pointer-events-none relative z-0 md:hidden ${moreMenuOpen ? 'invisible' : ''}`}
               aria-hidden={moreMenuOpen}
             >
-              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} mapPassThrough />
+              <FilterChipRow state={state} onChange={onChange} filterGroups={filterGroups} mapPassThrough besideControls />
             </div>
           </>
         ) : null}

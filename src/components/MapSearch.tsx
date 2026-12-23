@@ -141,7 +141,14 @@ export function FilterChipRow({
   filterGroups,
   showMain = true,
   mapPassThrough,
-}: FilterProps & {filterGroups: FilterOptions; showMain?: boolean; mapPassThrough?: boolean}) {
+  besideControls,
+}: FilterProps & {
+  filterGroups: FilterOptions
+  showMain?: boolean
+  mapPassThrough?: boolean
+  /** On the map: sub-filters wrap before the map controls on the right. */
+  besideControls?: boolean
+}) {
   const active = mainChipFromState(state)
   const hasFlights = active === 'flights'
   const showPhotoSubs = active === 'photos'
@@ -153,6 +160,8 @@ export function FilterChipRow({
   }
 
   const rowWrap = `flex flex-wrap gap-x-[3px] gap-y-0 md:gap-x-1 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full' : ''}`
+
+  const subRow = `${rowWrap} ${besideControls ? 'pr-[52px]' : ''}`
 
   const subPillWithPass = (kind: PhotoKind | RouteKind, label: string) => {
     const chosen = ((state.photoKinds as string[]).includes(kind) || (state.routeKinds as string[]).includes(kind))
@@ -189,7 +198,7 @@ export function FilterChipRow({
         </div>
       ) : null}
       {hasFlights ? (
-        <div className={rowWrap}>
+        <div className={subRow}>
           {filterGroups.pilots.map((pilot) => (
             <Chip
               key={pilot.value}
@@ -216,12 +225,12 @@ export function FilterChipRow({
         </div>
       ) : null}
       {showPhotoSubs ? (
-        <div className={rowWrap}>
+        <div className={subRow}>
           {filterGroups.photoKinds.map((pill) => subPillWithPass(pill.kind, pill.label))}
         </div>
       ) : null}
       {showRouteSubs ? (
-        <div className={rowWrap}>
+        <div className={subRow}>
           {filterGroups.routeKinds
             .filter((pill) => pill.kind !== 'flights')
             .map((pill) => subPillWithPass(pill.kind, pill.label))}

@@ -31,7 +31,10 @@ type Props = {
   onToggleAttribution?: () => void
 }
 
-/** Search and filter chips full width; map controls sit below (not beside) the bar. */
+/**
+ * Search and filter chips, with the map controls at a fixed spot on the right: under the main chips on a phone,
+ * under the search bar on desktop. Rows of sub-filters open beside the controls and never push them down.
+ */
 export function MapChrome({
   siteName,
   state,
@@ -56,23 +59,29 @@ export function MapChrome({
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
+  const controlsRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const el = contentRef.current
     const root = rootRef.current
-    if (!el || !root) return
+    const controls = controlsRef.current
+    if (!el || !root || !controls) return
     const report = () => {
-      onHeightChange(el.getBoundingClientRect().height)
+      // The controls float beside the filters, so the chrome ends at whichever reaches lower.
+      const box = el.getBoundingClientRect()
+      const lowest = Math.max(box.bottom, controls.getBoundingClientRect().bottom)
+      onHeightChange(lowest - box.top)
       onBarHeight?.(Math.round(el.firstElementChild?.getBoundingClientRect().height ?? 0))
       const container = root.parentElement
       if (onChromeBottom && container) {
-        const bottom = el.getBoundingClientRect().bottom - container.getBoundingClientRect().top
+        const bottom = lowest - container.getBoundingClientRect().top
         onChromeBottom(Math.round(bottom))
       }
     }
     report()
     const observer = new ResizeObserver(report)
     observer.observe(el)
+    observer.observe(controls)
     return () => observer.disconnect()
   }, [onHeightChange, onChromeBottom, onBarHeight, searchOpen, state.query])
 
@@ -84,7 +93,7 @@ export function MapChrome({
     >
       <div
         ref={contentRef}
-        className="pointer-events-none flex min-w-0 flex-col gap-2 px-4 md:px-6"
+        className="pointer-events-none relative flex min-w-0 flex-col gap-2 px-4 md:px-6"
       >
         <MapFloatingBar
           siteName={siteName}
@@ -99,7 +108,7 @@ export function MapChrome({
           onSearchOpenChange={onSearchOpenChange}
           embedded
         />
-        <div className="pointer-events-none flex justify-end">
+        <div ref={controlsRef} className="pointer-events-none absolute right-4 top-[110px] md:right-6 md:top-[74px]">
           <MapControlStack
             threeD={threeD}
             onChangeThreeD={onChangeThreeD}
