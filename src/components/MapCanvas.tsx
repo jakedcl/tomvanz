@@ -151,6 +151,8 @@ function fitLinesOnMap(map: MapLibreMap, data: MapData, topChromeInset: number) 
     padding: wide
       ? {top: 140, bottom: STRIP_PX, left: 96, right: 96}
       : {top: topChromeInset + 32, bottom: STRIP_PX, left: 40, right: 40},
+    // Padding left over from a replay or an opened photo is replaced, not added to (together they may leave no room).
+    absolutePadding: true,
     maxZoom: 12,
     duration: 800,
   })
@@ -202,6 +204,7 @@ function focusSelection(
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
       padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft, topChromeInset),
+      absolutePadding: true,
       maxZoom: 13.6,
       duration,
     })

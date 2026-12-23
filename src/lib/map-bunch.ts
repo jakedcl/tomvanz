@@ -117,6 +117,7 @@ export function fitBunchOnMap(
   const bottom = Math.max(panelHeight + 120, wholeLines ? 264 : 200)
   map.fitBounds(bounds, {
     padding: {top: Math.max(96, topInset + 24), bottom, left: 48, right: 48},
+    absolutePadding: true,
     maxZoom: 15,
     duration: 650,
   })
