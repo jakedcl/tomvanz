@@ -107,7 +107,7 @@ export function MainFilterChips({
   const active = mainChipFromState(state)
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 md:gap-x-1 md:gap-y-1 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full' : ''} ${className}`}
+      className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 max-[389px]:gap-x-1 md:gap-x-1 md:gap-y-1 ${mapPassThrough ? 'pointer-events-none w-fit max-w-full pr-[46px]' : ''} ${className}`}
     >
       {MAIN_CHIPS.map((chip) => (
         <Chip
@@ -125,9 +125,9 @@ export function MainFilterChips({
         <button
           type="button"
           onClick={() => onChange({...emptyMapFilters, query: state.query})}
-          className={`h-11 shrink-0 whitespace-nowrap px-1.5 text-[12px] font-semibold text-white/75 underline underline-offset-2 md:text-[13px] ${mapPassThrough ? 'pointer-events-auto' : ''}`}
+          className={`h-11 shrink-0 whitespace-nowrap px-1.5 text-[12px] max-[389px]:px-0.5 max-[389px]:text-[11px] font-semibold text-white/75 underline underline-offset-2 md:text-[13px] ${mapPassThrough ? 'pointer-events-auto' : ''}`}
         >
-          Clear<span className="max-[389px]:sr-only"> filters</span>
+          Clear<span className="max-[439px]:sr-only"> filters</span>
         </button>
       ) : null}
     </div>
@@ -451,7 +451,7 @@ function Chip({
         ? 'tv-glass-1 text-white/90'
         : 'bg-white/10 text-white/90'
   const pillSize = large
-    ? 'px-3.5 py-1.5 text-[12px] max-[389px]:px-3 md:px-4 md:py-1.5 md:text-[14px]'
+    ? 'px-3.5 py-1.5 text-[12px] max-[439px]:px-3 max-[389px]:px-2.5 md:px-4 md:py-1.5 md:text-[14px]'
     : sub
       ? 'px-1.5 py-0.5 text-[11px] md:px-2.5 md:py-1 md:text-[12px]'
       : 'px-3 py-1.5 text-[12px] md:px-3.5 md:py-1.5 md:text-[14px]'

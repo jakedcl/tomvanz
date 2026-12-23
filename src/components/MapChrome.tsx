@@ -32,8 +32,8 @@ type Props = {
 }
 
 /**
- * Search and filter chips, with the map controls at a fixed spot on the right: under the main chips on a phone,
- * under the search bar on desktop. Rows of sub-filters open beside the controls and never push them down.
+ * Search and filter chips, with the map controls at a fixed spot under the search bar on the right (on a phone, at the
+ * end of the main chips' row). Every row of chips stays beside the controls and never pushes them down.
  */
 export function MapChrome({
   siteName,
@@ -108,7 +108,7 @@ export function MapChrome({
           onSearchOpenChange={onSearchOpenChange}
           embedded
         />
-        <div ref={controlsRef} className="pointer-events-none absolute right-4 top-[110px] md:right-6 md:top-[74px]">
+        <div ref={controlsRef} className="pointer-events-none absolute right-4 top-[64px] md:right-6 md:top-[74px]">
           <MapControlStack
             threeD={threeD}
             onChangeThreeD={onChangeThreeD}
