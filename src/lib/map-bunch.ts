@@ -92,8 +92,11 @@ export function fitBunchOnMap(
   data: MapData,
   members: BunchMember[],
   panelHeight: number,
+  topInset = 0,
 ): void {
   const bounds = new LngLatBounds()
+  // With only flights and routes, fit them whole. Among photos, their start is enough: it's what sits in the pile.
+  const wholeLines = members.every((member) => member.kind !== 'pin')
   for (const member of members) {
     if (member.kind === 'pin') {
       const pin = data.pins.find((p) => p._id === member.id)
@@ -102,16 +105,18 @@ export function fitBunchOnMap(
       const track = data.tracks.find((t) => t._id === member.id)
       const start = track ? startOfTrack(track) : null
       if (start) bounds.extend(start)
+      if (track && wholeLines) for (const point of lineCoordinates(track.route)) bounds.extend(point)
     } else {
       const flight = data.flights.find((f) => f._id === member.id)
       const start = flight ? startOfFlight(flight) : null
       if (start) bounds.extend(start)
+      if (flight && wholeLines) for (const point of lineCoordinates(flight.path)) bounds.extend(point)
     }
   }
   if (bounds.isEmpty()) return
-  const bottom = Math.max(panelHeight + 120, 200)
+  const bottom = Math.max(panelHeight + 120, wholeLines ? 264 : 200)
   map.fitBounds(bounds, {
-    padding: {top: 96, bottom, left: 48, right: 48},
+    padding: {top: Math.max(96, topInset + 24), bottom, left: 48, right: 48},
     maxZoom: 15,
     duration: 650,
   })

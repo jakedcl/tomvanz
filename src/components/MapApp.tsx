@@ -27,6 +27,7 @@ import {
   type MapFilterState,
   type ResultItem,
 } from '@/lib/map-filters'
+import {mainChipFromState} from '@/lib/map-chip-filters'
 import type {BunchMember} from '@/lib/map-bunch'
 import type {MapData, SelectedItem} from '@/lib/sanity/types'
 
@@ -67,6 +68,8 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
   // hasn't changed keeps the same identity however much is typed, so typing never redraws the map.
   const [pills, setPills] = useState<MapFilterState>(emptyMapFilters)
   const [query, setQuery] = useState('')
+  const [fitLinesRequest, setFitLinesRequest] = useState(0)
+  const [pileMembers, setPileMembers] = useState<BunchMember[] | null>(null)
   const mapFilters = useMemo(() => ({...pills, query}), [pills, query])
   const setMapFilters = useCallback(
     (next: MapFilterState) => {
@@ -75,12 +78,19 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
       if (samePills(pills, normalized)) return
       const nextPills = {...normalized, query: ''}
       setPills(nextPills)
+      // Choosing Flights or Routes brings them all into view (their sub-filters leave the map where it is).
+      const chip = mainChipFromState(nextPills)
+      if ((chip === 'flights' || chip === 'routes') && chip !== mainChipFromState(pills)) {
+        setPileMembers(null)
+        setFitLinesRequest((count) => count + 1)
+      }
       setSelected((sel) => (sel && selectedInMapData(sel, visibleOnMap(allData, nextPills)) ? sel : null))
     },
     [allData, pills],
   )
   // The map follows the pills a beat later, so it doesn't re-fit while they are being changed.
   const deferredPills = useDeferredValue(pills)
+  const deferredFitLines = useDeferredValue(fitLinesRequest)
   const data = useMemo(() => visibleOnMap(allData, deferredPills), [allData, deferredPills])
   const options = useMemo(() => filterOptions(allData), [allData])
   const search = useMemo(() => searchMap(allData, mapFilters), [allData, mapFilters])
@@ -95,7 +105,6 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
     return data.pins.some((item) => item._id === selected.id)
   }, [selected, data])
   const card = selectedStillVisible ? selected : null
-  const [pileMembers, setPileMembers] = useState<BunchMember[] | null>(null)
   const [pileIndex, setPileIndex] = useState(0)
   const [mapFailed, setMapFailed] = useState(false)
   const [threeD, setThreeD] = useState(false)
@@ -375,6 +384,7 @@ export function MapApp({data: allData, initialSelected = null, loadFailed = fals
             onSelect={select}
             onPile={openPile}
             pileMembers={pileMembers}
+            fitLinesRequest={deferredFitLines}
             onMapError={() => setMapFailed(true)}
             // On a phone the sheet covers the bottom of the map; keep what's selected clear of it.
             panelHeight={!isDesktop ? mapFitBottomInset : 0}
