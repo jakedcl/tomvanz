@@ -46,6 +46,7 @@ export function prefetchReplayArea(
     map.once('moveend', onMoveEnd)
     map.fitBounds(bounds, {
       padding,
+      absolutePadding: true,
       maxZoom,
       duration: instant ? 0 : 700,
       essential: true,

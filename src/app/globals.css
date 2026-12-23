@@ -458,6 +458,75 @@ button {
   }
 }
 
+.tv-line-badge {
+  display: grid;
+  place-items: center;
+  /* A finger-sized target around the visible circle. */
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tv-line-badge[data-small='true'] {
+  width: 32px;
+  height: 32px;
+}
+
+.tv-line-badge-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.tv-line-badge-face[data-count='true'] {
+  width: 36px;
+  height: 36px;
+}
+
+.tv-line-badge[data-small='true'] .tv-line-badge-face {
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+  font-size: 11px;
+}
+
+.tv-line-badge[data-small='true'] .tv-line-badge-face[data-count='true'] {
+  width: 28px;
+  height: 28px;
+}
+
+.tv-line-badge-face svg {
+  width: 66%;
+  height: 66%;
+}
+
+/* Several colours: they form a ring around a dark middle, so the count stays readable. */
+.tv-line-badge-face[data-mixed='true'] > span {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: #141414;
+}
+
+.tv-line-badge[data-small='true'] .tv-line-badge-face[data-mixed='true'] > span {
+  inset: 3px;
+}
+
 .tv-pin {
   display: block;
   transition:

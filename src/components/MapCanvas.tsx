@@ -14,6 +14,8 @@ import {
   overlappingPinBunch,
   type BunchMember,
 } from '@/lib/map-bunch'
+import {badgeLines, withoutFarAway, type BadgeLine} from '@/lib/line-badges'
+import {renderLineBadges} from './line-badge-marker'
 import {FLIGHT_PATH_COLOR} from '@/lib/flight-color'
 import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {footRouteDashed, trackColor} from '@/lib/track-color'
@@ -67,6 +69,8 @@ type Props = {
   onPile: (members: BunchMember[]) => void
   /** Refit when the pile strip is showing (re-tap cluster). */
   pileMembers?: BunchMember[] | null
+  /** Goes up by one each time the map should move to fit the flights and routes it shows. */
+  fitLinesRequest?: number
   onMapError: () => void
   /** Height of the bottom detail panel so routes fit above it. */
   panelHeight?: number
@@ -115,6 +119,45 @@ function selectionPoint(data: MapData, selected: SelectedItem): [number, number]
   return lineCoordinates(track.route)[0] ?? null
 }
 
+const badgeLinesCache = new WeakMap<MapData, BadgeLine[]>()
+
+/** Measuring every path takes a moment, so it's done once per set of map data. */
+function badgeLinesFor(data: MapData): BadgeLine[] {
+  let lines = badgeLinesCache.get(data)
+  if (!lines) {
+    lines = badgeLines(data)
+    badgeLinesCache.set(data, lines)
+  }
+  return lines
+}
+
+/** Room for the card strip along the bottom. */
+const STRIP_PX = 176
+
+/** Move to fit the flights and routes on the map (bar a few very far away), clear of the filters above and the cards below. */
+function fitLinesOnMap(map: MapLibreMap, data: MapData, topChromeInset: number) {
+  const bounds = new LngLatBounds()
+  const main = new Set(withoutFarAway(badgeLinesFor(data)).map((line) => line.id))
+  for (const item of data.flights) {
+    if (main.has(item._id)) for (const point of lineCoordinates(item.path)) bounds.extend(point)
+  }
+  for (const item of data.tracks) {
+    if (main.has(item._id)) for (const point of lineCoordinates(item.route)) bounds.extend(point)
+  }
+  if (bounds.isEmpty()) return
+  const wide = map.getContainer().clientWidth >= 768
+  map.fitBounds(bounds, {
+    // On a wide screen the map controls sit well to the side, so only the filter rows need room at the top.
+    padding: wide
+      ? {top: 140, bottom: STRIP_PX, left: 96, right: 96}
+      : {top: topChromeInset + 32, bottom: STRIP_PX, left: 40, right: 40},
+    // Padding left over from a replay or an opened photo is replaced, not added to (together they may leave no room).
+    absolutePadding: true,
+    maxZoom: 12,
+    duration: 800,
+  })
+}
+
 /** A hand-made tilt past this many degrees counts as asking for 3D. */
 const GESTURE_TILT_DEGREES = 6
 
@@ -161,6 +204,7 @@ function focusSelection(
     if (bounds.isEmpty()) return
     map.fitBounds(bounds, {
       padding: trackFitPadding(mapHeight, panelHeight, desktopInsetLeft, topChromeInset),
+      absolutePadding: true,
       maxZoom: 13.6,
       duration,
     })
@@ -294,6 +338,7 @@ export function MapCanvas({
   panelHeight = 0,
   desktopInsetLeft = 0,
   pileMembers = null,
+  fitLinesRequest = 0,
   replay,
   onRequestThreeD,
   onUserPan,
@@ -308,6 +353,7 @@ export function MapCanvas({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Map<string, Marker>>(new Map())
+  const badgeMarkersRef = useRef<Map<string, Marker>>(new Map())
   /** The replay marker drawn as a plain page element, used only if the 3D layer can't be (no WebGL2, failed to load). */
   const fallbackMarkerRef = useRef<Marker | null>(null)
   const flyoverRef = useRef<FlyoverHandle | null>(null)
@@ -376,6 +422,26 @@ export function MapCanvas({
     getActiveId: () => activeIdRef.current,
     getSelectedId: () => (selectedRef.current?.kind === 'pin' ? selectedRef.current.id : null),
   })
+
+  const drawBadges = useCallback(() => {
+    const map = mapRef.current
+    if (!map || !readyRef.current) return
+    const open = selectedRef.current
+    // The open flight or route is drawn as its own bold line, and a replay has the map to itself.
+    const lines = replayRef.current.getState().visible
+      ? []
+      : badgeLinesFor(dataRef.current).filter((line) => !(open?.kind === line.kind && open.id === line.id))
+    renderLineBadges(map, lines, badgeMarkersRef.current, {
+      small: dataRef.current.pins.length > 0,
+      onOpen: (members) => {
+        const first = members[0]
+        if (!first) return
+        if (members.length === 1) onSelectRef.current({kind: first.kind, id: first.id, fly: true})
+        // The map then moves to fit them (see the pileMembers effect).
+        else onPileRef.current(members.map(({kind, id}) => ({kind, id})))
+      },
+    })
+  }, [])
 
   const fallbackMarker = useCallback(
     (): {show: (frame: ReplayFrame) => void; hide: () => void} => ({
@@ -496,6 +562,10 @@ export function MapCanvas({
         replay: replayRef.current,
         requestThreeD: (on) => onRequestThreeDRef.current(on),
         syncBrowseMode: () => {
+          // Already as the 2D/3D switch says: moving the camera now would only cancel the zoom to what was just opened.
+          const flat = !map.getTerrain() && map.getPitch() < 0.5 && Math.abs(map.getBearing()) < 0.5
+          const tilted = Boolean(map.getTerrain()) && map.getPitch() > 20
+          if (threeDRef.current ? tilted : flat) return
           applyThreeD(map, threeDRef.current, {
             tilt: true,
             preserveBearing: false,
@@ -510,6 +580,7 @@ export function MapCanvas({
       })
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
       syncMap(map, dataRef.current, pinCtx(), markersRef, true)
+      drawBadges()
       if (selectedRef.current) {
         focusSelection(
           map,
@@ -557,8 +628,16 @@ export function MapCanvas({
         },
       })
     })
+    let badgeZoom = map.getZoom()
+    map.on('zoom', () => {
+      // Often enough that badges join and split smoothly, without regrouping on every frame.
+      if (Math.abs(map.getZoom() - badgeZoom) < 0.2) return
+      badgeZoom = map.getZoom()
+      drawBadges()
+    })
     map.on('moveend', () => {
       renderPins(map, pinCtx(), markersRef, false)
+      drawBadges()
       reportViewport()
     })
     // A drag with a hand (not a move the app made) means the person is looking around.
@@ -586,11 +665,13 @@ export function MapCanvas({
       flyoverRef.current = null
       markersRef.current.forEach((marker) => marker.remove())
       markersRef.current = new Map()
+      badgeMarkersRef.current.forEach((marker) => marker.remove())
+      badgeMarkersRef.current = new Map()
       readyRef.current = false
       map.remove()
       mapRef.current = null
     }
-  }, [fallbackMarker, onRegisterAttribution, onRegisterZoom, showNavigationZoom])
+  }, [drawBadges, fallbackMarker, onRegisterAttribution, onRegisterZoom, showNavigationZoom])
 
   const firstThreeD = useRef(true)
   useEffect(() => {
@@ -617,6 +698,21 @@ export function MapCanvas({
     syncMap(map, data, pinCtx(), markersRef, false)
     flyoverRef.current?.sync()
   }, [data])
+
+  useEffect(() => {
+    drawBadges()
+  }, [selected, data, drawBadges])
+
+  useEffect(() => replay.subscribeState(drawBadges), [replay, drawBadges])
+
+  const fittedRequestRef = useRef(fitLinesRequest)
+  useEffect(() => {
+    if (fittedRequestRef.current === fitLinesRequest) return
+    fittedRequestRef.current = fitLinesRequest
+    const map = mapRef.current
+    if (!map || !readyRef.current || selectedRef.current) return
+    fitLinesOnMap(map, data, topChromeInsetRef.current)
+  }, [fitLinesRequest, data])
 
   useEffect(() => {
     activeIdRef.current = selected?.kind === 'pin' ? selected.id : highlightId
@@ -659,7 +755,7 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !pileMembers || pileMembers.length < 2) return
-    fitBunchOnMap(map, data, pileMembers, panelHeight)
+    fitBunchOnMap(map, data, pileMembers, panelHeight, topChromeInsetRef.current)
   }, [pileMembers, data, panelHeight])
 
   useEffect(() => {
