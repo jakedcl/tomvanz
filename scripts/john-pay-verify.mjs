@@ -62,6 +62,17 @@ async function switchToList(page) {
 
 async function runViewport(browser, width, height, label) {
   const page = await browser.newPage({viewport: {width, height}})
+
+  // Below 768px, All is a tab that opens the category menu rather than selecting directly.
+  const allTab = page.getByRole('tab', {name: width < 768 ? 'All categories' : 'All', exact: true})
+  async function selectAll() {
+    await allTab.click()
+    if (width < 768) {
+      const menu = page.getByRole('menu', {name: 'Pay categories'})
+      await menu.getByRole('menuitem', {name: /^All(?:\s|$)/}).click()
+      await menu.waitFor({state: 'hidden'})
+    }
+  }
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(`[${label}] ${msg.text()}`)
   })
@@ -103,7 +114,7 @@ async function runViewport(browser, width, height, label) {
   })
 
   await assertStep('All tab loads full record count after hydration', async () => {
-    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await selectAll()
     await page.waitForFunction(
       () => {
         const text = document.querySelector('.jp-results-count')?.textContent ?? ''
@@ -112,6 +123,7 @@ async function runViewport(browser, width, height, label) {
         const n = Number(match[1].replace(/,/g, ''))
         return n >= 8080
       },
+      undefined,
       {timeout: 90_000},
     )
     const text = (await page.locator('.jp-results-count').textContent())?.trim() ?? ''
@@ -160,7 +172,7 @@ async function runViewport(browser, width, height, label) {
   if (width >= 768) {
     await assertStep('desktop All tab (no category chevron)', async () => {
       await page.keyboard.press('Escape')
-      const mobileCategoryCount = await page.getByRole('button', {name: 'All categories'}).count()
+      const mobileCategoryCount = await page.getByRole('tab', {name: 'All categories', exact: true}).count()
       if (mobileCategoryCount > 0) {
         throw new Error('mobile category menu visible on desktop; expected mobile-only')
       }
@@ -191,7 +203,7 @@ async function runViewport(browser, width, height, label) {
       await page.keyboard.press('Escape')
       await page.getByRole('menu', {name: 'Official data sources'}).waitFor({state: 'hidden'})
 
-      const categoryBtn = page.getByRole('button', {name: 'All categories'})
+      const categoryBtn = page.getByRole('tab', {name: 'All categories', exact: true})
       await categoryBtn.click()
       const categoryMenu = page.getByRole('menu', {name: 'Pay categories'})
       await categoryMenu.waitFor({state: 'visible'})
@@ -211,8 +223,8 @@ async function runViewport(browser, width, height, label) {
         throw new Error('Companies tab not selected after menu pick')
       }
       await categoryBtn.click()
-      await page.getByRole('menuitem', {name: 'All'}).click()
-      const allTab = page.getByRole('tab', {name: 'All', exact: true})
+      await categoryMenu.getByRole('menuitem', {name: /^All(?:\s|$)/}).click()
+      await categoryMenu.waitFor({state: 'hidden'})
       if ((await allTab.getAttribute('aria-selected')) !== 'true') {
         throw new Error('All tab not selected after menu pick')
       }
@@ -258,7 +270,7 @@ async function runViewport(browser, width, height, label) {
 
   await assertStep('inline search pills in bar', async () => {
     await switchToList(page)
-    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await selectAll()
     await page.waitForTimeout(400)
     if ((await page.locator('.jp-chips-scroll').count()) > 0) {
       throw new Error('separate chip row still present below search')
@@ -443,7 +455,7 @@ async function runViewport(browser, width, height, label) {
       if (!uaPay || uaPay.trim() === '—') throw new Error('United Airlines still shows em dash headline')
       if (!/rev \/ employee/i.test(await ua.innerText())) throw new Error('United missing rev/employee caption')
       await page.getByPlaceholder(/Search a company/i).fill('')
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
   }
 
@@ -485,7 +497,7 @@ async function runViewport(browser, width, height, label) {
       if (/Chief Maintenance Supervisor/i.test(scaleText)) {
         throw new Error('stale NYC Prevailing row on Union Scales sub-filter')
       }
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('Unions elevator prevailing wage search', async () => {
@@ -500,7 +512,7 @@ async function runViewport(browser, width, height, label) {
         throw new Error('Elevator search missing constructor/repair/operator prevailing rows')
       }
       await input.fill('')
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('Execs and Sports sub-filters', async () => {
@@ -540,7 +552,7 @@ async function runViewport(browser, width, height, label) {
       if (/Elevator Constructor/i.test(nbaText)) {
         throw new Error('stale union row on NBA sports sub-filter')
       }
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('Integrated pay schedule detail ladders', async () => {
@@ -568,11 +580,11 @@ async function runViewport(browser, width, height, label) {
       await page.waitForTimeout(400)
       await page.getByRole('cell', {name: 'Step 1', exact: true}).waitFor()
       await page.getByRole('button', {name: '← Back to Search'}).click()
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('UFT schedule + cross-tab (Schools & Unions, single All row)', async () => {
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
       await page.getByPlaceholder(/Search a company/i).fill('')
       await page.waitForTimeout(400)
       await page.getByRole('tab', {name: 'Schools', exact: true}).click()
@@ -606,7 +618,7 @@ async function runViewport(browser, width, height, label) {
       ) {
         throw new Error('expected UFT row on Unions tab via cross-tab tag')
       }
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
       await page.waitForTimeout(400)
       await page.getByPlaceholder(/Search a company/i).fill('NYC Public School Teacher')
       await page.waitForTimeout(800)
@@ -654,7 +666,7 @@ async function runViewport(browser, width, height, label) {
       if (!/Military BAH|BAH|NEW YORK/i.test(bahText)) throw new Error('BAH sub-filter empty')
       if (/Chief of Staff/i.test(bahText)) throw new Error('stale Congress row on BAH sub-filter')
       await page.getByRole('button', {name: 'All Federal', exact: true}).click()
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('NY / NJ NY Authorities sub-filter', async () => {
@@ -669,7 +681,7 @@ async function runViewport(browser, width, height, label) {
         throw new Error('NY Authorities sub-filter missing expected authority names')
       }
       await page.getByRole('button', {name: 'All NY/NJ', exact: true}).click()
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
 
     await assertStep('By ZIP search 10001 and 10301', async () => {
@@ -724,7 +736,7 @@ async function runViewport(browser, width, height, label) {
         await page.getByRole('button', {name: '← Back to Search'}).click()
       }
       await input.fill('')
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
   }
 
@@ -775,7 +787,7 @@ async function runViewport(browser, width, height, label) {
       if (count < 1) throw new Error(`no rows for ${tabName}`)
       await page.locator('.jp-result-row').first().click()
       await page.getByRole('button', {name: '← Back to Search'}).click()
-      await page.getByRole('tab', {name: 'All', exact: true}).click()
+      await selectAll()
     })
   }
 
@@ -788,7 +800,7 @@ async function runViewport(browser, width, height, label) {
     await page.locator('.jp-compare-col-title').first().waitFor({timeout: 10_000})
     const multiple = page.locator('.jp-compare-multiple-pill')
     if ((await multiple.count()) < 1) throw new Error('compare starter did not render ratio/multiple')
-    await page.getByRole('tab', {name: 'All', exact: true}).click()
+    await selectAll()
   })
 
   if (width >= 1000) {
@@ -819,7 +831,6 @@ async function runViewport(browser, width, height, label) {
       await mapTab('NY / NJ', async () => {
         await page.getByText(/NYC titles/i).waitFor()
         await page.getByRole('application', {name: /Interactive U.S. pay map/i}).waitFor()
-        const canvas = page.locator('.jp-map-canvas')
         await page.waitForFunction(
           () => {
             const el = document.querySelector('.jp-map-canvas')
@@ -827,6 +838,7 @@ async function runViewport(browser, width, height, label) {
             const lat = Number(el?.dataset.mapLat ?? 0)
             return zoom >= 8 && lat >= 40.2 && lat <= 41.2
           },
+          undefined,
           {timeout: 15_000},
         )
       })
