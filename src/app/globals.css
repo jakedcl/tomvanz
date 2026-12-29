@@ -532,7 +532,21 @@ button {
   transition:
     scale 220ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 220ms ease,
-    opacity 150ms ease;
+    opacity 200ms ease;
+}
+
+/* Flight or route card open: other pins, badges, and lines fade together. */
+[data-line-focus] button.maplibregl-marker:not([data-selected='true']) .tv-pin {
+  opacity: 0.42;
+  filter: saturate(0.72);
+}
+
+[data-line-focus] .tv-line-badge {
+  opacity: 0.42;
+  filter: saturate(0.72);
+  transition:
+    opacity 200ms ease,
+    filter 200ms ease;
 }
 
 /* The photo you're looking at lifts off the map: bigger, with a deep shadow. */

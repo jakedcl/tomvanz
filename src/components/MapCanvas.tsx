@@ -35,6 +35,7 @@ import {
 } from './map-canvas/map-focus-helpers'
 import {hitLayerIds, clickReach, trackCandidatesNear} from './map-canvas/map-hit-test'
 import {badgeLinesFor, syncMap, renderPins, type PinRenderCtx} from './map-canvas/map-layers'
+import {lineFocusKind, syncLineSelectionStyle} from './map-canvas/map-selection-dim'
 
 type Props = {
   data: MapData
@@ -363,6 +364,9 @@ export function MapCanvas({
       })
       // The first draw fits everything in view; later redraws (search, filters) leave the camera alone.
       syncMap(map, dataRef.current, pinCtx(), markersRef, true)
+      syncLineSelectionStyle(map, selectedRef.current)
+      const focus = lineFocusKind(selectedRef.current)
+      if (focus) rootRef.current?.setAttribute('data-line-focus', focus)
       drawBadges()
       if (selectedRef.current) {
         focusSelection(
@@ -479,6 +483,7 @@ export function MapCanvas({
     const map = mapRef.current
     if (!map || !readyRef.current) return
     syncMap(map, data, pinCtx(), markersRef, false)
+    syncLineSelectionStyle(map, selectedRef.current)
     flyoverRef.current?.sync()
   }, [data])
 
@@ -511,21 +516,17 @@ export function MapCanvas({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current) return
-    const style = map.getStyle()
-    for (const layer of style?.layers ?? []) {
-      if (layer.id.startsWith('track-line-')) {
-        const id = layer.id.slice('track-line-'.length)
-        const on = selected?.kind === 'track' && selected.id === id
-        map.setPaintProperty(layer.id, 'line-width', on ? 4.5 : 2.5)
-      }
-      if (layer.id.startsWith('flight-line-')) {
-        const id = layer.id.slice('flight-line-'.length)
-        const on = selected?.kind === 'flight' && selected.id === id
-        map.setPaintProperty(layer.id, 'line-width', on ? 4.5 : 2.5)
-      }
-    }
+    syncLineSelectionStyle(map, selected)
     flyoverRef.current?.sync()
   }, [selected, data])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const focus = lineFocusKind(selected)
+    if (focus) root.dataset.lineFocus = focus
+    else delete root.dataset.lineFocus
+  }, [selected])
 
   useEffect(() => {
     const map = mapRef.current
