@@ -1,6 +1,7 @@
 import type {Metadata} from 'next'
 import type {ReactNode} from 'react'
 import './globals.css'
+import './money-api.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.tomvanz.com'),
