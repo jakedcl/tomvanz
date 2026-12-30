@@ -11,6 +11,7 @@ import {droneRegistry, flightDroneColor} from '@/lib/pilot'
 import {footRouteDashed, trackColor} from '@/lib/track-color'
 import {lineCoordinates, type MapData, type SelectedItem} from '@/lib/sanity/types'
 import {HOME_VIEW} from './map-style'
+import {applyLineLayerTransitions} from './map-selection-dim'
 
 /** Marker for a photo that has no picture to show as a thumbnail. */
 function pinSvg() {
@@ -127,9 +128,12 @@ export function syncMap(
       paint: {
         'line-color': color,
         'line-width': 2.5,
+        'line-opacity': 1,
         'line-dasharray': footRouteDashed(track.activity) ? [2, 1.4] : [1, 0],
       },
     })
+    applyLineLayerTransitions(map, casingId)
+    applyLineLayerTransitions(map, layerId)
     for (const [lng, lat] of coords) {
       bounds.extend([lng, lat])
       hasPoint = true
@@ -186,6 +190,8 @@ export function syncMap(
         'line-opacity': 1,
       },
     })
+    applyLineLayerTransitions(map, casingId)
+    applyLineLayerTransitions(map, layerId)
     for (const [lng, lat] of coords) {
       bounds.extend([lng, lat])
       hasPoint = true
