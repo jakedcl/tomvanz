@@ -489,6 +489,9 @@ button {
   font-variant-numeric: tabular-nums;
   line-height: 1;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transition:
+    opacity 200ms ease,
+    filter 200ms ease;
 }
 
 .tv-line-badge-face[data-count='true'] {
@@ -541,12 +544,10 @@ button {
   filter: saturate(0.72);
 }
 
-[data-line-focus] .tv-line-badge {
+/* Dim the face, not the marker root — MapLibre sets inline opacity on the root for occlusion. */
+[data-line-focus] .tv-line-badge .tv-line-badge-face {
   opacity: 0.42;
   filter: saturate(0.72);
-  transition:
-    opacity 200ms ease,
-    filter 200ms ease;
 }
 
 /* The photo you're looking at lifts off the map: bigger, with a deep shadow. */
