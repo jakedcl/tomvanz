@@ -52,7 +52,7 @@
     "eslint-config-next": "16.4.6",
     "exceljs": "^4.4.0",
     "hyparquet": "^1.23.0",
-    "pdf-parse": "^1.1.1",
+    "pdf-parse": "^2.4.5",
     "playwright": "^1.65.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
